@@ -41,6 +41,7 @@
             viewBox="-2 -2 {WIDTH + 4} {HEIGHT + 4}"
             width={WIDTH}
             height={HEIGHT}
+            preserveAspectRatio="none"
             aria-hidden="true"
           >
             <polyline points={draw(ratings)} />
@@ -60,7 +61,7 @@
 <style>
   li {
     display: grid;
-    grid-template-columns: 1fr auto 7.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 6.75rem;
     gap: 14px;
     align-items: center;
     padding-block: 7px;
@@ -68,6 +69,11 @@
 
   li + li {
     border-top: 1px solid var(--border);
+  }
+
+  svg {
+    justify-self: end;
+    max-width: 100%;
   }
 
   .speed,

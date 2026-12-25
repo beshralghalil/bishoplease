@@ -189,13 +189,14 @@
 
   .below {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
     gap: 18px;
     align-items: start;
   }
 
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
 
