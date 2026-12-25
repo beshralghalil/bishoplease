@@ -9,6 +9,10 @@
   --accent: light-dark(var(--accent-light), var(--accent-dark));
   --on-accent: light-dark(#ffffff, oklch(22% var(--tint) var(--hue)));
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --best: var(--accent);
+  --inaccuracy: light-dark(#6f5f00, #e3cf5c);
+  --mistake: light-dark(#a34d00, #f3ab5e);
+  --blunder: var(--danger);
   --shadow: 0 6px 24px rgb(0 0 0 / 28%);
   /* Scores: the colour of the side that is better, like the pieces. */
   --white-side: #ffffff;
@@ -59,6 +63,12 @@ ul {
   list-style: none;
 }
 
+h1 {
+  font-size: 1.625rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
 h2 {
   font-size: 1rem;
   font-weight: 650;
@@ -76,6 +86,7 @@ button,
 select,
 input[type='text'],
 input[type='search'],
+input[type='number'],
 textarea {
   padding: 6px 12px;
   background: var(--raised);
@@ -122,6 +133,24 @@ button.quiet[aria-pressed='true'] {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+button.link {
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+}
+
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 24px 28px 28px;
+  overflow-y: auto;
 }
 
 .panel {

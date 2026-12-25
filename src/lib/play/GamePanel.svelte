@@ -15,8 +15,8 @@
   <h2>{game.outcome ?? `Playing ${game.opponent}`}</h2>
   {#if game.isPlaying}
     <p class="muted" aria-live="polite">
-      {#if game.isThinking}The bot is thinking…{:else if game.movable}Your move{:else}Go to the last
-        move to play on{/if}
+      {#if game.isThinking}The bot is thinking…{:else if game.isYourTurn}Your move{:else}Go to the
+        last move to play on{/if}
     </p>
     <div>
       {#if settings.values.takebacks}

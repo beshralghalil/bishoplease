@@ -22,16 +22,29 @@ export interface Annotation {
   shapes: Shape[];
 }
 
-export interface MoveNode extends Annotation {
+/** What an engine said about a position. */
+export interface Eval {
+  score: Score;
+  depth: number;
+  /** How it expects the game to go on, as UCI and as people write it. */
+  moves: string[];
+  san: string[];
+}
+
+/** A move and the position it leads to. */
+export interface Played {
+  san: string;
+  uci: string;
+  fen: string;
+}
+
+export interface MoveNode extends Annotation, Played {
   id: number;
   parent: number | null;
   /** The first continues the line. The others are alternatives to it. */
   children: number[];
-  san: string;
-  uci: string;
-  fen: string;
   name: string;
-  eval: { score: Score; depth: number } | null;
+  eval: Eval | null;
   /** Another move that reaches the same position. */
   twin: number | null;
 }
@@ -69,7 +82,9 @@ export interface NodeState {
 }
 
 export interface SavedGame {
+  /** Games in a folder are called `Folder/Game`. */
   name: string;
+  folder: string;
   white: string;
   black: string;
   result: string;
@@ -131,9 +146,102 @@ export type AnalysisUpdate =
 
 export type Strength = { kind: 'full' } | { kind: 'elo' | 'beginner'; value: number };
 
+/** An account or a database that games come from. */
+export interface Source {
+  id: number;
+  kind: 'lichess' | 'chessCom' | 'database';
+  name: string;
+  games: number;
+  /** Seconds since 1970. Missing until the first time. */
+  synced: number | null;
+}
+
+export interface GameQuery {
+  scope: Scope;
+  source?: number;
+  player: string;
+  event: string;
+  opening: string;
+  minRating?: number;
+  outcome?: 'white' | 'black' | 'draw' | 'won' | 'lost';
+  /** Games that reached this position. */
+  fen?: string;
+  skip: number;
+}
+
+export type Scope = 'all' | 'accounts' | 'databases';
+
+export interface FoundGame {
+  id: number;
+  source: number;
+  white: string;
+  black: string;
+  whiteElo: number | null;
+  blackElo: number | null;
+  event: string;
+  /** `2026-12-24 11:41:27` in UTC, or empty. */
+  played: string;
+  result: string;
+  speed: string;
+  opening: string;
+  you: Color | null;
+}
+
+/** A move people played in a position, and how their games ended. */
+export interface ExplorerMove {
+  san: string;
+  white: number;
+  draws: number;
+  black: number;
+  rating: number | null;
+}
+
+export type EndgameVerdict = 'win' | 'draw' | 'loss' | 'unknown';
+
+export interface EndgameMove {
+  san: string;
+  verdict: EndgameVerdict;
+  /** Moves until mate. */
+  mate: number | null;
+}
+
+/** Verdicts are for the side to move. */
+export interface Endgame {
+  verdict: EndgameVerdict;
+  mate: number | null;
+  moves: EndgameMove[];
+}
+
+export interface Tally {
+  won: number;
+  drawn: number;
+  lost: number;
+}
+
+export interface Profile {
+  total: Tally;
+  white: Tally;
+  black: Tally;
+  speeds: ({ name: string } & Tally)[];
+  openings: ({ name: string; you: Color } & Tally)[];
+  ratings: { source: number; speed: string; rating: number }[];
+}
+
+export type Period = 'all' | 'year' | 'quarter';
+
+export interface DatabaseOffer {
+  /** `2026-11`. */
+  month: string;
+  games: number;
+}
+
 export const resumeGame = () => invoke<GameView>('resume_game');
 export const newGame = () => invoke<GameView>('new_game');
 export const openGame = (name: string) => invoke<GameView>('open_game', { name });
+/** Opens your copy, if you changed the game before. */
+export const openCollected = (id: number) => invoke<GameView>('open_collected', { id });
+/** Saves the open game even if only its evaluations changed. */
+export const keepGame = (at: number) => invoke<GameView>('keep_game', { at });
 export const editGame = (at: number, edits: Edit[]) => invoke<GameView>('edit_game', { at, edits });
 export const undoEdit = (at: number) => invoke<GameView>('undo_edit', { at });
 export const redoEdit = (at: number) => invoke<GameView>('redo_edit', { at });
@@ -143,6 +251,12 @@ export const listGames = () => invoke<SavedGame[]>('list_games');
 export const renameGame = (name: string, title: string) =>
   invoke<string>('rename_game', { name, title });
 export const deleteGame = (name: string) => invoke<void>('delete_game', { name });
+/** Returns the new name. An empty folder means outside any folder. */
+export const moveGame = (name: string, folder: string) =>
+  invoke<string>('move_game', { name, folder });
+export const listFolders = () => invoke<string[]>('list_folders');
+export const addFolder = (title: string) => invoke<string>('add_folder', { title });
+export const deleteFolder = (name: string) => invoke<void>('delete_folder', { name });
 export const importText = (text: string) => invoke<string[]>('import_text', { text });
 export const importFile = () => invoke<string[]>('import_file');
 export const copyPgn = () => invoke<void>('copy_pgn');
@@ -170,6 +284,40 @@ export const startBot = (engine: string, strength: Strength) =>
 export const botMove = (fen: string, milliseconds: number) =>
   invoke<string | null>('bot_move', { fen, milliseconds });
 export const stopBot = () => invoke<void>('stop_bot');
+
+/** Judges a position of the open game. Nothing after checkmate. */
+export const evaluate = (fen: string, milliseconds: number) =>
+  invoke<Eval | null>('evaluate', { fen, milliseconds });
+export const stopJudge = () => invoke<void>('stop_judge');
+export const playLine = (fen: string, moves: string[]) =>
+  invoke<Played[]>('play_line', { fen, moves });
+
+/** Tries a move without adding it to the game. */
+export const tryMove = (fen: string, text: string) => invoke<Played>('try_move', { fen, text });
+
+export const listSources = () => invoke<Source[]>('list_sources');
+export const linkAccount = (kind: Source['kind'], name: string) =>
+  invoke<void>('link_account', { kind, name });
+export const removeSource = (id: number) => invoke<void>('remove_source', { id });
+/** Returns nothing if it was already running. */
+export const syncAccounts = (first: number, onProgress: (games: number) => void) =>
+  invoke<{ added: number; problems: string[] } | null>('sync_accounts', {
+    first,
+    onProgress: new Channel(onProgress),
+  });
+export const databaseOffers = () => invoke<DatabaseOffer[]>('database_offers');
+export const installDatabase = (month: string, onProgress: (done: number) => void) =>
+  invoke<number>('install_database', { month, onProgress: new Channel(onProgress) });
+export const importDatabase = (onProgress: (games: number) => void) =>
+  invoke<number>('import_database', { onProgress: new Channel(onProgress) });
+export const searchGames = (query: GameQuery) =>
+  invoke<{ total: number; games: FoundGame[] }>('search_games', { query });
+export const explore = (fen: string, scope: Scope) =>
+  invoke<ExplorerMove[]>('explore', { fen, scope });
+/** Nothing when there are more than seven pieces. */
+export const endgame = (fen: string) => invoke<Endgame | null>('endgame', { fen });
+export const profile = (period: Period, speed: string) =>
+  invoke<Profile>('profile', { period, speed });
 
 export const loadSettings = () => invoke<unknown>('load_settings');
 export const saveSettings = (settings: unknown) => invoke<void>('save_settings', { settings });

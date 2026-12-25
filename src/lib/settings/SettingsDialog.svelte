@@ -13,17 +13,28 @@
   interface Props {
     analysis: Analysis;
     study: Study;
-    area?: string;
+    /** What to look for at first. */
+    query?: string;
     onclose: () => void;
   }
 
-  let { analysis, study, area = 'Board', onclose }: Props = $props();
+  let { analysis, study, query: first = '', onclose }: Props = $props();
 
   const ENGINES = 'Engines';
-  const AREAS = ['Board', 'Pieces', ENGINES, 'Analysis', 'Analysis map', 'Bot games', 'General'];
+  const AREAS = [
+    'Board',
+    'Pieces',
+    ENGINES,
+    'Analysis',
+    'Analysis map',
+    'Bot games',
+    'Your games',
+    'Shortcuts',
+    'General',
+  ];
 
-  let shown = $derived(area);
-  let query = $state('');
+  let shown = $state('Board');
+  let query = $derived(first);
   let folder = $state<string>();
   void notices.attempt(api.gamesFolder).then((path) => (folder = path));
 

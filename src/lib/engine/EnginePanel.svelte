@@ -9,15 +9,18 @@
   interface Props {
     analysis: Analysis;
     ending: Ending | null | undefined;
+    /** Only the best line, without numbers about the search. */
+    isSimple: boolean;
     onplay: (moves: string[]) => void;
     onsetup: () => void;
   }
 
-  let { analysis, ending, onplay, onsetup }: Props = $props();
+  let { analysis, ending, isSimple, onplay, onsetup }: Props = $props();
 
   const isOn = $derived(settings.values.engineOn);
   const isThreat = $derived(settings.values.threat);
   const thinking = $derived(analysis.thinking);
+  const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
 
   /** Adds move numbers, starting from the analysed position. */
   function numbered(fen: string, san: string[]): string[] {
@@ -44,15 +47,15 @@
   <header>
     <h2>{analysis.active?.name ?? 'Engine'}</h2>
     {#if analysis.active}
-      <button
-        type="button"
-        class="quiet"
-        aria-pressed={isThreat}
-        title="What the other side would do now (T)"
-        onclick={() => settings.set('threat', !isThreat)}
-      >
-        Threat
-      </button>
+      {#if !isSimple}<button
+          type="button"
+          class="quiet"
+          aria-pressed={isThreat}
+          title="What the other side would do now (T)"
+          onclick={() => settings.set('threat', !isThreat)}
+        >
+          Threat
+        </button>{/if}
       <label>
         <input
           type="checkbox"
@@ -72,18 +75,18 @@
   {:else if !isOn || !analysis.isRunning}
     <p class="muted">The engine is off.</p>
   {:else}
-    <p class="muted numbers">
-      {#if thinking}
-        {isThreat ? 'Threat, depth' : 'Depth'}
-        {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
-            thinking.nps / 1_000_000
-          ).toFixed(1)} million positions per second{/if}
-      {:else}
-        Thinking…
-      {/if}
-    </p>
-    <ol>
-      {#each thinking?.lines ?? [] as line, index (index)}
+    {#if !isSimple}<p class="muted numbers">
+        {#if thinking}
+          {isThreat ? 'Threat, depth' : 'Depth'}
+          {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
+              thinking.nps / 1_000_000
+            ).toFixed(1)} million positions per second{/if}
+        {:else}
+          Thinking…
+        {/if}
+      </p>{/if}
+    <ol class={{ simple: isSimple }}>
+      {#each lines as line, index (index)}
         <li>
           {#if settings.values.evalStyle === 'chances' && line.chances}
             <span class="chances numbers" title="White wins, draw, Black wins">
@@ -147,6 +150,10 @@
   ol {
     /* Room for three lines, so the page does not jump while the engine starts. */
     min-height: 90px;
+  }
+
+  .simple {
+    min-height: 30px;
   }
 
   li {

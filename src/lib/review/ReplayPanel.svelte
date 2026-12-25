@@ -1,0 +1,74 @@
+<script lang="ts">
+  import { getDesk } from '../desk.svelte';
+  import { moveNumber, showSan } from '../moves/notation';
+  import { settings } from '../settings/settings.svelte';
+
+  const desk = getDesk();
+  const { replay } = desk;
+  const { mistake, state, tried } = $derived(replay);
+  const san = (text = '') => showSan(text, settings.values.notation === 'symbols');
+  const side = $derived(replay.color === 'white' ? 'White' : 'Black');
+  const isLast = $derived(replay.at === replay.mistakes.length - 1);
+</script>
+
+<section class="panel" aria-label="Replay mistakes">
+  {#if state === 'done'}
+    <h2>You found {replay.solved} of {replay.mistakes.length}</h2>
+    <div>
+      <button type="button" class="primary" onclick={() => replay.stop()}>Back to the game</button>
+      <button type="button" onclick={() => replay.start(replay.mistakes, replay.color)}>
+        Again
+      </button>
+    </div>
+  {:else if mistake}
+    <h2>Mistake {replay.at + 1} of {replay.mistakes.length}</h2>
+    <p>
+      On move {moveNumber(mistake.node.fen).number}, {side} played
+      <b>{san(mistake.node.san)}</b>. Find something better.
+    </p>
+    <p class="answer" aria-live="polite">
+      {#if state === 'checking'}
+        Checking…
+      {:else if state === 'wrong' && tried}
+        {san(tried.san)} gives away {Math.round(tried.drop)}% of the winning chances. Try again.
+      {:else if state === 'solved' && tried}
+        {tried.san === mistake.verdict?.best
+          ? `${san(tried.san)} is the best move.`
+          : `${san(tried.san)} works. The engine likes ${san(mistake.verdict?.best)} most.`}
+      {:else if state === 'shown'}
+        {san(mistake.verdict?.best)} was the move.
+      {/if}
+    </p>
+    <div>
+      {#if state === 'solved' || state === 'shown'}
+        <button type="button" class="primary" onclick={replay.next}>
+          {isLast ? 'Finish' : 'Next mistake'}
+        </button>
+      {:else}
+        <button type="button" onclick={() => replay.giveUp()}>Show the move</button>
+        <button type="button" onclick={replay.next}>Skip</button>
+      {/if}
+      <button type="button" onclick={() => replay.stop()}>Stop</button>
+    </div>
+  {/if}
+</section>
+
+<style>
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .answer {
+    min-height: 3em;
+    font-weight: 600;
+  }
+</style>

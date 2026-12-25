@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Definition, Key } from './definitions';
   import Field from './Field.svelte';
+  import KeyField from './KeyField.svelte';
   import { settings } from './settings.svelte';
 
   let { definition }: { definition: Definition & { key: Key } } = $props();
@@ -46,6 +47,8 @@
       step={definition.step}
       bind:value={() => value, set}
     />
+  {:else if definition.kind === 'shortcut'}
+    <KeyField {id} name={key} label={definition.label} value={String(value)} onchange={set} />
   {:else}
     <input
       {id}

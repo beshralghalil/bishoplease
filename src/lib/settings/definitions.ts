@@ -1,5 +1,7 @@
 /** Every setting the app has. The settings screen is built from this list. */
 
+import { SHORTCUTS } from './shortcuts';
+
 interface Base {
   key: string;
   area: string;
@@ -21,6 +23,8 @@ export type Definition = Base &
         unit: string;
       }
     | { kind: 'color'; value: string }
+    /** Empty means no key. */
+    | { kind: 'shortcut'; value: string }
   );
 
 const option = <const T extends string>(value: T, label: string) => ({ value, label });
@@ -74,7 +78,7 @@ export const DEFINITIONS = [
     key: 'bottom',
     area: 'Board',
     label: 'Side at the bottom',
-    help: 'In bot games you are always at the bottom.',
+    help: 'In your own games you are always at the bottom.',
     kind: 'choice',
     value: 'white',
     options: [option('white', 'White'), option('black', 'Black')],
@@ -183,6 +187,34 @@ export const DEFINITIONS = [
     kind: 'toggle',
     value: false,
   },
+  {
+    key: 'feedback',
+    area: 'Analysis',
+    label: 'Rate each move',
+    help: 'Says how much a move gives away, and why.',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'explorerScope',
+    area: 'Analysis',
+    label: 'Opening statistics from',
+    kind: 'choice',
+    value: 'all',
+    options: [
+      option('all', 'All games'),
+      option('accounts', 'My games'),
+      option('databases', 'Databases'),
+    ],
+  },
+  {
+    key: 'tablebase',
+    area: 'Analysis',
+    label: 'Look up endgames online',
+    help: 'With seven pieces or fewer. Sends the position to Lichess.',
+    kind: 'toggle',
+    value: true,
+  },
 
   {
     key: 'mapOpen',
@@ -281,6 +313,14 @@ export const DEFINITIONS = [
       option('30+20', '30 minutes + 20 seconds'),
     ],
   },
+  {
+    key: 'premoves',
+    area: 'Bot games',
+    label: 'Allow premoves',
+    help: 'Move while the bot thinks. Played at once if it is legal, and pawns become queens.',
+    kind: 'toggle',
+    value: false,
+  },
   { key: 'takebacks', area: 'Bot games', label: 'Allow takebacks', kind: 'toggle', value: true },
   {
     key: 'botEvalBar',
@@ -290,6 +330,61 @@ export const DEFINITIONS = [
     value: false,
   },
 
+  {
+    key: 'syncEvery',
+    area: 'Your games',
+    label: 'Get new games',
+    help: 'From your linked accounts.',
+    kind: 'choice',
+    value: 'start',
+    options: [
+      option('never', 'Only when I ask'),
+      option('start', 'When the app opens'),
+      option('10', 'Every 10 minutes'),
+      option('60', 'Every hour'),
+    ],
+  },
+  {
+    key: 'syncFirst',
+    area: 'Your games',
+    label: 'Games to get from a new account',
+    help: 'The newest ones.',
+    kind: 'range',
+    value: 1000,
+    min: 100,
+    max: 10_000,
+    step: 100,
+    unit: '',
+  },
+  {
+    key: 'reportTime',
+    area: 'Your games',
+    label: 'Thinking time per move in a report',
+    kind: 'range',
+    value: 500,
+    min: 100,
+    max: 5000,
+    step: 100,
+    unit: ' ms',
+  },
+
+  {
+    key: 'startPage',
+    area: 'General',
+    label: 'When the app opens',
+    kind: 'choice',
+    value: 'home',
+    options: [option('home', 'Show Home'), option('board', 'Show the last game')],
+  },
+  {
+    key: 'view',
+    area: 'General',
+    label: 'Detail while analysing',
+    help: 'Simple leaves out the map, the notes and the numbers.',
+    kind: 'choice',
+    value: 'pro',
+    options: [option('simple', 'Simple'), option('pro', 'Pro')],
+  },
   {
     key: 'appearance',
     area: 'General',
@@ -334,6 +429,8 @@ export const DEFINITIONS = [
     unit: '%',
   },
   { key: 'sounds', area: 'General', label: 'Move sounds', kind: 'toggle', value: true },
+
+  ...SHORTCUTS,
 ] as const satisfies readonly Definition[];
 
 type Entry = (typeof DEFINITIONS)[number];
@@ -365,6 +462,8 @@ export function readValues(saved: unknown): Partial<Values> {
         return value >= definition.min && value <= definition.max;
       case 'color':
         return /^#[0-9a-f]{6}$/i.test(value);
+      case 'shortcut':
+        return value.length <= 30;
       case 'toggle':
         return true;
     }

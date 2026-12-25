@@ -79,6 +79,7 @@ pub fn run() {
             review::evaluate,
             review::stop_judge,
             review::play_line,
+            review::try_move,
             collection::list_sources,
             collection::link_account,
             collection::remove_source,

@@ -1,0 +1,119 @@
+import * as api from '../api';
+import type { Desk, Page } from '../desk.svelte';
+import { collection } from '../games/collection.svelte';
+import { settings } from '../settings/settings.svelte';
+import { isEditingKey, readKey, SHORTCUTS, type Command } from '../settings/shortcuts';
+import { notices } from '../ui/notices.svelte';
+
+export type Commands = Record<Command, () => unknown>;
+
+/** These make sense on every page. The rest need the board. */
+const EVERYWHERE = new Set<Command>([
+  'keySearch',
+  'keyHome',
+  'keyPlay',
+  'keyAnalyse',
+  'keyLearn',
+  'keyGames',
+  'keyProfile',
+  'keySettings',
+  'keyNew',
+  'keySync',
+]);
+/** These still work during a bot game. */
+const WHILE_PLAYING = new Set<Command>([
+  'keyBack',
+  'keyForward',
+  'keyStart',
+  'keyEnd',
+  'keyFlip',
+  'keyType',
+  'keyCopy',
+  'keyCopyPosition',
+  'keyExport',
+]);
+const WHILE_REPLAYING = new Set<Command>(['keyFlip', 'keyType']);
+
+const OTHER_KEYS: Record<string, Command> = { 'Ctrl+Y': 'keyRedo' };
+
+export function commandsFor(desk: Desk): Commands {
+  const { study, analysis, demo } = desk;
+  const go = (page: Page) => () => desk.go(page);
+  const step = (by: 1 | -1) => () => {
+    if (demo.isOn) demo.step(by);
+    else if (by > 0) study.forward();
+    else study.back();
+  };
+  const copy = (text: string, action: () => Promise<unknown>) => () =>
+    notices.attempt(async () => {
+      if ((await action()) !== false) notices.tell(text);
+    });
+  return {
+    keySearch: () => (desk.dialog = 'search'),
+    keyHome: go('home'),
+    keyPlay: () => desk.play(),
+    keyAnalyse: () => desk.analyse(),
+    keyLearn: go('learn'),
+    keyGames: go('games'),
+    keyProfile: go('profile'),
+    keySettings: () => desk.openSettings(),
+    keyNew: desk.openNew,
+    keyUndo: () => study.undo(),
+    keyRedo: () => study.redo(),
+    keyBack: step(-1),
+    keyForward: step(1),
+    keyPrevious: () => study.toAlternative(-1),
+    keyNext: () => study.toAlternative(1),
+    keyStart: () => study.toStart(),
+    keyEnd: () => study.toEnd(),
+    keyFlip: () => (desk.isFlipped = !desk.isFlipped),
+    keyType: () => document.getElementById('typed-move')?.focus(),
+    keyEngine: () => {
+      settings.set('engineOn', !analysis.isRunning || !settings.values.engineOn);
+      if (!analysis.isRunning) void analysis.start();
+    },
+    keyThreat: () => settings.set('threat', !settings.values.threat),
+    keyWhy: () => desk.showWhy(),
+    keyBest: () => desk.showBest(),
+    keyPromote: () => study.branch && study.promote(study.currentId),
+    keyDelete: () => study.currentId && study.delete(study.currentId),
+    keyMoves: () => (desk.tab = 'moves'),
+    keyReport: () => (desk.tab = 'report'),
+    keyOpenings: () => (desk.tab = 'openings'),
+    keyView: () => settings.set('view', settings.values.view === 'pro' ? 'simple' : 'pro'),
+    keyCopy: copy('Copied the game.', api.copyPgn),
+    keyCopyPosition: copy('Copied the position.', () => api.copyFen(study.currentId)),
+    keyExport: copy('Saved a copy.', api.exportPgn),
+    keySync: () => collection.sync(),
+  };
+}
+
+export function isAvailable(command: Command, { page, game, replay }: Desk): boolean {
+  if (command === 'keyNew') return !game.isPlaying;
+  if (EVERYWHERE.has(command)) return true;
+  if (page !== 'board') return false;
+  if (replay.isOn) return WHILE_REPLAYING.has(command);
+  return !game.isOpen || WHILE_PLAYING.has(command);
+}
+
+export function runKeys(event: KeyboardEvent, desk: Desk, commands: Commands) {
+  if (desk.dialog || event.defaultPrevented) return;
+  const keys = readKey(event);
+  if (!keys) return;
+  if (keys === 'Escape' && desk.demo.isOn) return desk.demo.stop();
+  if (isTyping(event) && isEditingKey(keys)) return;
+  const command =
+    SHORTCUTS.find(({ key }) => settings.values[key] === keys)?.key ?? OTHER_KEYS[keys];
+  if (!command || !isAvailable(command, desk)) return;
+  event.preventDefault();
+  void commands[command]();
+}
+
+function isTyping({ target, key }: KeyboardEvent): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (!target.matches('input:not([type=checkbox]), textarea, select')) return false;
+  // An empty move box has no use for these keys, so they still step through the game.
+  const isEmptyMoveBox =
+    target instanceof HTMLInputElement && target.id === 'typed-move' && !target.value;
+  return !(isEmptyMoveBox && /^(Arrow|Home|End)/.test(key));
+}

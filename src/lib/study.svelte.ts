@@ -1,6 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import * as api from './api';
-import type { Annotation, Edit, GameView, MoveNode, NodeState, Score } from './api';
+import type { Annotation, Edit, Eval, GameView, MoveNode, NodeState, Score } from './api';
 import { playSound } from './board/sound';
 import { branchOf, countMoves, nextAlternative, pathTo, type Nodes } from './map/lines';
 import { settings } from './settings/settings.svelte';
@@ -18,8 +18,10 @@ export class Study {
   canUndo = $state(false);
   canRedo = $state(false);
   #loaded = $state.raw<{ id: number; state: NodeState }>();
-  /** Newer than the scores that came with the moves. */
-  readonly #scores = new SvelteMap<string, Score>();
+  /** Newer than the ones that came with the moves. */
+  readonly #evals = new SvelteMap<string, Eval>();
+  /** Changes when another game is opened. */
+  session = 0;
   /** Edits run one after the other, in the order they were made. */
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -33,19 +35,28 @@ export class Study {
   readonly path = $derived(new Set(pathTo(this.nodes, this.currentId)));
   readonly branch = $derived(branchOf(this.nodes, this.currentId));
 
-  scoreOf(node: MoveNode): Score | undefined {
-    return this.#scores.get(positionKey(node.fen)) ?? node.eval?.score;
+  /** The deepest one known. */
+  evalOf(node: MoveNode): Eval | undefined {
+    const recent = this.#evals.get(positionKey(node.fen));
+    if (!node.eval) return recent;
+    return recent && recent.depth >= node.eval.depth ? recent : node.eval;
   }
 
-  recordScore(fen: string, score: Score) {
-    this.#scores.set(positionKey(fen), score);
+  scoreOf(node: MoveNode): Score | undefined {
+    return this.evalOf(node)?.score;
+  }
+
+  recordEval(fen: string, found: Eval) {
+    const key = positionKey(fen);
+    if (found.depth >= (this.#evals.get(key)?.depth ?? 0)) this.#evals.set(key, found);
   }
 
   /** Opens another game. Returns whether it worked. */
   async open(load: () => Promise<GameView>): Promise<boolean> {
     const view = await this.#run(load);
     if (!view) return false;
-    this.#scores.clear();
+    this.session += 1;
+    this.#evals.clear();
     this.#loaded = undefined;
     this.#show(view);
     await this.select(view.show, false);
@@ -56,6 +67,12 @@ export class Study {
     const view = await this.#run(() => api.editGame(this.currentId, edits));
     if (view) await this.#apply(view, follow);
     return view !== undefined;
+  }
+
+  /** Saves evaluations too. Edits alone save by themselves. */
+  async keep() {
+    const view = await this.#run(() => api.keepGame(this.currentId));
+    if (view) this.#show(view);
   }
 
   async undo() {

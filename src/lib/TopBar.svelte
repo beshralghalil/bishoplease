@@ -1,22 +1,19 @@
 <script lang="ts">
-  import logo from '../assets/logo.svg';
   import * as api from './api';
-  import type { Study } from './study.svelte';
+  import { getDesk } from './desk.svelte';
+  import { settings } from './settings/settings.svelte';
+  import { showKey } from './settings/shortcuts';
   import Icon from './ui/Icon.svelte';
   import IconButton from './ui/IconButton.svelte';
   import { notices } from './ui/notices.svelte';
 
-  interface Props {
-    study: Study;
-    /** During a bot game the moves cannot be edited. */
-    isLocked: boolean;
-    onnew: () => void;
-    onopen: () => void;
-    onplay: () => void;
-    onsettings: () => void;
-  }
-
-  let { study, isLocked, onnew, onopen, onplay, onsettings }: Props = $props();
+  const desk = getDesk();
+  const { study, game } = desk;
+  const { values } = $derived(settings);
+  const isFree = $derived(!game.isPlaying && !desk.replay.isOn);
+  const isSimple = $derived(values.view === 'simple');
+  /** Without the folder. */
+  const title = $derived(study.name?.split('/').at(-1) ?? '');
 
   const menu = $props.id();
 
@@ -25,7 +22,7 @@
     const { name } = study;
     if (!name) return;
     study.name = (await notices.attempt(() => api.renameGame(name, input.value))) ?? name;
-    input.value = study.name;
+    input.value = title;
   }
 
   function copy(what: string, action: () => Promise<unknown>) {
@@ -37,14 +34,13 @@
 </script>
 
 <header>
-  <img src={logo} alt="Bishop, Please" width="34" height="34" />
   {#if study.name}
     <input
       type="text"
       class="name"
       aria-label="Name of this game"
       title="Rename"
-      value={study.name}
+      value={title}
       onchange={rename}
       onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
     />
@@ -54,24 +50,30 @@
   <IconButton
     icon="undo"
     label="Undo"
-    shortcut="Ctrl+Z"
-    disabled={!study.canUndo || isLocked}
+    shortcut={showKey(values.keyUndo)}
+    disabled={!study.canUndo || !isFree}
     onclick={() => study.undo()}
   />
   <IconButton
     icon="redo"
     label="Redo"
-    shortcut="Ctrl+Shift+Z"
-    disabled={!study.canRedo || isLocked}
+    shortcut={showKey(values.keyRedo)}
+    disabled={!study.canRedo || !isFree}
     onclick={() => study.redo()}
   />
-  <nav aria-label="Main">
-    <button type="button" onclick={onnew} title="Ctrl+N"><Icon name="add" />New</button>
-    <button type="button" onclick={onopen} title="Ctrl+O"><Icon name="open" />Open</button>
+  <div class="actions">
+    <button
+      type="button"
+      title={showKey(values.keyView)}
+      onclick={() => settings.set('view', isSimple ? 'pro' : 'simple')}
+    >
+      {isSimple ? 'Pro view' : 'Simple view'}
+    </button>
     <button type="button" class="share" popovertarget={menu}><Icon name="share" />Export</button>
-    <button type="button" class="primary" onclick={onplay}><Icon name="play" />Play a bot</button>
-    <IconButton icon="settings" label="Settings" shortcut="Ctrl+," onclick={onsettings} />
-  </nav>
+    <button type="button" title={showKey(values.keyNew)} onclick={() => desk.openNew()}>
+      <Icon name="add" />New
+    </button>
+  </div>
 </header>
 <div id={menu} class="menu" popover>
   <button type="button" onclick={() => copy('Saved a copy.', api.exportPgn)}>
@@ -88,7 +90,7 @@
 
 <style>
   header,
-  nav {
+  .actions {
     display: flex;
     gap: 8px;
     align-items: center;
@@ -96,14 +98,14 @@
 
   header {
     flex-wrap: wrap;
-    padding: 10px 16px;
+    padding: 10px 16px 6px;
   }
 
-  nav {
+  .actions {
     margin-left: auto;
   }
 
-  nav button {
+  .actions button {
     display: flex;
     gap: 6px;
     align-items: center;

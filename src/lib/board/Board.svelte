@@ -15,13 +15,24 @@
     orientation: Color;
     /** Whose pieces can be moved. */
     movable: Color | undefined;
+    /** Whether those pieces can also be moved before it is their turn. */
+    premoves?: boolean;
     /** Drawn by the engine. The person cannot erase them. */
     arrows: Shape[];
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
   }
 
-  let { node, position, orientation, movable, arrows, onmove, ondraw }: Props = $props();
+  let {
+    node,
+    position,
+    orientation,
+    movable,
+    premoves = false,
+    arrows,
+    onmove,
+    ondraw,
+  }: Props = $props();
 
   let promotion = $state.raw<{ move: string; file: number; color: Color }>();
 
@@ -59,13 +70,12 @@
 
   function chessground(element: HTMLElement) {
     const ground = Chessground(element, {
-      premovable: { enabled: false },
       movable: {
         free: false,
         events: {
-          after: (from, to) => {
+          after: (from, to, { premove }) => {
             const isPawn = ground.state.pieces.get(to)?.role === 'pawn';
-            if (isPawn && /[18]$/.test(to) && !settings.values.autoQueen) {
+            if (isPawn && /[18]$/.test(to) && !settings.values.autoQueen && !premove) {
               const file = 'abcdefgh'.indexOf(to.charAt(0));
               const color = to.endsWith('8') ? 'white' : 'black';
               promotion = { move: from + to, file, color };
@@ -78,19 +88,27 @@
       drawable: { brushes: BRUSHES, onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
     });
 
+    // Reading a prop here would build a new board on every move.
+    let shown: number | undefined;
     const show = () => {
+      // A premove answers the next move only, not a takeback or a look around.
+      const isNext = node.id === shown || node.parent === shown;
+      if (!isNext || !premoves || !movable) ground.cancelPremove();
+      shown = node.id;
       ground.set({
         fen: node.fen,
         turnColor: turnOf(node.fen),
         check: position?.check ?? false,
+        premovable: { enabled: premoves },
         lastMove: [node.uci.slice(0, 2), node.uci.slice(2, 4)].filter(Boolean) as Key[],
         movable: {
-          color: position && movable,
+          color: position || premoves ? movable : undefined,
           dests: new Map(Object.entries(position?.destinations ?? {})) as Dests,
         },
         // Setting a position also clears the drawing, so both go together.
         drawable: { shapes: node.shapes.map(toDrawn) },
       });
+      if (premoves && position?.turn === movable) ground.playPremove();
     };
     putBack = show;
 

@@ -1,5 +1,5 @@
 import * as api from '../api';
-import type { AnalysisUpdate, EngineList, Score, Thinking } from '../api';
+import type { AnalysisUpdate, EngineList, Eval, Thinking } from '../api';
 import { notices } from '../ui/notices.svelte';
 
 /** The installed engines, and what the active one says about a position. */
@@ -12,15 +12,15 @@ export class Analysis {
   #finished = $state<string>();
   #wanted = '';
   #starting: Promise<void> = Promise.resolve();
-  readonly #onScore: (fen: string, score: Score) => void;
+  readonly #onEval: (fen: string, found: Eval) => void;
 
   readonly thinking = $derived(this.#latest?.fen === this.target ? this.#latest : undefined);
   // Short searches can end before `analyse` has returned, so compare here, not on arrival.
   readonly isFinished = $derived(this.#finished !== undefined && this.#finished === this.target);
   readonly active = $derived(this.list?.engines.find(({ id }) => id === this.list?.active));
 
-  constructor(onScore: (fen: string, score: Score) => void) {
-    this.#onScore = onScore;
+  constructor(onEval: (fen: string, found: Eval) => void) {
+    this.#onEval = onEval;
   }
 
   /**
@@ -75,7 +75,7 @@ export class Analysis {
     } else {
       this.#latest = update;
       const best = update.lines[0];
-      if (best && update.depth > 0) this.#onScore(update.fen, best.score);
+      if (best && update.depth > 0) this.#onEval(update.fen, { ...best, depth: update.depth });
     }
   }
 }

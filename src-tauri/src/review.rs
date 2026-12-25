@@ -75,3 +75,9 @@ pub fn stop_judge(judge: State<'_, Judge>) {
 pub fn play_line(fen: &str, moves: Vec<String>) -> Result<Vec<Played>, Error> {
     Ok(Position::from_fen(fen)?.line(&moves))
 }
+
+/// Tries a move without adding it to the game. Accepts the same text as the move box.
+#[tauri::command]
+pub fn try_move(fen: &str, text: &str) -> Result<Played, Error> {
+    Ok(Position::from_fen(fen)?.play_text(text)?)
+}

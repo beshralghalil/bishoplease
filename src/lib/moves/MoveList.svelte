@@ -2,11 +2,13 @@
   import { tick } from 'svelte';
   import type { MoveNode } from '../api';
   import { lineThrough } from '../map/lines';
+  import { LABELS, type Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import type { Study } from '../study.svelte';
   import { moveNumber, showSan, symbolText } from './notation';
 
-  let { study }: { study: Study } = $props();
+  /** `labels` come from the game report. */
+  let { study, labels }: { study: Study; labels?: ReadonlyMap<number, Label> } = $props();
 
   interface Row {
     number: number;
@@ -36,6 +38,7 @@
 
 {#snippet move(node: MoveNode | undefined)}
   {#if node}
+    {const label = $derived(labels?.get(node.id))}
     <button
       type="button"
       aria-current={node.id === study.currentId}
@@ -44,7 +47,9 @@
     >
       {showSan(node.san, settings.values.notation === 'symbols')}{node.symbols
         .map(symbolText)
-        .join('')}
+        .join('')}{#if label}<span class={label} title={LABELS[label].name}>
+          {LABELS[label].symbol}
+        </span>{/if}
     </button>
   {:else}
     <span class="muted">…</span>
@@ -110,6 +115,22 @@
 
   button:hover {
     background: var(--accent-soft);
+  }
+
+  .inaccuracy {
+    color: var(--inaccuracy);
+  }
+
+  .mistake {
+    color: var(--mistake);
+  }
+
+  .blunder {
+    color: var(--blunder);
+  }
+
+  [aria-current='true'] span {
+    color: inherit;
   }
 
   button[aria-current='true'] {

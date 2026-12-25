@@ -1,5 +1,6 @@
 import * as api from '../api';
 import type { Color, Edit, InstalledEngine, Strength } from '../api';
+import { lineThrough } from '../map/lines';
 import { turnOf } from '../moves/notation';
 import type { Values } from '../settings/definitions';
 import { settings } from '../settings/settings.svelte';
@@ -34,7 +35,8 @@ export class BotGame {
   #timer: ReturnType<typeof setInterval> | undefined;
   /** Changes whenever an answer the bot is working on no longer matters. */
   #turn = 0;
-  #tip = $state(0);
+  /** The last move. A bot game has no side lines. */
+  readonly #tip = $derived.by(() => lineThrough(this.#study.nodes, 0).at(-1)?.id ?? 0);
 
   readonly isPlaying = $derived(this.isOpen && this.outcome === undefined);
 
@@ -42,10 +44,18 @@ export class BotGame {
     this.#study = study;
   }
 
-  /** Which pieces you may move now. */
+  /** You are looking at the last move, not an earlier one. */
+  readonly #isAtTip = $derived.by(() => this.#study.currentId === this.#tip);
+  readonly isYourTurn = $derived.by(() => {
+    const { current } = this.#study;
+    const isReady = this.isPlaying && this.#isAtTip && !this.isThinking;
+    return isReady && current !== undefined && turnOf(current.fen) === this.you;
+  });
+
+  /** Which pieces you may touch now. With premoves, also while the bot thinks. */
   get movable(): Color | undefined {
-    const atTip = this.#study.currentId === this.#tip;
-    return this.isPlaying && atTip && !this.isThinking ? this.you : undefined;
+    const canPremove = this.isPlaying && this.#isAtTip && settings.values.premoves;
+    return this.isYourTurn || canPremove ? this.you : undefined;
   }
 
   async start(engine: InstalledEngine) {
@@ -62,7 +72,6 @@ export class BotGame {
     this.you = values.botColor === 'random' ? random : values.botColor;
     this.opponent = strength.kind === 'elo' ? `${engine.name} (${strength.value})` : engine.name;
     this.outcome = undefined;
-    this.#tip = 0;
     const [minutes, increment] = values.botClock.split('+').map(Number);
     this.#clock = increment === undefined ? undefined : new Clock(minutes ?? 0, increment);
     this.time = undefined;
@@ -76,13 +85,13 @@ export class BotGame {
   }
 
   async play(uci: string) {
-    if (!this.movable) return this.#study.refresh();
+    if (!this.isYourTurn) return this.#study.refresh();
     if (await this.#move({ kind: 'play', node: this.#tip, moves: [uci] })) await this.#think();
     else this.#study.refresh();
   }
 
   async type(text: string) {
-    if (!this.movable) return;
+    if (!this.isYourTurn) return;
     if (await this.#move({ kind: 'type', node: this.#tip, text })) await this.#think();
   }
 
@@ -101,7 +110,6 @@ export class BotGame {
     const { parent } = node;
     await this.#study.edit([{ kind: 'delete', node: node.id }]);
     await this.#study.select(parent, false);
-    this.#tip = parent;
     this.#clock?.start(this.you, performance.now());
   }
 
@@ -142,7 +150,6 @@ export class BotGame {
     // Names come with the first move, because the saved game is named after them.
     const headers = this.#tip === 0 ? this.#headers() : [];
     if (!(await this.#study.edit([...headers, move]))) return false;
-    this.#tip = this.#study.currentId;
     this.#clock?.press(performance.now());
     const ending = this.#study.position?.ending;
     if (!ending) return true;

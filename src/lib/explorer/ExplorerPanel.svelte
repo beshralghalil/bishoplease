@@ -1,0 +1,113 @@
+<script lang="ts">
+  import * as api from '../api';
+  import type { ExplorerMove, MoveNode, Scope } from '../api';
+  import { getDesk } from '../desk.svelte';
+  import { collection } from '../games/collection.svelte';
+  import { readPieces, showSan } from '../moves/notation';
+  import { settings } from '../settings/settings.svelte';
+  import { Lookup } from '../ui/lookup.svelte';
+  import ShareBar from '../ui/ShareBar.svelte';
+  import Endgames from './Endgames.svelte';
+
+  let { node }: { node: MoveNode } = $props();
+
+  const desk = getDesk();
+  const { study } = desk;
+  /** Stepping quickly through a game should not ask about every position. */
+  const PAUSE = 120;
+
+  const scope = $derived<Scope>(settings.values.explorerScope);
+  const found = new Lookup(
+    () => (collection.sources.length ? { fen: node.fen, scope } : undefined),
+    ({ fen, scope }) => api.explore(fen, scope),
+    PAUSE,
+  );
+  const isEndgame = $derived(settings.values.tablebase && readPieces(node.fen).length <= 7);
+  const count = ({ white, draws, black }: ExplorerMove) => white + draws + black;
+</script>
+
+<section aria-label="Openings">
+  {#if isEndgame}<Endgames fen={node.fen} onplay={(san) => study.type(san)} />{/if}
+
+  {#if !collection.sources.length}
+    <p>See what people play here, and how it went. It needs games to count.</p>
+    <div>
+      <button type="button" class="primary" onclick={() => (desk.dialog = 'databases')}>
+        Add a database
+      </button>
+      <button type="button" onclick={() => desk.go('games')}>Link an account</button>
+    </div>
+  {:else}
+    <label>
+      Games from
+      <select
+        value={scope}
+        onchange={({ currentTarget }) =>
+          settings.set('explorerScope', currentTarget.value as Scope)}
+      >
+        <option value="all">Everywhere</option>
+        <option value="accounts">My accounts</option>
+        <option value="databases">Databases</option>
+      </select>
+    </label>
+    {#if found.problem}
+      <p role="alert">{found.problem}</p>
+    {:else if found.answer?.length}
+      <ul>
+        {#each found.answer as move (move.san)}
+          <li>
+            <button type="button" onclick={() => study.type(move.san)}>
+              <b>{showSan(move.san, settings.values.notation === 'symbols')}</b>
+              <span class="numbers count">{count(move).toLocaleString()}</span>
+              <ShareBar
+                parts={[move.white, move.draws, move.black]}
+                labels={['White wins', 'Draw', 'Black wins']}
+              />
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <button type="button" onclick={() => desk.findGames({ scope, fen: node.fen })}>
+        Show these games
+      </button>
+    {:else if found.answer}
+      <p class="muted">No game reached this position.</p>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px 16px;
+  }
+
+  div,
+  label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  li button {
+    display: grid;
+    grid-template-columns: 4rem 4rem 1fr;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    padding: 4px 6px;
+    text-align: left;
+    background: none;
+    border-color: transparent;
+  }
+
+  li button:hover {
+    background: var(--accent-soft);
+  }
+
+  .count {
+    text-align: right;
+  }
+</style>

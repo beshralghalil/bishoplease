@@ -1,0 +1,92 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { FoundGame } from '../api';
+  import { outcomeOf, showDay, titleOf } from './found';
+
+  interface Props {
+    games: FoundGame[];
+    onopen: (game: FoundGame) => void;
+    /** Buttons at the end of a row. */
+    actions?: Snippet<[FoundGame]>;
+  }
+
+  let { games, onopen, actions }: Props = $props();
+</script>
+
+<ul>
+  {#each games as game (game.id)}
+    {const outcome = $derived(outcomeOf(game.result, game.you))}
+    <li>
+      <button type="button" onclick={() => onopen(game)}>
+        <span class={['outcome', outcome.toLowerCase()]}>{outcome}</span>
+        <span class="about">
+          <span class="title">{titleOf(game)}</span>
+          <span class="muted">
+            {[game.opening, game.event, game.speed].filter(Boolean).slice(0, 2).join(', ')}
+          </span>
+        </span>
+        <span class="muted day">{showDay(game.played)}</span>
+      </button>
+      {@render actions?.(game)}
+    </li>
+  {/each}
+</ul>
+
+<style>
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  li > button:first-child {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 8px 10px;
+    text-align: left;
+    background: none;
+    border-color: transparent;
+  }
+
+  li > button:first-child:hover {
+    background: var(--accent-soft);
+  }
+
+  .outcome {
+    flex: none;
+    width: 3.25rem;
+    font-weight: 650;
+  }
+
+  .won {
+    color: var(--accent);
+  }
+
+  .lost {
+    color: var(--danger);
+  }
+
+  .about {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .about > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .muted {
+    font-size: 0.875rem;
+  }
+
+  .day {
+    flex: none;
+  }
+</style>
