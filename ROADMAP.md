@@ -19,8 +19,11 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 ## Done: your games
 
 - [x] Home page to play, analyse or learn
-- [x] Link Lichess and Chess.com accounts, with one profile for all of them
-- [x] Game reports with the moments that mattered, and why a move fails
+- [x] Link Lichess and Chess.com accounts to a person, with one profile for all of them
+- [x] Game reviews with a label for every move, the moments that mattered, and why a move fails
+- [x] Reviews made in the background, before you open a game
+- [x] One page for engines, databases, puzzles and other downloads
+- [x] Panels you can move and resize
 - [x] Replay your mistakes
 - [x] Opening explorer, endgame tablebase and game databases
 - [x] Search, folders, and shortcuts you can change

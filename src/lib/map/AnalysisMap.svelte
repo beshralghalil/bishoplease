@@ -33,13 +33,17 @@
   /** From the left of a lane to the middle of its line. */
   const MIDDLE = 14;
   /** Rows drawn above and below what you see. */
-  const SPARE = 8;
+  const SPARE = 5;
+  /** Pixels drawn left and right of it. */
+  const SPARE_WIDTH = 90;
 
   let naming = $state(false);
   let preview = $state.raw<{ node: MoveNode; x: number; y: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scrolled = $state(0);
   let height = $state(0);
+  let scrolledAcross = $state(0);
+  let width = $state(0);
   let list: HTMLElement | undefined = $state();
 
   const { values } = $derived(settings);
@@ -64,10 +68,20 @@
   });
   const first = $derived(Math.max(0, Math.floor(scrolled / step) - SPARE));
   const last = $derived(Math.ceil((scrolled + height) / step) + SPARE);
+  const firstLane = $derived(
+    lefts.findLastIndex((left) => left <= Math.max(lefts[0]!, scrolledAcross - SPARE_WIDTH)),
+  );
+  const lastLane = $derived(
+    lefts.findLastIndex((left) => left <= scrolledAcross + width + SPARE_WIDTH),
+  );
+  const isInView = ({ lane }: { lane: number }) => lane >= firstLane && lane <= lastLane;
   const visible = $derived(rows.slice(first, last));
   // The outer lanes first, so the shorter connections lie on top.
   const dots = $derived(
-    visible.flatMap(({ dots }) => dots).sort((a, b) => b.lane - a.lane || a.row - b.row),
+    visible
+      .flatMap(({ dots }) => dots)
+      .filter(({ lane, from }) => lane >= firstLane && (from?.lane ?? lane) <= lastLane)
+      .sort((a, b) => b.lane - a.lane || a.row - b.row),
   );
 
   const x = (lane: number) => (lefts[lane] ?? 0) + MIDDLE * scale;
@@ -193,11 +207,13 @@
     class="lines"
     bind:this={list}
     bind:clientHeight={height}
+    bind:clientWidth={width}
     onpointerover={point}
     onpointerleave={hidePreview}
     onscroll={(event) => {
       hidePreview();
       scrolled = event.currentTarget.scrollTop;
+      scrolledAcross = event.currentTarget.scrollLeft;
     }}
     onclickcapture={hidePreview}
   >
@@ -239,7 +255,7 @@
                 {Math.ceil(quiet.plies.length / 2)} quiet moves
               </button>
             {/if}
-            {#each dots as { node, lane, isBranch } (node.id)}
+            {#each dots.filter(isInView) as { node, lane, isBranch } (node.id)}
               {const label = $derived(labelOf(node))}
               {const isCurrent = $derived(node.id === study.currentId)}
               <div
@@ -290,7 +306,7 @@
                 {/if}
               </div>
             {/each}
-            {#each leaves as { last, lane, folded } (last.id)}
+            {#each leaves.filter(isInView) as { last, lane, folded } (last.id)}
               {const twin = $derived(twinOf(last))}
               {const score = $derived(
                 folded === undefined

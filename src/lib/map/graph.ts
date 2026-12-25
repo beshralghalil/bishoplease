@@ -107,6 +107,8 @@ export function drawGraph(nodes: Nodes, { isOpen, isKept }: Options): Graph {
       continue;
     }
     const shown: Row = { number: '', dots: [], leaves: [] };
+    // Side lines in this row still need the spot before it.
+    const here: [Line, Spot][] = [];
     for (const { line, node } of plies[ply]!) {
       const { lane } = line;
       if (!node) {
@@ -119,12 +121,10 @@ export function drawGraph(nodes: Nodes, { isOpen, isKept }: Options): Graph {
       const from = spots.get(isBranch ? line.parent! : line);
       const isAfterGap = rows.at(-1)?.quiet !== undefined;
       shown.dots.push({ row, lane, node, from, isBranch, isAfterGap });
+      here.push([line, { row, lane }]);
       if (node.parent !== null) shown.number = numberOf(node, rows.at(-1));
     }
-    for (const { lane, node } of shown.dots) {
-      const line = plies[ply]!.find((entry) => entry.node === node)!.line;
-      spots.set(line, { row, lane });
-    }
+    for (const [line, spot] of here) spots.set(line, spot);
     rows.push(shown);
   }
   return { rows, lanes };

@@ -27,6 +27,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
 | `src/lib/desk.svelte.ts` | Everything that is open, and how to get from one page or mode to the next | Markup |
 | `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
+| `src/lib/downloads` | One page for everything that can be downloaded | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
@@ -42,7 +43,11 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Adding a command** needs an entry in `src/lib/settings/shortcuts.ts` and what it does in `src/lib/commands/commands.ts`. Settings and the search box pick it up.
 
-**The map** shows lines, not moves: a row is a run of moves with no choice in it, and the alternatives sit below. The logic is in `src/lib/map/lines.ts`.
+**The map** is a graph: one lane per line, one row per half-move, and long quiet stretches folded. `src/lib/map/graph.ts` decides what goes where, `view.svelte.ts` what is open, `hints.ts` adds the better moves. A line has the colour of its move's label.
+
+**Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
+
+**A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use.
 
 **Adding an engine to the installer** needs one entry in `crates/engine/src/catalog.rs`, with a checksum for each system. An engine that does not speak UCI gets its own module in `crates/engine` that produces the same `Update`s.
 

@@ -5,16 +5,16 @@
   No account, no ads, works offline.</p>
 </div>
 
-![A game report beside the board and the analysis map](docs/screenshot.png)
+![A game review beside the board and the analysis map](docs/screenshot.png)
 
 ## What it does
 
 - **Play** a bot at your level, with a clock and takebacks if you like. One of them makes the mistakes people at your rating make.
-- **Analyse** with Stockfish or any other UCI engine. The map shows every line you tried and where it branches off.
-- **Learn** from your own games. A report finds the moves that decided a game, shows why they failed, and lets you try again.
+- **Analyse** with Stockfish or any other UCI engine. The map draws your lines as a graph, coloured by how good each move was, with the better move beside every mistake.
+- **Learn** from your own games. A review marks every move, from brilliant to blunder, walks you through the ones that mattered and lets you try again.
 - **Train** every day with a short session: your openings just before you forget them, puzzles by theme, and the mistakes from your own games.
-- **Collect** your games. Link your Lichess and Chess.com usernames, add tournament databases, and search by player, opening, event or position.
-- **Make it yours** with colour schemes, piece sets and shortcuts you can change. One scheme is made for colour blindness.
+- **Collect** your games. Link the Lichess and Chess.com accounts of one or more people, add databases of tournament and strong online games, and search by player, opening, event or position.
+- **Make it yours** with panels you can drag, colour schemes, piece sets and shortcuts you can change. One scheme is made for colour blindness.
 
 Games are saved as plain PGN files, so any chess program can open them.
 
@@ -42,7 +42,7 @@ Only what you ask for:
 | Install an engine | The engine's download page |
 | Link an account, then each time the app opens (you can change this) | Lichess or Chess.com |
 | Open a game link | Lichess or Chess.com |
-| Add a database | Lichess |
+| Add a database | Lichess, or database.nikonoel.fr for Lichess Elite |
 | Get the puzzles | Lichess |
 | Get the model of people | Hugging Face |
 | Open the Openings tab with seven pieces or fewer | Lichess, for the perfect answer. You can turn this off |
