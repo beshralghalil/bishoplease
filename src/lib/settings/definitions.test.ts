@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import schemes from '../../schemes.css?raw';
 import { DEFAULTS, DEFINITIONS, matches, readValues } from './definitions';
 
 it('has valid defaults and no key twice', () => {
@@ -23,4 +24,12 @@ it('finds settings by any words in them', () => {
   expect(matches('move last', 'Highlight the last move')).toBe(true);
   expect(matches('', 'Anything')).toBe(true);
   expect(matches('threads', 'Highlight the last move')).toBe(false);
+});
+
+it('has colours for every scheme it offers', () => {
+  const names = DEFINITIONS.flatMap((definition) =>
+    definition.key === 'scheme' ? definition.options.map(({ value }) => value) : [],
+  );
+  const styled = [...schemes.matchAll(/^\[data-scheme='(\w+)'\]/gm)].map(([, name]) => name);
+  expect([DEFAULTS.scheme, ...styled]).toEqual(names);
 });

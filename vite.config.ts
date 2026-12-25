@@ -13,5 +13,6 @@ export default defineConfig({
     host: host ?? false,
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  // Without `css`, imported styles are empty in tests.
+  test: { include: ['src/**/*.test.ts'], css: true },
 });

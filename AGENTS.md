@@ -22,6 +22,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/api.ts` | Every call to Rust, typed | Anything else |
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
+| `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
 
 **Rust owns the open game.** The interface sends an `Edit` and shows the `GameView` it gets back.
@@ -38,7 +39,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 - No `unwrap` or `expect` outside tests. Errors reach the user as a sentence they can act on.
 - Check everything that crosses into Rust. Never pass raw text from the interface to an engine.
 - Keep logic in plain functions and test those. Test names say what should happen.
-- Use theme variables from `app.css`, never fixed colours in shared styles. Everything works by keyboard.
+- Use theme variables from `app.css` and `schemes.css`, never fixed colours in shared styles. Everything works by keyboard.
 - Measure before optimising. Target: 60 fps with 95% of frames under 20 ms while Stockfish runs. Ignore runs that report `hidden: true`.
 
 ## Skills

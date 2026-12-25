@@ -204,6 +204,6 @@
     pointer-events: none;
     background: var(--raised);
     border-radius: 8px;
-    box-shadow: 0 6px 24px rgb(20 12 36 / 30%);
+    box-shadow: var(--shadow);
   }
 </style>

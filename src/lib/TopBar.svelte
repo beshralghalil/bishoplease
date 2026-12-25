@@ -95,6 +95,7 @@
   }
 
   header {
+    flex-wrap: wrap;
     padding: 10px 16px;
   }
 
@@ -142,7 +143,7 @@
     background: var(--raised);
     border: 1px solid var(--border);
     border-radius: 10px;
-    box-shadow: 0 6px 24px rgb(20 12 36 / 25%);
+    box-shadow: var(--shadow);
   }
 
   .menu:popover-open {

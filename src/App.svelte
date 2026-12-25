@@ -352,6 +352,10 @@
       overflow-y: auto;
     }
 
+    main > :global(*) {
+      flex: none;
+    }
+
     aside {
       overflow: visible;
     }

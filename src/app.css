@@ -1,19 +1,21 @@
 :root {
-  --background: light-dark(#ebe8f0, #1a1426);
-  --surface: light-dark(#f9f7fb, #241c34);
-  --raised: light-dark(#ffffff, #2f2643);
-  --border: light-dark(#d2ccdd, #40355a);
-  --text: light-dark(#221a33, #f3ecdf);
-  --muted: light-dark(#615874, #aca2be);
-  --accent: light-dark(var(--accent-base), color-mix(in oklab, var(--accent-base), white 52%));
-  --on-accent: light-dark(#ffffff, #1a1426);
-  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
-  --danger: light-dark(#a3312a, #f09a90);
-  --side-line: light-dark(#d9482a, #ff6b4a);
+  color-scheme: light dark;
+  --background: light-dark(oklch(93.5% var(--tint) var(--hue)), oklch(22% var(--tint) var(--hue)));
+  --surface: light-dark(oklch(98.2% var(--tint) var(--hue)), oklch(27% var(--tint) var(--hue)));
+  --raised: light-dark(#ffffff, oklch(33% var(--tint) var(--hue)));
+  --border: light-dark(oklch(85% var(--tint) var(--hue)), oklch(41% var(--tint) var(--hue)));
+  --text: light-dark(oklch(25% var(--tint) var(--hue)), oklch(95% var(--tint) var(--hue)));
+  --muted: light-dark(oklch(47% var(--tint) var(--hue)), oklch(77% var(--tint) var(--hue)));
+  --accent: light-dark(var(--accent-light), var(--accent-dark));
+  --on-accent: light-dark(#ffffff, oklch(22% var(--tint) var(--hue)));
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --shadow: 0 6px 24px rgb(0 0 0 / 28%);
   /* Scores: the colour of the side that is better, like the pieces. */
   --white-side: #ffffff;
-  --black-side: #2b2140;
-  --even-side: light-dark(#e2dde9, #453a5e);
+  --on-white-side: #24221f;
+  --black-side: #2b2926;
+  --on-black-side: #ffffff;
+  --even-side: light-dark(oklch(89% var(--tint) var(--hue)), oklch(42% var(--tint) var(--hue)));
 
   font:
     0.9375rem/1.45 'Atkinson Hyperlegible Next Variable',
@@ -22,6 +24,15 @@
   color: var(--text);
   background: var(--background);
   accent-color: var(--accent);
+}
+
+/* Set here, not from code: the build turns light-dark() into rules that look for these. */
+[data-appearance='light'] {
+  color-scheme: light;
+}
+
+[data-appearance='dark'] {
+  color-scheme: dark;
 }
 
 * {
@@ -119,8 +130,13 @@ button.quiet[aria-pressed='true'] {
   border-radius: 10px;
 }
 
+::placeholder,
 .muted {
   color: var(--muted);
+}
+
+::placeholder {
+  opacity: 1;
 }
 
 .numbers {

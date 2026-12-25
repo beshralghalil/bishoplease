@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Chessground } from '@lichess-org/chessground';
   import '@lichess-org/chessground/assets/chessground.base.css';
-  import type { DrawShape } from '@lichess-org/chessground/draw';
+  import type { DrawBrushes, DrawShape } from '@lichess-org/chessground/draw';
   import type { Dests, Key } from '@lichess-org/chessground/types';
   import type { Color, MoveNode, NodeState, Shape } from '../api';
   import { turnOf } from '../moves/notation';
@@ -31,6 +31,12 @@
     { letter: 'r', name: 'Rook' },
     { letter: 'b', name: 'Bishop' },
   ];
+
+  const BRUSHES = Object.fromEntries(
+    ['green', 'red', 'blue', 'yellow'].map((name) => {
+      return [name, { key: name, color: `var(--arrow-${name})`, opacity: 0.85, lineWidth: 10 }];
+    }),
+  ) as DrawBrushes;
 
   const toDrawn = ({ color, from, to }: Shape): DrawShape => ({
     orig: from as Key,
@@ -69,7 +75,7 @@
           },
         },
       },
-      drawable: { onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
+      drawable: { brushes: BRUSHES, onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
     });
 
     const show = () => {
@@ -157,7 +163,7 @@
 
   .cancel {
     inset: 0;
-    background: rgb(20 12 36 / 40%);
+    background: rgb(0 0 0 / 40%);
     border: 0;
   }
 

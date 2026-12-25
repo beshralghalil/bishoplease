@@ -11,27 +11,27 @@ cg-board {
 }
 
 cg-board square.last-move {
-  background: rgb(214 190 60 / 45%);
+  background: var(--last-move);
 }
 
 cg-board square.selected {
-  background: rgb(120 80 190 / 50%);
+  background: var(--selected);
 }
 
 cg-board square.move-dest {
-  background: radial-gradient(rgb(50 30 90 / 45%) 20%, transparent 21%);
+  background: radial-gradient(rgb(0 0 0 / 30%) 20%, transparent 21%);
 }
 
 cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0 78%, rgb(50 30 90 / 40%) 79%);
+  background: radial-gradient(transparent 0 78%, rgb(0 0 0 / 30%) 79%);
 }
 
 cg-board square.move-dest:hover {
-  background: rgb(50 30 90 / 25%);
+  background: rgb(0 0 0 / 18%);
 }
 
 cg-board square.check {
-  background: radial-gradient(rgb(230 40 20 / 90%), rgb(200 30 10 / 60%) 45%, transparent 75%);
+  background: radial-gradient(var(--check) 25%, transparent 78%);
 }
 
 cg-container coords {

@@ -1,0 +1,73 @@
+/*
+ * Colour schemes. A new one needs a block here and an option in `definitions.ts`.
+ * Greys come from --hue and --tint, so a scheme only names what makes it different.
+ */
+:root {
+  --hue: 75;
+  --tint: 0.006;
+  --accent-light: #346a27;
+  --accent-dark: #8fc866;
+  --side-line: light-dark(#c2570c, #f59e4b);
+  --danger: light-dark(#b3261e, #f2938a);
+  --board-light: #eceed8;
+  --board-dark: #6f9b5c;
+  --last-move: rgb(240 214 60 / 50%);
+  --selected: rgb(240 214 60 / 60%);
+  --check: rgb(225 40 25);
+  --arrow-green: #15781b;
+  --arrow-red: #a3211d;
+  --arrow-blue: #12509c;
+  --arrow-yellow: #e68f00;
+}
+
+[data-scheme='walnut'] {
+  --hue: 60;
+  --tint: 0.012;
+  --accent-light: #8a4c0b;
+  --accent-dark: #e3ae6c;
+  --side-line: light-dark(#0f7183, #5fc3d4);
+  --board-light: #f0dcbc;
+  --board-dark: #b28560;
+}
+
+[data-scheme='ocean'] {
+  --hue: 245;
+  --tint: 0.014;
+  --accent-light: #1d5f9f;
+  --accent-dark: #8cc0f0;
+  --board-light: #e6ecf1;
+  --board-dark: #7296b5;
+}
+
+[data-scheme='graphite'] {
+  --tint: 0;
+  --accent-light: #3f4650;
+  --accent-dark: #d3d8df;
+  --board-light: #dcdddf;
+  --board-dark: #868b93;
+}
+
+/* The Okabe-Ito colours, chosen to stay apart with every kind of colour blindness. */
+[data-scheme='colourblind'] {
+  --hue: 245;
+  --tint: 0.004;
+  --accent-light: #006199;
+  --accent-dark: #6cc0ee;
+  --side-line: light-dark(#b35300, #e69f00);
+  --danger: light-dark(#b04a00, #f0a26b);
+  --board-light: #eef0f2;
+  --board-dark: #8a98a8;
+  --last-move: rgb(240 228 66 / 60%);
+  --selected: rgb(86 180 233 / 75%);
+  --check: rgb(213 94 0);
+  --arrow-green: #009e73;
+  --arrow-red: #d55e00;
+  --arrow-blue: #003e73;
+  --arrow-yellow: #f0e442;
+}
+
+[data-scheme='custom'] {
+  --tint: 0;
+  --accent-light: var(--accent-own);
+  --accent-dark: color-mix(in oklab, var(--accent-own), white 52%);
+}

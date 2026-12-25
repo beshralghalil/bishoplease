@@ -23,12 +23,12 @@
   }
 
   .white {
-    color: #221a33;
+    color: var(--on-white-side);
     background: var(--white-side);
   }
 
   .black {
-    color: #ffffff;
+    color: var(--on-black-side);
     background: var(--black-side);
   }
 

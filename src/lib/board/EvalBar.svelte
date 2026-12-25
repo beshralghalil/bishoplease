@@ -64,7 +64,7 @@
   }
 
   .draw {
-    background: #948aa6;
+    background: #8f8b85;
   }
 
   .white {
@@ -77,7 +77,7 @@
     width: 100%;
     font-size: 0.6875rem;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--on-black-side);
     text-align: center;
   }
 
@@ -89,7 +89,7 @@
   }
 
   .low {
-    color: #221a33;
+    color: var(--on-white-side);
   }
 
   .flipped .low {

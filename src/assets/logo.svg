@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="1024" height="1024">
   <title>Bishop, Please</title>
-  <rect width="240" height="240" rx="52" fill="#2B2140"/>
-  <g fill="#FFF3DC">
+  <rect width="240" height="240" rx="52" fill="#4F8240"/>
+  <g fill="#FBFAF2">
     <circle cx="120" cy="36" r="12"/>
     <path d="M120 46C150 66 176 98 176 132C176 158 154 172 120 172C86 172 64 158 64 132C64 98 90 66 120 46Z"/>
     <path d="M90 198H150C152 210 168 212 172 224H68C72 212 88 210 90 198Z"/>
   </g>
-  <rect x="76" y="178" width="88" height="14" rx="7" fill="#FF6B4A"/>
-  <g fill="none" stroke="#2B2140" stroke-linecap="round">
-    <path d="M168 68L139 97" stroke-width="9"/>
+  <rect x="76" y="178" width="88" height="14" rx="7" fill="#F2B632"/>
+  <g fill="none" stroke="#262421" stroke-linecap="round">
+    <path d="M168 68L139 97" stroke="#4F8240" stroke-width="9"/>
     <path d="M78 105Q91 89 108 100M131 113L160 111M108 152Q125 156 138 145" stroke-width="6.5"/>
   </g>
-  <path d="M82 121H106A12 12 0 0 1 82 121ZM134 121H158A12 12 0 0 1 134 121Z" fill="#2B2140"/>
-  <g fill="#FFF3DC">
+  <path d="M82 121H106A12 12 0 0 1 82 121ZM134 121H158A12 12 0 0 1 134 121Z" fill="#262421"/>
+  <g fill="#FBFAF2">
     <circle cx="99" cy="125" r="3"/>
     <circle cx="151" cy="125" r="3"/>
   </g>
