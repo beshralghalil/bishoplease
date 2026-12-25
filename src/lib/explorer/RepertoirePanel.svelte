@@ -41,7 +41,7 @@
 
   const remove = () =>
     study.edit([{ kind: 'header', name: 'Repertoire', value: '' }], false).then(() => {
-      desk.tab = 'moves';
+      desk.show('moves');
     });
 </script>
 

@@ -5,11 +5,29 @@
     /** The id of the element that shows the chosen tab. */
     controls: string;
     value: Id;
+    /** Smaller, and only as wide as the names. */
+    isCompact?: boolean;
+    /** The tooltip of every tab. */
+    hint?: string;
+    ongrab?: (event: PointerEvent, id: Id) => void;
+    /** Comes first. Prevent the default to keep the event from the tabs. */
+    onkey?: (event: KeyboardEvent, id: Id) => void;
   }
 
-  let { label, tabs, controls, value = $bindable() }: Props = $props();
+  let {
+    label,
+    tabs,
+    controls,
+    value = $bindable(),
+    isCompact,
+    hint,
+    ongrab,
+    onkey,
+  }: Props = $props();
 
   function change(event: KeyboardEvent) {
+    onkey?.(event, value);
+    if (event.defaultPrevented) return;
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -22,7 +40,13 @@
 </script>
 
 <!-- The arrow keys belong to the whole row of tabs. -->
-<div role="tablist" tabindex="-1" aria-label={label} onkeydown={change}>
+<div
+  class={{ compact: isCompact }}
+  role="tablist"
+  tabindex="-1"
+  aria-label={label}
+  onkeydown={change}
+>
   {#each tabs as { id, label } (id)}
     <button
       type="button"
@@ -31,7 +55,13 @@
       aria-selected={value === id}
       aria-controls={controls}
       tabindex={value === id ? 0 : -1}
-      onclick={() => (value = id)}
+      title={hint}
+      onpointerdown={ongrab && ((event) => ongrab(event, id))}
+      onclick={(event) => {
+        value = id;
+        // After a click, the arrow keys go back to what they do elsewhere.
+        if (event.detail) event.currentTarget.blur();
+      }}
     >
       {label}
     </button>
@@ -56,9 +86,20 @@
     border-radius: 0;
   }
 
+  .compact [role='tab'] {
+    flex: none;
+    padding: 5px 10px 3px;
+    font-size: 0.875rem;
+    border-bottom-width: 2px;
+  }
+
   [role='tab'][aria-selected='true'] {
     font-weight: 650;
     color: var(--text);
     border-bottom-color: var(--accent);
+  }
+
+  .compact [role='tab']:only-child {
+    border-bottom-color: transparent;
   }
 </style>

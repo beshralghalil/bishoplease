@@ -1,0 +1,177 @@
+/** Every panel next to the board. */
+export const PANELS = {
+  map: 'Map',
+  engine: 'Engine',
+  verdict: 'This move',
+  report: 'Review',
+  moves: 'Moves',
+  openings: 'Openings',
+  repertoire: 'Repertoire',
+  notes: 'Notes',
+};
+export type PanelId = keyof typeof PANELS;
+
+/** Panels that share a place, as tabs. Sizes are shares, compared with their neighbours. */
+export interface Group {
+  panels: PanelId[];
+  size: number;
+}
+export interface Column {
+  groups: Group[];
+  size: number;
+}
+export type Layout = Column[];
+
+/** Where a panel can go: into a group, or between groups or columns. */
+export type Place =
+  | { kind: 'tab'; column: number; group: number }
+  | { kind: 'row'; column: number; index: number }
+  | { kind: 'column'; index: number };
+
+export type Direction = 'left' | 'right' | 'up' | 'down';
+
+const SMALLEST = 0.1;
+
+const group = (size: number, ...panels: PanelId[]): Group => ({ panels, size });
+
+export const LAYOUTS = {
+  layoutSimple: [
+    {
+      size: 1,
+      groups: [
+        group(1.2, 'engine'),
+        group(2.1, 'verdict'),
+        group(5.7, 'report', 'moves', 'openings', 'repertoire', 'map', 'notes'),
+      ],
+    },
+  ],
+  layoutPro: [
+    { size: 1.2, groups: [group(1, 'map')] },
+    {
+      size: 1,
+      groups: [
+        group(2.2, 'engine'),
+        group(2.1, 'verdict'),
+        group(4.7, 'moves', 'report', 'openings', 'repertoire', 'notes'),
+      ],
+    },
+  ],
+  layoutNarrow: [
+    {
+      size: 1,
+      groups: [
+        group(2, 'engine', 'notes'),
+        group(2, 'verdict'),
+        group(3, 'map'),
+        group(3, 'moves', 'report', 'openings', 'repertoire'),
+      ],
+    },
+  ],
+} satisfies Record<string, Layout>;
+export type LayoutKey = keyof typeof LAYOUTS;
+
+export const writeLayout = (layout: Layout) =>
+  JSON.stringify(
+    layout.map(({ size, groups }) => [size, groups.map((g) => [g.size, ...g.panels])]),
+  );
+
+/** Repairs what is wrong or missing, so a new panel shows up in old layouts too. */
+export function readLayout(text: string, fallback: Layout): Layout {
+  const left = new Set(Object.keys(PANELS));
+  const isSize = (size: unknown) => typeof size === 'number' && size > 0 && size < 1000;
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  const layout = list(parse(text)).flatMap((column): Column[] => {
+    const [size, groups] = list(column);
+    const read = list(groups).flatMap((saved): Group[] => {
+      const [size, ...ids] = list(saved);
+      const panels = ids.filter((id): id is PanelId => left.delete(String(id)));
+      return isSize(size) && panels.length ? [{ size: size as number, panels }] : [];
+    });
+    return isSize(size) && read.length ? [{ size: size as number, groups: read }] : [];
+  });
+  if (!layout.length) return fallback;
+  layout
+    .at(-1)!
+    .groups.at(-1)!
+    .panels.push(...([...left] as PanelId[]));
+  return layout;
+}
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function find(layout: Layout, panel: PanelId) {
+  for (const [column, { groups }] of layout.entries()) {
+    const group = groups.findIndex(({ panels }) => panels.includes(panel));
+    if (group >= 0) return { column, group };
+  }
+}
+
+export function movePanel(layout: Layout, panel: PanelId, to: Place): Layout {
+  const next = layout.map(({ size, groups }) => ({
+    size,
+    // Emptied, not removed, so the numbers in `to` stay right.
+    groups: groups.map(({ size, panels }) => ({
+      size,
+      panels: panels.filter((id) => id !== panel),
+    })),
+  }));
+  if (to.kind === 'tab') next[to.column]?.groups[to.group]?.panels.push(panel);
+  else if (to.kind === 'row') {
+    const groups = next[to.column]?.groups;
+    groups?.splice(to.index, 0, group(average(groups), panel));
+  } else {
+    next.splice(to.index, 0, { size: average(next), groups: [group(1, panel)] });
+  }
+  if (!find(next, panel)) return layout;
+  return next
+    .map(({ size, groups }) => ({ size, groups: groups.filter(({ panels }) => panels.length) }))
+    .filter(({ groups }) => groups.length);
+}
+
+const average = (parts: { size: number }[]) =>
+  parts.reduce((sum, { size }) => sum + size, 0) / parts.length;
+
+/** One step by keyboard: out of its group, into the next one, or into another column. */
+export function nudgePanel(layout: Layout, panel: PanelId, direction: Direction): Layout {
+  const at = find(layout, panel);
+  if (!at) return layout;
+  const { groups } = layout[at.column]!;
+  const isAlone = groups[at.group]!.panels.length === 1;
+  const step = direction === 'left' || direction === 'up' ? -1 : 1;
+  if (direction === 'up' || direction === 'down') {
+    const index = at.group + (step > 0 ? 1 : 0);
+    if (!isAlone) return movePanel(layout, panel, { kind: 'row', column: at.column, index });
+    if (!groups[at.group + step]) return layout;
+    return movePanel(layout, panel, { kind: 'tab', column: at.column, group: at.group + step });
+  }
+  const beside = layout[at.column + step];
+  if (beside) {
+    const index = Math.min(at.group, beside.groups.length);
+    return movePanel(layout, panel, { kind: 'row', column: at.column + step, index });
+  }
+  if (isAlone && groups.length === 1) return layout;
+  return movePanel(layout, panel, { kind: 'column', index: at.column + (step > 0 ? 1 : 0) });
+}
+
+/** Moves the border between two neighbours. `share` is what the first one gets of both. */
+export function resize<T extends { size: number }>(
+  parts: T[],
+  first: number,
+  second: number,
+  share: number,
+): T[] {
+  const both = parts[first]!.size + parts[second]!.size;
+  const kept = Math.min(1 - SMALLEST, Math.max(SMALLEST, share));
+  return parts.map((part, index) => {
+    if (index === first) return { ...part, size: round(both * kept) };
+    return index === second ? { ...part, size: round(both * (1 - kept)) } : part;
+  });
+}
+
+const round = (size: number) => Math.round(size * 1000) / 1000;

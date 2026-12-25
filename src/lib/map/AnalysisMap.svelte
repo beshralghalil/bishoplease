@@ -1,55 +1,128 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import type { Color } from '../api';
+  import { untrack } from 'svelte';
+  import type { Color, MoveNode } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
+  import { moveNumber, symbolText } from '../moves/notation';
+  import San from '../moves/San.svelte';
+  import Badge from '../review/Badge.svelte';
+  import { LABELS } from '../review/judge';
+  import type { Review } from '../review/review.svelte';
   import { settings } from '../settings/settings.svelte';
   import type { Study } from '../study.svelte';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
-  import Line from './Line.svelte';
-  import { MapView, setMapView } from './view.svelte';
+  import type { Dot } from './graph';
+  import { lineScore } from './lines';
+  import ScoreChip from './ScoreChip.svelte';
+  import { MapView } from './view.svelte';
 
-  let { study, orientation }: { study: Study; orientation: Color } = $props();
+  let { study, review, orientation }: { study: Study; review: Review; orientation: Color } =
+    $props();
 
-  // One map per study, for as long as the app runs.
+  // One map per study, for as long as it is on screen.
   // svelte-ignore state_referenced_locally
-  const view = setMapView(new MapView(study));
+  const view = new MapView(study, review);
 
   const PREVIEW_DELAY = 250;
   const PREVIEW_SIZE = 200;
-  const GAPS = { tight: '0px', normal: '3px', wide: '8px' };
+  /** Pixels at the normal text size. */
+  const ROWS = { tight: 28, normal: 34, wide: 42 };
+  const LANE = 86;
+  const NAMED_LANE = 190;
+  const GUTTER = 38;
+  /** From the left of a lane to the middle of its line. */
+  const MIDDLE = 14;
+  /** Rows drawn above and below what you see. */
+  const SPARE = 8;
 
   let naming = $state(false);
-  let preview = $state.raw<{ fen: string; x: number; y: number }>();
+  let preview = $state.raw<{ node: MoveNode; x: number; y: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let scrolled = $state(0);
+  let height = $state(0);
+  let list: HTMLElement | undefined = $state();
 
+  const { values } = $derived(settings);
   const isEmpty = $derived(study.nodes.size <= 1);
   /** What the name button names: the side line you are in, or this move. */
   const named = $derived(study.branch ?? study.current);
-  const showsAll = $derived(settings.values.mapOpen === 'all');
+  const showsAll = $derived(values.mapOpen === 'all');
 
-  function follow(list: HTMLElement) {
-    $effect(() => {
-      void study.currentId;
-      if (!settings.values.mapFollow) return;
-      void tick().then(() => {
-        list.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-      });
-    });
+  const scale = $derived(values.textSize / 100);
+  const step = $derived(ROWS[values.mapSpacing] * scale);
+  const { rows, lanes } = $derived(view.graph);
+  /** Where each lane starts. Lanes with a named line need more room. */
+  const lefts = $derived.by(() => {
+    const isNamed = new Set(
+      rows.flatMap(({ dots }) => dots.filter(({ node }) => node.name).map(({ lane }) => lane)),
+    );
+    const lefts = [GUTTER * scale];
+    for (let lane = 0; lane < lanes; lane++) {
+      lefts.push(lefts[lane]! + (isNamed.has(lane) ? NAMED_LANE : LANE) * scale);
+    }
+    return lefts;
+  });
+  const first = $derived(Math.max(0, Math.floor(scrolled / step) - SPARE));
+  const last = $derived(Math.ceil((scrolled + height) / step) + SPARE);
+  const visible = $derived(rows.slice(first, last));
+  // The outer lanes first, so the shorter connections lie on top.
+  const dots = $derived(
+    visible.flatMap(({ dots }) => dots).sort((a, b) => b.lane - a.lane || a.row - b.row),
+  );
+
+  const x = (lane: number) => (lefts[lane] ?? 0) + MIDDLE * scale;
+  const y = (row: number) => (row + 0.5) * step;
+
+  /** Down, and to the side between two rows. */
+  function connect({ from, lane, row }: Dot): string {
+    if (!from) return '';
+    const [x1, x2, y1, y2] = [x(from.lane), x(lane), y(from.row), y(row)];
+    if (x1 === x2) return `M${x1} ${y1}V${y2}`;
+    const [turn, bend] = [y2 - step / 2, step / 2.4];
+    return `M${x1} ${y1}V${turn - bend}Q${x1} ${turn} ${x1 + bend} ${turn}H${x2 - bend}Q${x2} ${turn} ${x2} ${turn + bend}V${y2}`;
   }
+
+  const labelOf = (node: MoveNode) => (view.hints.has(node.id) ? 'best' : review.labelOf(node));
+
+  function choose(id: number) {
+    const hint = view.hints.get(id);
+    if (!hint) return study.select(id);
+    return study.edit([{ kind: 'play', node: hint.from, moves: [hint.uci] }]);
+  }
+
+  function twinOf(node: MoveNode): MoveNode | undefined {
+    return values.joinLines && node.twin !== null ? study.nodes.get(node.twin) : undefined;
+  }
+
+  // Keeps the move you are at in sight.
+  $effect(() => {
+    const row = rows.findIndex(({ dots }) => dots.some(({ node }) => node.id === study.currentId));
+    if (!list || row < 0 || !values.mapFollow) return;
+    const { lane } = rows[row]!.dots.find(({ node }) => node.id === study.currentId)!;
+    const [top, left] = [y(row), lefts[lane]!];
+    untrack(() => {
+      const { scrollTop, scrollLeft, clientHeight, clientWidth } = list!;
+      const margin = Math.min(step * 2.5, clientHeight / 3);
+      const isHigh = top - margin < scrollTop;
+      const isLow = top + margin > scrollTop + clientHeight;
+      if (isHigh || isLow) list!.scrollTop = isHigh ? top - margin : top + margin - clientHeight;
+      const isOutside = left < scrollLeft + GUTTER || left + LANE > scrollLeft + clientWidth;
+      if (isOutside) list!.scrollLeft = left - clientWidth / 2;
+    });
+  });
 
   function point(event: PointerEvent) {
     const target = event.target instanceof Element ? event.target.closest('[data-move]') : null;
-    clearTimeout(timer);
-    preview = undefined;
+    hidePreview();
     const node = study.nodes.get(Number(target?.getAttribute('data-move') ?? -1));
-    if (!target || !node || !settings.values.mapPreview || event.pointerType === 'touch') return;
+    if (!target || !node || !values.mapPreview || event.pointerType === 'touch') return;
     timer = setTimeout(() => {
       const { left, bottom, top } = target.getBoundingClientRect();
-      const fits = bottom + PREVIEW_SIZE + 8 < innerHeight;
+      const fits = bottom + PREVIEW_SIZE + 40 < innerHeight;
       preview = {
-        fen: node.fen,
-        x: Math.min(left, innerWidth - PREVIEW_SIZE - 8),
-        y: fits ? bottom + 6 : top - PREVIEW_SIZE - 6,
+        node,
+        x: Math.min(left, innerWidth - PREVIEW_SIZE - 16),
+        y: fits ? bottom + 6 : top - PREVIEW_SIZE - 40,
       };
     }, PREVIEW_DELAY);
   }
@@ -74,15 +147,14 @@
   const focus = (input: HTMLInputElement) => input.select();
 </script>
 
-<section class="panel" aria-label="Analysis map">
+<section aria-label="Analysis map">
   <header>
-    <h2>Map</h2>
     <button type="button" class="quiet all" aria-pressed={showsAll} onclick={toggleAll}>
       Unfold all
     </button>
     <IconButton
       icon="name"
-      label={study.branch ? 'Name this branch' : 'Name this move'}
+      label={study.branch ? 'Name this side line' : 'Name this move'}
       disabled={!study.currentId}
       onclick={() => (naming = !naming)}
     />
@@ -119,19 +191,143 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="lines"
-    style:--gap={GAPS[settings.values.mapSpacing]}
+    bind:this={list}
+    bind:clientHeight={height}
     onpointerover={point}
     onpointerleave={hidePreview}
-    onscroll={hidePreview}
+    onscroll={(event) => {
+      hidePreview();
+      scrolled = event.currentTarget.scrollTop;
+    }}
     onclickcapture={hidePreview}
-    {@attach follow}
   >
     {#if isEmpty}
       <p class="muted">
         Play a move on the board. Go back and try another, and it appears here as a branch.
       </p>
     {:else}
-      <Line first={0} />
+      <div
+        class="graph"
+        style:height="{rows.length * step}px"
+        style:width="{lefts.at(-1)}px"
+        style:--step="{step}px"
+      >
+        <svg aria-hidden="true" width={lefts.at(-1)} height={rows.length * step}>
+          {#each dots as dot (dot.node.id)}
+            {const label = $derived(dot.isAfterGap ? undefined : labelOf(dot.node))}
+            <path
+              class={{ path: study.path.has(dot.node.id), hint: view.hints.has(dot.node.id) }}
+              style:stroke={label && `var(--${label})`}
+              d={connect(dot)}
+            />
+          {/each}
+        </svg>
+        {#each visible as { number, dots, leaves, quiet }, index (first + index)}
+          {const row = $derived(first + index)}
+          <div class="row" style:top="{row * step}px">
+            {#if number}<span class="number muted numbers">{number}</span>{/if}
+            {#if quiet}
+              <button
+                type="button"
+                class="quiet fold"
+                tabindex="-1"
+                style:left="{lefts[quiet.lane]}px"
+                title="Show these moves"
+                onclick={() => view.openPlies(quiet.plies)}
+              >
+                <span aria-hidden="true">⋮</span>
+                {Math.ceil(quiet.plies.length / 2)} quiet moves
+              </button>
+            {/if}
+            {#each dots as { node, lane, isBranch } (node.id)}
+              {const label = $derived(labelOf(node))}
+              {const isCurrent = $derived(node.id === study.currentId)}
+              <div
+                class="dot"
+                style:left="{lefts[lane]}px"
+                style:max-width="{lefts[lane + 1]! - lefts[lane]!}px"
+              >
+                <button
+                  type="button"
+                  class={['move', { path: study.path.has(node.id), hint: view.hints.has(node.id) }]}
+                  data-move={node.id}
+                  aria-current={isCurrent}
+                  tabindex={isCurrent ? 0 : -1}
+                  title={view.hints.has(node.id)
+                    ? 'The engine likes this more. Click to try it.'
+                    : undefined}
+                  onclick={() => choose(node.id)}
+                >
+                  <span class="mark">
+                    {#if label}<Badge {label} isSilent />{:else}<i></i>{/if}
+                  </span>
+                  {#if node.parent === null}
+                    Start
+                  {:else}
+                    <span>
+                      <San san={node.san} color={moveNumber(node.fen).color} />{node.symbols
+                        .map(symbolText)
+                        .join('')}
+                    </span>
+                    {#if label}<span class="visually-hidden">{LABELS[label].name}</span>{/if}
+                  {/if}
+                  {#if values.mapComments && node.comment}
+                    <span class="comment" title={node.comment}>✎</span>
+                  {/if}
+                  {#if node.name}<strong title={node.name}>{node.name}</strong>{/if}
+                </button>
+                {#if isBranch && view.isOpen(node.id) && view.count(node.id) > 1 && !study.path.has(node.id)}
+                  <button
+                    type="button"
+                    class="quiet close"
+                    tabindex="-1"
+                    aria-label="Fold {node.name || node.san}"
+                    title="Fold"
+                    onclick={() => view.toggle(node.id)}
+                  >
+                    <Icon name="down" />
+                  </button>
+                {/if}
+              </div>
+            {/each}
+            {#each leaves as { last, lane, folded } (last.id)}
+              {const twin = $derived(twinOf(last))}
+              {const score = $derived(
+                folded === undefined
+                  ? (view.hints.get(last.id)?.score ?? study.scoreOf(last))
+                  : lineScore(study.nodes, last.id, (node) => study.scoreOf(node)),
+              )}
+              <div class="leaf" style:left="{lefts[lane]}px">
+                {#if folded !== undefined}
+                  <button
+                    type="button"
+                    class="quiet more"
+                    aria-label="Unfold {last.name || last.san}, {view.count(folded) - 1} more moves"
+                    onclick={() => view.toggle(folded)}
+                  >
+                    +{view.count(folded) - 1}
+                  </button>
+                {/if}
+                {#if twin}
+                  <button
+                    type="button"
+                    class="quiet more"
+                    title="Goes on there: same position"
+                    onclick={() => study.select(twin.id)}
+                  >
+                    = {moveNumber(twin.fen).number}{moveNumber(twin.fen).color === 'white'
+                      ? '.'
+                      : '…'}
+                    {twin.san || 'start'}
+                  </button>
+                {:else if score && values.mapScores}
+                  <ScoreChip {score} />
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/each}
+      </div>
     {/if}
   </div>
 </section>
@@ -141,15 +337,17 @@
     class="preview"
     style:left="{preview.x}px"
     style:top="{preview.y}px"
-    style:width="{PREVIEW_SIZE}px"
+    style:width="{PREVIEW_SIZE + 8}px"
   >
-    <MiniBoard fen={preview.fen} {orientation} />
+    <MiniBoard fen={preview.node.fen} {orientation} />
+    {#if preview.node.comment}<p>{preview.node.comment}</p>{/if}
   </div>
 {/if}
 
 <style>
   section {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
@@ -159,25 +357,20 @@
     display: flex;
     gap: 2px;
     align-items: center;
-    padding: 8px 8px 8px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  h2 {
-    margin-right: auto;
+    padding: 4px 6px;
   }
 
   .all {
+    margin-right: auto;
     padding-inline: 10px;
-    white-space: nowrap;
     font-size: 0.875rem;
+    white-space: nowrap;
   }
 
   form {
     display: flex;
     gap: 8px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--border);
+    padding: 4px 12px 8px;
   }
 
   input {
@@ -188,13 +381,160 @@
   .lines {
     flex: 1;
     min-height: 0;
-    padding: 8px 14px 24px;
-    overflow-y: auto;
-    overflow-x: hidden;
+    padding-bottom: 16px;
+    overflow: auto;
   }
 
-  .muted {
-    padding: 8px 2px;
+  .lines > p {
+    padding: 8px 14px;
+  }
+
+  .graph {
+    position: relative;
+  }
+
+  svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  path {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2.5;
+    opacity: 0.55;
+  }
+
+  /* The way to the move you are at. */
+  path.path {
+    stroke-width: 5;
+    opacity: 1;
+  }
+
+  path.hint {
+    stroke-dasharray: 5 4;
+  }
+
+  .move.hint {
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  .row {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: var(--step);
+  }
+
+  .number {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    display: inline-grid;
+    place-items: center end;
+    width: 34px;
+    height: 100%;
+    font-size: 0.8125rem;
+  }
+
+  .dot,
+  .leaf,
+  .fold {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    translate: 0 -50%;
+  }
+
+  .move {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+    padding: 2px 7px 2px 3px;
+    font-weight: 500;
+    white-space: nowrap;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+  }
+
+  .move:hover {
+    background: var(--accent-soft);
+  }
+
+  .move.path {
+    font-weight: 700;
+  }
+
+  .move[aria-current='true'] {
+    background: var(--raised);
+    border-color: var(--text);
+    box-shadow: 0 0 0 1px var(--text);
+  }
+
+  /* As wide as the line needs, so the line goes through its middle. */
+  .mark {
+    --badge: 1.25rem;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .mark i {
+    width: 0.7rem;
+    height: 0.7rem;
+    background: var(--surface);
+    border: 2.5px solid var(--muted);
+    border-radius: 50%;
+  }
+
+  strong,
+  .comment {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  strong {
+    overflow: hidden;
+    font-weight: 650;
+    color: var(--text);
+    text-overflow: ellipsis;
+  }
+
+  .close {
+    padding: 1px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .leaf {
+    gap: 4px;
+    padding-left: 2px;
+  }
+
+  .fold,
+  .more {
+    padding: 1px 8px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    white-space: nowrap;
+    background: var(--surface);
+  }
+
+  .fold {
+    gap: 8px;
+    padding-left: 11px;
+  }
+
+  .more {
+    font-weight: 600;
+    border-color: var(--border);
   }
 
   .preview {
@@ -205,5 +545,10 @@
     background: var(--raised);
     border-radius: 8px;
     box-shadow: var(--shadow);
+  }
+
+  .preview p {
+    padding: 6px 4px 2px;
+    font-size: 0.8125rem;
   }
 </style>

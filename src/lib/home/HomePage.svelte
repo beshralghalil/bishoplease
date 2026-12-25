@@ -76,7 +76,7 @@
           {#if games.length}
             <GameList {games} onopen={({ id }) => desk.openFound(id)}>
               {#snippet actions({ id })}
-                <button type="button" onclick={() => review(id)}>Report</button>
+                <button type="button" onclick={() => review(id)}>Review</button>
               {/snippet}
             </GameList>
           {:else}

@@ -25,7 +25,7 @@
   const isEndgame = $derived(settings.values.tablebase && readPieces(node.fen).length <= 7);
   async function makeRepertoire(side: Color) {
     await study.edit([{ kind: 'header', name: 'Repertoire', value: side }], false);
-    desk.tab = 'repertoire';
+    desk.show('repertoire');
   }
 
   const count = ({ white, draws, black }: ExplorerMove) => white + draws + black;

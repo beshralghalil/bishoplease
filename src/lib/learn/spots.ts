@@ -1,0 +1,65 @@
+import type { Patterns, Rate } from '../api';
+
+export const PHASES: Record<string, string> = {
+  opening: 'Opening, to move 10',
+  middlegame: 'Middlegame',
+  endgame: 'Endgame',
+};
+export const REASONS: Record<string, string> = {
+  allowedMate: 'Allowed checkmate',
+  missedMate: 'Missed checkmate',
+  lostPiece: 'Let a piece be taken',
+  missedCapture: 'Missed a capture',
+  other: 'Something else',
+};
+/** Puzzles that train against each reason. */
+const CURES: Record<string, string[]> = {
+  allowedMate: ['defensiveMove', 'exposedKing', 'backRankMate'],
+  missedMate: ['mateIn1', 'mateIn2', 'mateIn3'],
+  lostPiece: ['hangingPiece', 'trappedPiece', 'fork'],
+  missedCapture: ['hangingPiece', 'discoveredAttack', 'capturingDefender'],
+};
+
+/** Fewer than this say nothing about you. */
+const ENOUGH = { moves: 40, mistakes: 3, games: 3 };
+
+/** One thing to get better at. */
+export interface Spot {
+  title: string;
+  about: string;
+  /** Puzzles that help. Without them, it is about an opening. */
+  themes?: string[];
+}
+
+/** What costs you most, from the reviews of your games. */
+export function weakSpots({ phases, reasons, openings }: Patterns): Spot[] {
+  const share = ({ slips, of }: Rate) => slips / of;
+  const worst = (rates: Rate[], least: number) =>
+    rates
+      .filter(({ slips, of }) => slips > 0 && of >= least)
+      .reduce<Rate | undefined>(
+        (worst, rate) => (worst && share(worst) >= share(rate) ? worst : rate),
+        undefined,
+      );
+
+  const spots: Spot[] = [];
+  const reason = worst(
+    reasons.filter(({ name, slips }) => CURES[name] && slips >= ENOUGH.mistakes),
+    1,
+  );
+  if (reason) {
+    const about = `${Math.round(share(reason) * 100)}% of your mistakes`;
+    spots.push({ title: REASONS[reason.name]!, about, themes: CURES[reason.name] });
+  }
+  const phase = worst(phases, ENOUGH.moves);
+  if (phase && PHASES[phase.name]) {
+    const about = `Your weakest part: ${Math.round(share(phase) * 100)} mistakes in 100 moves`;
+    spots.push({ title: PHASES[phase.name]!, about, themes: [phase.name] });
+  }
+  const opening = worst(openings, ENOUGH.games);
+  if (opening) {
+    const about = `As ${opening.you === 'black' ? 'Black' : 'White'}, ${share(opening).toFixed(1)} mistakes per game`;
+    spots.push({ title: opening.name, about });
+  }
+  return spots;
+}

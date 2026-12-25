@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { Eval, Exercise } from '../api';
 import { DEFAULTS } from '../settings/definitions';
 import rust from '../../../crates/training/src/puzzles.rs?raw';
-import { describe as describeDay, planFor } from './plan';
+import { describe as describeDay, planFor, streak } from './plan';
 import { looseNode, phaseOf, reasonOf, reviewOf } from './slips';
 import { THEMES } from './themes';
 
@@ -81,4 +81,12 @@ it('offers only themes that Rust knows', () => {
   const known = new Set([...rust.matchAll(/^ {4}"(\w+)",$/gm)].map(([, name]) => name));
   const offered = THEMES.flatMap(({ themes }) => Object.keys(themes));
   expect(offered.filter((theme) => !known.has(theme))).toEqual([]);
+});
+
+it('counts days in a row, and today is not lost yet', () => {
+  const days = (text: string) =>
+    [...text].map((mark) => ({ right: mark === 'x' ? 1 : 0, wrong: 0 }));
+  expect(['x.xx', 'x.xx.', 'xx', '....', 'x..', ''].map((text) => streak(days(text)))).toEqual([
+    2, 2, 2, 0, 0, 0,
+  ]);
 });

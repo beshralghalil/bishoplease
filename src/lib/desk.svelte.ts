@@ -3,6 +3,7 @@ import * as api from './api';
 import type { Color, Exercise, GameQuery, GameView, InstalledEngine } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
+import type { PanelId } from './layout/layout';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
@@ -11,13 +12,15 @@ import { Replay } from './review/replay.svelte';
 import { Review } from './review/review.svelte';
 import { settings } from './settings/settings.svelte';
 import { Study } from './study.svelte';
-import { planFor } from './train/plan';
+import { planFor, puzzleRating } from './train/plan';
 import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
 
+/** Things to solve, fetched at a time. */
+const BATCH = 20;
+
 export type Page = 'home' | 'board' | 'learn' | 'train' | 'games' | 'accounts' | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'search';
-export type Tab = 'moves' | 'report' | 'openings' | 'repertoire';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
 export type DownloadsTab = 'engines' | 'databases' | 'puzzles' | 'people';
 
@@ -33,7 +36,8 @@ export class Desk {
 
   page = $state<Page>('home');
   dialog = $state<DialogName>();
-  tab = $state<Tab>('moves');
+  /** The panels next to the board, the ones shown last first. */
+  recent = $state.raw<PanelId[]>([]);
   learnTab = $state<LearnTab>('today');
   downloadsTab = $state<DownloadsTab>('engines');
   isFlipped = $state(false);
@@ -49,6 +53,23 @@ export class Desk {
   readonly yourSide = $derived<Color | undefined>(
     this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
+
+  /** The first key move after the one you are at. */
+  readonly nextMoment = $derived.by(() => {
+    const { moves, moments } = this.review.report;
+    const { path } = this.study;
+    const at = moves.findLastIndex(({ node }) => path.has(node.id));
+    return moments.find((moment) => moves.indexOf(moment) > at);
+  });
+
+  show = (panel: PanelId) => {
+    this.recent = [panel, ...this.recent.filter((id) => id !== panel)];
+  };
+
+  toNextMoment(fromStart = false) {
+    const moment = fromStart ? this.review.report.moments[0] : this.nextMoment;
+    if (moment) void this.study.select(moment.node.id, true);
+  }
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
@@ -71,7 +92,7 @@ export class Desk {
     this.#clear();
     this.isFlipped = false;
     if (!(await this.study.open(load))) return false;
-    this.tab = this.repertoire ? 'repertoire' : 'moves';
+    this.show(this.repertoire ? 'repertoire' : 'moves');
     this.page = 'board';
     return true;
   }
@@ -80,8 +101,15 @@ export class Desk {
 
   openNew = () => this.open(api.newGame);
 
-  /** From an account or a database. */
-  openFound = (id: number) => this.open(() => api.openCollected(id));
+  /** From an account or a database. Your own games are reviewed at once. */
+  async openFound(id: number): Promise<boolean> {
+    if (!(await this.open(() => api.openCollected(id)))) return false;
+    if (this.yourSide) {
+      this.show('report');
+      if (settings.values.reviewAuto !== 'off' && this.analysis.active) void this.report();
+    }
+    return true;
+  }
 
   /** During a bot game, this is the bot game. */
   analyse() {
@@ -147,6 +175,23 @@ export class Desk {
     void this.trainer.start(training);
   }
 
+  /** Puzzles at your level, for as long as you like. `first` comes before the others. */
+  async puzzles(themes: string[] = [], first: Exercise[] = []) {
+    const more = () => api.themePuzzles(themes, puzzleRating(settings.values), BATCH);
+    const exercises = await notices.attempt(more);
+    if (!exercises) return;
+    const keys = new Set(first.map(({ key }) => key));
+    const rest = exercises.filter(({ key }) => !keys.has(key));
+    this.solve({ title: 'Puzzles', exercises: [...first, ...rest], more });
+  }
+
+  /** Failed puzzles or mistakes, before they are due. */
+  async practise(kind: 'puzzle' | 'mistake') {
+    const exercises = await notices.attempt(() => api.practise(kind, BATCH));
+    const title = kind === 'puzzle' ? 'Failed puzzles' : 'My mistakes';
+    if (exercises) this.solve({ title, exercises });
+  }
+
   /** Plays a move the repertoire has no answer to, so you can add one. */
   async answer(fen: string, san: string) {
     const node = this.study.nodeAt(fen);
@@ -161,9 +206,9 @@ export class Desk {
     this.go('board');
   }
 
-  /** Returns whether the game now has a report. */
+  /** Returns whether the game is now reviewed. */
   async report(isNew = false): Promise<boolean> {
-    this.tab = 'report';
+    this.show('report');
     if (this.review.isComplete && !isNew) return true;
     if (!this.analysis.active) this.dialog = 'setup';
     else if (!this.review.isEmpty) return this.review.run();

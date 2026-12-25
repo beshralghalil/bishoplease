@@ -4,30 +4,16 @@
   import type { Rate } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
+  import { PHASES, REASONS } from './spots';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
   import { showSan, turnOf } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { reviewer } from '../train/reviewer.svelte';
   import { Lookup } from '../ui/lookup.svelte';
-  import { notices } from '../ui/notices.svelte';
 
   const desk = getDesk();
   const LOST = 5;
-  const BATCH = 20;
-  const PHASES: Record<string, string> = {
-    opening: 'Opening, to move 10',
-    middlegame: 'Middlegame',
-    endgame: 'Endgame',
-  };
-  const REASONS: Record<string, string> = {
-    allowedMate: 'Allowed checkmate',
-    missedMate: 'Missed checkmate',
-    lostPiece: 'Let a piece be taken',
-    missedCapture: 'Missed a capture',
-    other: 'Something else',
-  };
-
   const hasAccount = $derived(collection.own.length > 0);
   const version = () =>
     hasAccount ? { games: collection.version, reviews: reviewer.version } : undefined;
@@ -47,11 +33,6 @@
   );
 
   const san = (text: string) => showSan(text, settings.values.notation === 'symbols');
-
-  async function practise() {
-    const exercises = await notices.attempt(() => api.practise('mistake', BATCH));
-    if (exercises) desk.solve({ title: 'My mistakes', exercises });
-  }
 </script>
 
 {#snippet rates(
@@ -117,7 +98,7 @@
         </button>
       {/if}
       {#if totals.answer?.mistakes}
-        <button type="button" onclick={practise}>
+        <button type="button" onclick={() => desk.practise('mistake')}>
           Practise {totals.answer.mistakes === 1
             ? 'the mistake'
             : `the ${totals.answer.mistakes.toLocaleString()} mistakes`}

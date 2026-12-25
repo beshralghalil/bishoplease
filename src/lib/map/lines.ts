@@ -2,34 +2,6 @@ import type { MoveNode, Score } from '../api';
 
 export type Nodes = ReadonlyMap<number, MoveNode>;
 
-/** Moves with no choice between them, then the alternatives to the last one. */
-export interface Stretch {
-  moves: MoveNode[];
-  alternatives: number[];
-}
-
-/** Splits a line where other moves were tried. `first` is the line's first move. */
-export function splitLine(nodes: Nodes, first: number): Stretch[] {
-  const stretches: Stretch[] = [];
-  let moves: MoveNode[] = [];
-  for (let node = nodes.get(first); node; node = nodes.get(node.children[0] ?? -1)) {
-    moves.push(node);
-    // Whoever shows this line already lists the alternatives to its first move.
-    const siblings = node.id === first ? [] : alternativesTo(nodes, node);
-    if (siblings.length || !node.children.length) {
-      stretches.push({ moves, alternatives: siblings });
-      moves = [];
-    }
-  }
-  return stretches;
-}
-
-/** The other moves tried in the same position. Empty for a side line itself. */
-export function alternativesTo(nodes: Nodes, node: MoveNode): number[] {
-  const siblings = nodes.get(node.parent ?? -1)?.children ?? [];
-  return siblings[0] === node.id ? siblings.slice(1) : [];
-}
-
 /** From the start to this move. */
 export function pathTo(nodes: Nodes, id: number): number[] {
   const path: number[] = [];
@@ -66,14 +38,17 @@ export function countMoves(nodes: Nodes, id: number): number {
   return count;
 }
 
-/** For each move, how many lines go through it. */
-export function countLines(nodes: Nodes): Map<number, number> {
-  const lines = new Map<number, number>();
+/** The same for every move at once. */
+export function countAllMoves(nodes: Nodes): Map<number, number> {
+  const counts = new Map<number, number>();
   // Later moves have higher ids, so children come before their parent.
   for (const { id, children } of [...nodes.values()].sort((a, b) => b.id - a.id)) {
-    lines.set(id, children.reduce((sum, child) => sum + (lines.get(child) ?? 1), 0) || 1);
+    counts.set(
+      id,
+      children.reduce((sum, child) => sum + (counts.get(child) ?? 1), 1),
+    );
   }
-  return lines;
+  return counts;
 }
 
 /** What a line is worth: the score of its first scored move. */

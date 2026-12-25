@@ -36,7 +36,6 @@
 </script>
 
 <section class="panel" aria-label="Notes on this move">
-  <h2>Notes</h2>
   <textarea
     rows="2"
     aria-label="Comment"

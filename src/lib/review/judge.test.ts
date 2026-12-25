@@ -60,8 +60,8 @@ it('calls a sacrifice that works brilliant', () => {
   const gift = { ...move(1, 'Bxh7+', 'd3h7'), sacrifice: true };
   const label = (before: Eval, after: number) => judge(gift, before, says(after))?.label;
   expect(label(says(150, 'd3h7', 20, 50), 150)).toBe('brilliant');
-  expect(label(says(150, 'd1h5'), 140)).toBe('brilliant');
-  // It loses, or the game was won anyway.
+  // Something quiet was as good, it loses, or the game was won anyway.
+  expect(label(says(150, 'd3h7', 20, 140), 150)).toBe('best');
   expect(label(says(150, 'd1h5'), -300)).toBe('blunder');
   expect(label(says(1500, 'd3h7', 20, 900), 1500)).toBe('best');
 });

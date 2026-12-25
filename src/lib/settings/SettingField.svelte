@@ -49,6 +49,8 @@
     />
   {:else if definition.kind === 'shortcut'}
     <KeyField {id} name={key} label={definition.label} value={String(value)} onchange={set} />
+  {:else if definition.kind === 'layout'}
+    <output {id} class="muted">{value ? 'Arranged by you' : 'Default'}</output>
   {:else}
     <input
       {id}

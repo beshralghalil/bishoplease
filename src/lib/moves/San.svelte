@@ -5,19 +5,24 @@
 
   /** `color`: who played it. */
   let { san, color }: { san: string; color: Color } = $props();
-
-  const parts = $derived(splitSan(san));
 </script>
 
 {#if settings.values.notation === 'symbols'}
-  {#each parts as { text, piece }, index (index)}
-    {#if piece}<i class={color} aria-hidden="true">{piece}</i><span class="visually-hidden">
-        {text}
-      </span>{:else}{text}{/if}
-  {/each}
-{:else}{san}{/if}
+  <span class="visually-hidden">{san}</span>
+  <span class="san" aria-hidden="true">
+    {#each splitSan(san) as { text, piece }, index (index)}
+      {#if piece}<i class={color}>{piece}</i>{:else}{text}{/if}
+    {/each}
+  </span>
+{:else}
+  <span class="san">{san}</span>
+{/if}
 
 <style>
+  .san {
+    white-space: nowrap;
+  }
+
   i {
     margin-right: 0.06em;
     font-size: 1.2em;

@@ -1,16 +1,14 @@
 <script lang="ts">
   import { getDesk, type LearnTab } from '../desk.svelte';
-  import { people } from '../people/people.svelte';
-  import PeopleModel from '../people/PeopleModel.svelte';
-  import Today from '../train/Today.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import Dashboard from './Dashboard.svelte';
   import Mistakes from './Mistakes.svelte';
   import Openings from './Openings.svelte';
   import Puzzles from './Puzzles.svelte';
 
   const desk = getDesk();
   const TABS: { id: LearnTab; label: string }[] = [
-    { id: 'today', label: 'Today' },
+    { id: 'today', label: 'Overview' },
     { id: 'openings', label: 'Openings' },
     { id: 'puzzles', label: 'Puzzles' },
     { id: 'mistakes', label: 'My mistakes' },
@@ -24,19 +22,13 @@
   </div>
   <div class="content" id="learn" role="tabpanel" aria-labelledby="tab-{desk.learnTab}">
     {#if desk.learnTab === 'today'}
-      <Today />
+      <Dashboard />
     {:else if desk.learnTab === 'openings'}
       <Openings />
     {:else if desk.learnTab === 'puzzles'}
       <Puzzles />
     {:else}
       <Mistakes />
-    {/if}
-    {#if !people.isInstalled && (desk.learnTab === 'today' || desk.learnTab === 'openings')}
-      <section>
-        <h2>Know what people would play</h2>
-        <PeopleModel />
-      </section>
     {/if}
   </div>
 </main>
@@ -50,10 +42,13 @@
     display: flex;
     flex-direction: column;
     gap: 32px;
+  }
+
+  .content > :global(section) {
     max-width: 860px;
   }
 
-  .content :global(section) {
+  .content :global(section:not([aria-labelledby='today'])) {
     display: flex;
     flex-direction: column;
     gap: 12px;

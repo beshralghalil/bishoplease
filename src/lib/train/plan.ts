@@ -1,4 +1,4 @@
-import type { Exercise, ExerciseKind, Plan } from '../api';
+import type { Day, Exercise, ExerciseKind, Plan } from '../api';
 import type { Values } from '../settings/definitions';
 
 const LEVELS = { easier: -300, normal: 0, harder: 300 };
@@ -6,10 +6,20 @@ const LEVELS = { easier: -300, normal: 0, harder: 300 };
 export const puzzleRating = ({ yourRating, puzzleLevel }: Values) =>
   yourRating + LEVELS[puzzleLevel];
 
+/** When today began, in seconds since 1970. */
+export const startOfDay = (now: Date) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+
+/** Days in a row with training. Today still counts as open. */
+export function streak(days: Day[]): number {
+  const worked = days.map(({ right, wrong }) => right + wrong > 0);
+  if (!worked.at(-1)) worked.pop();
+  return worked.length - 1 - worked.lastIndexOf(false);
+}
+
 export function planFor(values: Values, now: Date): Plan {
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return {
-    day: day.getTime() / 1000,
+    day: startOfDay(now),
     openings: values.dailyOpenings,
     mistakes: values.dailyMistakes,
     puzzles: values.dailyPuzzles,
@@ -19,6 +29,9 @@ export function planFor(values: Values, now: Date): Plan {
     wholeLines: values.openingDrill === 'lines',
   };
 }
+
+/** What the board shows when it is your turn for the first time. */
+export const firstFen = ({ fen, steps, from }: Exercise) => steps[from - 1]?.fen ?? fen;
 
 const NAMES: Record<ExerciseKind, [string, string]> = {
   opening: ['opening', 'openings'],

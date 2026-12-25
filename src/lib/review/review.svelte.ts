@@ -6,9 +6,12 @@ import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
 import { buildReport, judge, type Label, type Verdict } from './judge';
 
+/** Before this, what the engine likes changes many times a second. */
+const TRUSTED_DEPTH = 12;
+
 /** What the engine thinks of the whole game, and the work to find out. */
 export class Review {
-  /** Set while a report is being made. */
+  /** Set while a game is being reviewed. */
   progress = $state.raw<{ done: number; total: number }>();
   readonly #study: Study;
   /** Only the newest run may go on. */
@@ -18,33 +21,47 @@ export class Review {
     const start = this.#study.nodes.get(0);
     return start ? [start, ...lineThrough(this.#study.nodes, 0)] : [];
   });
-  readonly report = $derived(buildReport(this.#line, (node) => this.#study.evalOf(node)));
+  readonly report = $derived(
+    // The saved ones first, so labels do not change while the engine thinks on.
+    buildReport(this.#line, (node) => node.eval ?? this.#study.evalOf(node)),
+  );
   readonly isEmpty = $derived(this.#line.length < 2);
   readonly isComplete = $derived(
     !this.isEmpty &&
       this.report.moves.length === this.#line.length - 1 &&
       this.report.moves.every(({ verdict }) => verdict?.best),
   );
-  readonly labels = $derived(
-    new Map<number, Label>(
-      this.isComplete
-        ? this.report.moves.flatMap(({ node, verdict }) =>
-            verdict ? [[node.id, verdict.label]] : [],
-          )
-        : [],
+  readonly #verdicts = $derived(
+    new Map(
+      this.isComplete ? this.report.moves.map(({ node, verdict }) => [node.id, verdict]) : [],
     ),
   );
+  readonly labels = $derived.by(() => {
+    const labels = new Map<number, Label>();
+    for (const [id, verdict] of this.#verdicts) if (verdict) labels.set(id, verdict.label);
+    return labels;
+  });
 
   constructor(study: Study) {
     this.#study = study;
   }
 
   verdictOf(node: MoveNode): Verdict | undefined {
+    const known = this.#verdicts.get(node.id);
+    if (known) return known;
     const { nodes } = this.#study;
     const evalOf = (node?: MoveNode) => node && this.#study.evalOf(node);
     const parent = nodes.get(node.parent ?? -1);
     const earlier = parent && { node: parent, eval: evalOf(nodes.get(parent.parent ?? -1)) };
     return judge(node, evalOf(parent), evalOf(node), earlier);
+  }
+
+  /** Also for side lines, once the engine has looked long enough to be trusted. */
+  labelOf(node: MoveNode): Label | undefined {
+    const known = this.labels.get(node.id);
+    if (known) return known;
+    const verdict = this.verdictOf(node);
+    return verdict && verdict.depth >= TRUSTED_DEPTH ? verdict.label : undefined;
   }
 
   /** Judges every move of the game. Returns whether it got to the end. */

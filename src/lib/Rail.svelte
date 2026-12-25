@@ -134,7 +134,7 @@
     gap: 2px;
     align-items: center;
     padding: 8px 2px;
-    font-size: 0.8125rem;
+    font-size: 0.78rem;
     color: var(--muted);
   }
 

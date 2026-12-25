@@ -136,7 +136,7 @@
   }
 
   .timed li {
-    grid-template-columns: 2.9rem 1fr 1fr minmax(64px, 0.6fr);
+    grid-template-columns: 2.9rem 1fr 1fr minmax(72px, 0.85fr);
   }
 
   li:nth-child(even) {

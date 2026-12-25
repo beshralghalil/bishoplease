@@ -26,7 +26,7 @@
     </div>
   {:else}
     <div>
-      <button type="button" class="primary" onclick={onanalyse}>Analyse this game</button>
+      <button type="button" class="primary" onclick={onanalyse}>Review this game</button>
       <button type="button" onclick={onnew}>Play again</button>
     </div>
   {/if}

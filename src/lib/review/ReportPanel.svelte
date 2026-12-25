@@ -1,21 +1,24 @@
 <script lang="ts">
   import type { Color } from '../api';
   import { getDesk } from '../desk.svelte';
-  import { moveNumber, showSan } from '../moves/notation';
+  import { moveNumber } from '../moves/notation';
+  import San from '../moves/San.svelte';
   import { settings } from '../settings/settings.svelte';
+  import Badge from './Badge.svelte';
   import Graph from './Graph.svelte';
-  import { LABELS, LIMITS, type Label } from './judge';
+  import { ALL_LABELS, isBlunt, LABELS } from './judge';
 
   const desk = getDesk();
   const { study, review } = desk;
   const { report, progress } = $derived(review);
   const SIDES: Color[] = ['white', 'black'];
-  const COUNTED = Object.keys(LIMITS) as Label[];
 
   const seconds = $derived(Math.ceil((study.nodes.size * settings.values.reportTime) / 1000));
-  const percent = (value: number | undefined) =>
-    value === undefined ? '–' : `${value.toFixed(1)}%`;
-  const mistakes = (color: Color) => report.counts[color].mistake + report.counts[color].blunder;
+  const percent = (value: number | undefined) => (value === undefined ? '–' : value.toFixed(1));
+  const mistakes = (color: Color) =>
+    report.moments.filter(
+      ({ color: mover, verdict }) => mover === color && verdict && isBlunt(verdict.label),
+    ).length;
   /** Yours first, if this is your game. */
   const sides = $derived(desk.yourSide ? [desk.yourSide] : SIDES);
 </script>
@@ -29,84 +32,90 @@
   />
 {/snippet}
 
-<section aria-label="Game report">
+<section aria-label="Game review">
   {#if progress}
     <p role="status">Looking at move {progress.done} of {progress.total}…</p>
-    <progress max={progress.total} value={progress.done} aria-label="Report"></progress>
+    <progress max={progress.total} value={progress.done} aria-label="Review"></progress>
     {@render graph(progress.total)}
     <button type="button" onclick={() => review.stop()}>Stop</button>
   {:else if review.isComplete}
+    {@render graph(report.moves.length)}
     <table class="numbers">
       <thead>
         <tr>
+          <th scope="col">{desk.nameOf('white')}</th>
           <td></td>
-          {#each SIDES as side (side)}<th scope="col">{desk.nameOf(side)}</th>{/each}
+          <th scope="col">{desk.nameOf('black')}</th>
         </tr>
       </thead>
       <tbody>
         <tr class="accuracy">
+          <td><span class="white">{percent(report.accuracy.white)}</span></td>
           <th scope="row">Accuracy</th>
-          {#each SIDES as side (side)}<td>{percent(report.accuracy[side])}</td>{/each}
+          <td><span class="black">{percent(report.accuracy.black)}</span></td>
         </tr>
-        {#each COUNTED as label (label)}
-          <tr>
-            <th scope="row">
-              {label === 'inaccuracy' ? 'Inaccuracies' : `${LABELS[label].name}s`}
-              <span class={label}>{LABELS[label].symbol}</span>
-            </th>
-            {#each SIDES as side (side)}<td>{report.counts[side][label]}</td>{/each}
+        {#each ALL_LABELS as label (label)}
+          {const { white, black } = $derived(report.counts)}
+          <tr style:color={white[label] + black[label] ? `var(--${label})` : 'var(--muted)'}>
+            <td>{white[label]}</td>
+            <th scope="row"><Badge {label} isSilent />{LABELS[label].name}</th>
+            <td>{black[label]}</td>
           </tr>
         {/each}
       </tbody>
     </table>
-    {@render graph(report.moves.length)}
+    <div class="actions">
+      {#if report.moments.length}
+        <button type="button" class="primary" onclick={() => desk.toNextMoment(true)}>
+          Go through the key moves
+        </button>
+      {/if}
+      {#each sides as side (side)}
+        {#if mistakes(side)}
+          <button type="button" onclick={() => desk.replayMistakes(side)}>
+            Replay {side === desk.yourSide ? 'my' : `${side === 'white' ? 'White' : 'Black'}’s`}
+            mistakes
+          </button>
+        {/if}
+      {/each}
+      <button type="button" onclick={() => desk.report(true)}>Review again</button>
+    </div>
     {#if report.moments.length}
-      <h3>Moves that decided the game</h3>
+      <h3>Key moves</h3>
       <ol>
-        {#each report.moments as { node, verdict } (node.id)}
-          {const { number, color } = $derived(moveNumber(node.fen))}
+        {#each report.moments as { node, color, verdict } (node.id)}
           <li>
             <button
               type="button"
               aria-current={node.id === study.currentId}
               onclick={() => study.select(node.id)}
             >
+              {#if verdict}<Badge label={verdict.label} isSilent />{/if}
               <b>
-                {number}{color === 'white' ? '.' : '…'}
-                {showSan(node.san, settings.values.notation === 'symbols')}
+                {moveNumber(node.fen).number}{color === 'white' ? '.' : '…'}
+                <San san={node.san} {color} />
               </b>
               {#if verdict}
-                <span class={verdict.label}>{LABELS[verdict.label].name}</span>
-                <span class="muted numbers drop">
-                  {Math.round(verdict.before)}% to {Math.round(verdict.after)}%
-                </span>
+                <span style:color="var(--{verdict.label})">{LABELS[verdict.label].name}</span>
+                {#if verdict.drop >= 1}
+                  <span class="muted numbers drop">
+                    {Math.round(verdict.before)}% to {Math.round(verdict.after)}%
+                  </span>
+                {/if}
               {/if}
             </button>
           </li>
         {/each}
       </ol>
-    {:else}
-      <p>Nobody made a real mistake in this game.</p>
     {/if}
-    <div class="actions">
-      {#each sides as side (side)}
-        {#if mistakes(side)}
-          <button type="button" class="primary" onclick={() => desk.replayMistakes(side)}>
-            Replay {side === desk.yourSide ? 'my' : `${side === 'white' ? 'White' : 'Black'}’s`}
-            mistakes
-          </button>
-        {/if}
-      {/each}
-      <button type="button" onclick={() => desk.report(true)}>Analyse again</button>
-    </div>
   {:else if review.isEmpty}
-    <p class="muted">Play some moves or open a game, and its report appears here.</p>
+    <p class="muted">Play some moves or open a game to review it.</p>
   {:else}
     <p>
-      Checks every move, finds the moments that decided the game, and lets you replay your mistakes.
+      Rates every move, finds the ones that decided the game, and lets you replay your mistakes.
       Takes about {seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`}.
     </p>
-    <button type="button" class="primary" onclick={() => desk.report()}>Make a report</button>
+    <button type="button" class="primary" onclick={() => desk.report()}>Review the game</button>
   {/if}
 </section>
 
@@ -115,7 +124,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 14px 16px 16px;
+    padding: 14px;
   }
 
   progress {
@@ -125,32 +134,59 @@
 
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
   }
 
+  td,
   th {
-    padding: 3px 0;
-    font-weight: 400;
-    text-align: left;
+    padding: 2px 0;
+    font-weight: 650;
+    text-align: center;
   }
 
-  td,
   thead th {
-    max-width: 112px;
-    padding-left: 10px;
     overflow: hidden;
-    text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  thead th,
-  .accuracy {
-    font-weight: 650;
+  thead td {
+    width: 44%;
   }
 
-  .accuracy td {
+  tbody th {
+    font-weight: 500;
+  }
+
+  tbody tr:not(.accuracy) th {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding-left: 18%;
+  }
+
+  .accuracy > * {
+    padding-bottom: 8px;
+  }
+
+  .accuracy span {
+    display: inline-block;
+    min-width: 4rem;
+    padding: 3px 10px;
     font-size: 1.125rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .white {
+    color: var(--on-white-side);
+    background: var(--white-side);
+  }
+
+  .black {
+    color: var(--on-black-side);
+    background: var(--black-side);
   }
 
   h3 {
@@ -160,7 +196,7 @@
   li button {
     display: flex;
     gap: 8px;
-    align-items: baseline;
+    align-items: center;
     width: 100%;
     padding: 5px 8px;
     text-align: left;
@@ -175,18 +211,6 @@
   .drop {
     margin-left: auto;
     font-size: 0.875rem;
-  }
-
-  .inaccuracy {
-    color: var(--inaccuracy);
-  }
-
-  .mistake {
-    color: var(--mistake);
-  }
-
-  .blunder {
-    color: var(--blunder);
   }
 
   .actions {

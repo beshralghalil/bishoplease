@@ -1,77 +1,93 @@
 <script lang="ts">
   import type { MoveNode } from '../api';
   import { getDesk } from '../desk.svelte';
+  import ScoreChip from '../map/ScoreChip.svelte';
+  import { moveNumber } from '../moves/notation';
+  import San from '../moves/San.svelte';
   import Finds from '../people/Finds.svelte';
-  import { moveNumber, showSan } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
-  import { isBad, LABELS } from './judge';
+  import Badge from './Badge.svelte';
+  import { isBlunt, SENTENCES } from './judge';
 
   let { node }: { node: MoveNode } = $props();
 
   const desk = getDesk();
-  const { review } = desk;
+  const { review, study } = desk;
+  const { values } = $derived(settings);
   const verdict = $derived(review.verdictOf(node));
-  const from = $derived(desk.study.nodes.get(node.parent ?? -1));
-  const san = (text: string) => showSan(text, settings.values.notation === 'symbols');
-  const name = $derived.by(() => {
-    const { number, color } = moveNumber(node.fen);
-    return `${number}${color === 'white' ? '.' : '…'} ${san(node.san)}`;
-  });
+  const from = $derived(study.nodes.get(node.parent ?? -1));
+  const score = $derived(study.scoreOf(node));
+  const { number, color } = $derived(moveNumber(node.fen));
+  const reviewed = $derived(review.report.moves.find((move) => move.node.id === node.id));
 </script>
 
 {#if verdict}
-  {const { label, before, after, drop, best, depth } = $derived(verdict)}
+  {const { label, before, after, best, drop, depth } = $derived(verdict)}
   {#key node.id}
-    <section class="panel" aria-label="Verdict on {node.san}">
-      <h2>
-        <span class="move">{name}</span>
-        <span class={label} aria-live="polite">{LABELS[label].name} {LABELS[label].symbol}</span>
-        <span class="depth muted numbers" title="How many moves ahead the engine looked">
-          Depth {depth}
+    <div class="verdict">
+      <h3>
+        <Badge {label} isSilent />
+        <span style:color="var(--{label})" aria-live="polite">
+          {number}{color === 'white' ? '.' : '…'}
+          <San san={node.san} {color} />
+          {SENTENCES[label]}
         </span>
-      </h2>
-      <p>
-        {#if label === 'best'}
-          The engine would play this too.
-        {:else}
+        {#if score}<ScoreChip {score} />{/if}
+      </h3>
+      <p title="The engine looked {depth} moves ahead">
+        {#if label === 'book' && node.opening}{node.opening}.{/if}
+        {#if drop >= 1}
           Winning chances went from <b class="numbers">{Math.round(before)}%</b> to
           <b class="numbers">{Math.round(after)}%</b>.
-          {#if best}{san(best)} was {drop < 1 ? 'about as good' : 'better'}.{/if}
+        {/if}
+        {#if best && best !== node.san}
+          <b><San san={best} {color} /></b> was {drop < 1 ? 'about as good' : 'better'}.
+        {:else if best && label !== 'book'}
+          The engine would play this too.
         {/if}
       </p>
       {#if from && best}<Finds fen={from.fen} {best} played={node.san} />{/if}
-      {#if label !== 'best'}
-        <div>
-          {#if isBad(label)}
-            <button
-              type="button"
-              title={showKey(settings.values.keyWhy)}
-              onclick={() => desk.showWhy()}
-            >
-              Show why
-            </button>
-          {/if}
+      <div class="actions">
+        {#if isBlunt(label)}
+          <button type="button" title={showKey(values.keyWhy)} onclick={() => desk.showWhy()}>
+            Show why
+          </button>
+        {/if}
+        {#if best && best !== node.san}
+          <button type="button" title={showKey(values.keyBest)} onclick={() => desk.showBest()}>
+            Show best
+          </button>
+        {/if}
+        {#if reviewed && isBlunt(label)}
+          <button type="button" onclick={() => desk.replay.start([reviewed], color)}>Retry</button>
+        {/if}
+        {#if review.isComplete}
           <button
             type="button"
-            title={showKey(settings.values.keyBest)}
-            onclick={() => desk.showBest()}
+            class="primary"
+            title={showKey(values.keyMoment)}
+            disabled={!desk.nextMoment}
+            onclick={() => desk.toNextMoment()}
           >
-            Show the best line
+            Next key move
           </button>
-        </div>
-      {/if}
-    </section>
+        {/if}
+      </div>
+    </div>
   {/key}
+{:else}
+  <p class="empty muted">
+    {node.parent === null ? 'Step to a move to see how good it was.' : 'Looking at this move…'}
+  </p>
 {/if}
 
 <style>
-  section {
+  .verdict {
     display: flex;
-    flex: none;
     flex-direction: column;
     gap: 6px;
-    padding: 10px 16px 12px;
+    padding: 10px 14px 12px;
     /* The first moments of a search are often wrong. */
     animation: appear 0.15s 0.35s backwards;
   }
@@ -83,33 +99,32 @@
     }
   }
 
-  h2,
-  div {
+  h3 {
+    --badge: 1.6rem;
     display: flex;
     gap: 8px;
-    align-items: baseline;
+    align-items: center;
+    font-size: 1rem;
+    font-weight: 650;
   }
 
-  .depth {
+  h3 span {
+    flex: 1;
+  }
+
+  h3 > :global(.chip) {
+    flex: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .actions .primary {
     margin-left: auto;
-    font-size: 0.8125rem;
-    font-weight: 400;
-  }
-
-  .best {
-    color: var(--best);
-  }
-
-  .inaccuracy {
-    color: var(--inaccuracy);
-  }
-
-  .mistake {
-    color: var(--mistake);
-  }
-
-  .blunder {
-    color: var(--blunder);
   }
 
   p,
@@ -118,6 +133,10 @@
   }
 
   button {
-    padding: 3px 10px;
+    padding: 4px 10px;
+  }
+
+  .empty {
+    padding: 12px 14px;
   }
 </style>

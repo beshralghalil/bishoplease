@@ -4,32 +4,15 @@
   import { getDesk } from '../desk.svelte';
   import { DEFINITIONS } from '../settings/definitions';
   import SettingField from '../settings/SettingField.svelte';
-  import { settings } from '../settings/settings.svelte';
-  import { puzzleRating } from '../train/plan';
   import { puzzles } from '../train/puzzles.svelte';
   import { THEMES } from '../train/themes';
   import { Lookup } from '../ui/lookup.svelte';
-  import { notices } from '../ui/notices.svelte';
 
   const desk = getDesk();
-  /** Puzzles to fetch at a time. */
-  const BATCH = 20;
 
   const chosen = new SvelteSet<string>();
   const totals = new Lookup(() => puzzles.version, api.trainingTotals);
   const definitions = DEFINITIONS.filter(({ key }) => ['yourRating', 'puzzleLevel'].includes(key));
-
-  async function start() {
-    const themes = [...chosen];
-    const more = () => api.themePuzzles(themes, puzzleRating(settings.values), BATCH);
-    const exercises = await notices.attempt(more);
-    if (exercises) desk.solve({ title: 'Puzzles', exercises, more });
-  }
-
-  async function again() {
-    const exercises = await notices.attempt(() => api.practise('puzzle', BATCH));
-    if (exercises) desk.solve({ title: 'Failed puzzles', exercises });
-  }
 </script>
 
 {#if totals.problem}
@@ -79,7 +62,7 @@
       {#each definitions as definition (definition.key)}<SettingField {definition} />{/each}
     </div>
     <div class="row">
-      <button type="button" class="primary" onclick={start}>Start</button>
+      <button type="button" class="primary" onclick={() => desk.puzzles([...chosen])}>Start</button>
       {#if chosen.size}
         <button type="button" onclick={() => chosen.clear()}>Clear the themes</button>
       {/if}
@@ -92,7 +75,9 @@
         {totals.answer.failed === 1 ? '1 puzzle comes' : `${totals.answer.failed} puzzles come`}
         back in the daily training. You can also try the shakiest now.
       </p>
-      <div class="row"><button type="button" onclick={again}>Try them again</button></div>
+      <div class="row">
+        <button type="button" onclick={() => desk.practise('puzzle')}>Try them again</button>
+      </div>
     {:else}
       <p class="muted">Puzzles you get wrong are kept here and come back.</p>
     {/if}

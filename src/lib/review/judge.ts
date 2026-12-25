@@ -5,7 +5,7 @@ import { moveNumber } from '../moves/notation';
 /** How many points of winning chances a move must give away to get a label. */
 export const LIMITS = { good: 2, inaccuracy: 5, mistake: 10, blunder: 15 };
 /** The best move is a great one if the next best gives this much away. */
-const GREAT = 12;
+const GREAT = 18;
 /** Nobody needs a great move in a position that is this good without it. */
 const EASY = 75;
 /** A sacrifice in a position that is this good without it is only for show. */
@@ -14,17 +14,30 @@ const WON = 90;
 /** From the best to the worst. */
 export const LABELS = {
   brilliant: { name: 'Brilliant', symbol: '!!' },
-  great: { name: 'Great move', symbol: '!' },
-  best: { name: 'Best move', symbol: '' },
+  great: { name: 'Great', symbol: '!' },
+  best: { name: 'Best', symbol: '' },
   excellent: { name: 'Excellent', symbol: '' },
-  good: { name: 'Good move', symbol: '' },
-  book: { name: 'Book move', symbol: '' },
+  good: { name: 'Good', symbol: '' },
+  book: { name: 'Book', symbol: '' },
   inaccuracy: { name: 'Inaccuracy', symbol: '?!' },
   mistake: { name: 'Mistake', symbol: '?' },
-  miss: { name: 'Missed chance', symbol: '?' },
+  miss: { name: 'Miss', symbol: '?' },
   blunder: { name: 'Blunder', symbol: '??' },
 };
 export type Label = keyof typeof LABELS;
+/** Goes on after the move. */
+export const SENTENCES: Record<Label, string> = {
+  brilliant: 'is brilliant, a sacrifice that works',
+  great: 'is great, the only good move here',
+  best: 'is the best move',
+  excellent: 'is excellent',
+  good: 'is good',
+  book: 'is a book move',
+  inaccuracy: 'is an inaccuracy',
+  mistake: 'is a mistake',
+  miss: 'lets their mistake go unpunished',
+  blunder: 'is a blunder',
+};
 export const ALL_LABELS = Object.keys(LABELS) as Label[];
 
 /** Everything a label is based on, so people can check it. */
@@ -115,13 +128,14 @@ export function judge(
     if (plain === 'inaccuracy') return plain;
     if (node.opening != null) return 'book';
     if (isMate(node)) return plain;
-    const other = isBest ? second : had;
-    if (node.sacrifice && drop < LIMITS.good && has >= 50 && other !== undefined && other < WON) {
+    const lead = isBest && second !== undefined ? had - second : 0;
+    // A sacrifice is only brilliant if nothing quiet was about as good.
+    if (node.sacrifice && lead >= LIMITS.inaccuracy && has >= 50 && second! < WON) {
       return 'brilliant';
     }
     const square = node.uci.slice(2, 4);
     const takesBack = earlier?.node.san.includes('x') && earlier.node.uci.slice(2, 4) === square;
-    const isOnlyMove = isBest && second !== undefined && had - second >= GREAT && second < EASY;
+    const isOnlyMove = lead >= GREAT && second! < EASY;
     return isOnlyMove && !takesBack ? 'great' : plain;
   };
   return {

@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import type { Color, Shape } from './api';
   import Board from './board/Board.svelte';
   import EvalBar from './board/EvalBar.svelte';
   import PlayerStrip from './board/PlayerStrip.svelte';
   import TypedMove from './board/TypedMove.svelte';
-  import { getDesk, type Tab } from './desk.svelte';
+  import { getDesk } from './desk.svelte';
   import EnginePanel from './engine/EnginePanel.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
+  import Dock from './layout/Dock.svelte';
+  import { LAYOUTS, readLayout, writeLayout, type PanelId } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
   import { showSan, speakPosition, speakSan } from './moves/notation';
@@ -20,18 +23,9 @@
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
   import IconButton from './ui/IconButton.svelte';
-  import Tabs from './ui/Tabs.svelte';
 
   const desk = getDesk();
   const { study, analysis, game, review, replay, demo } = desk;
-  const TABS: { id: Tab; label: string }[] = $derived([
-    { id: 'moves', label: 'Moves' },
-    // A repertoire has no score to report.
-    desk.repertoire ? { id: 'repertoire', label: 'Repertoire' } : { id: 'report', label: 'Report' },
-    { id: 'openings', label: 'Openings' },
-  ]);
-  const shownTab = $derived(TABS.some(({ id }) => id === desk.tab) ? desk.tab : 'moves');
-
   const { values } = $derived(settings);
   const node = $derived(study.current);
   /** What the board shows. Not a move of the game while a line is being shown. */
@@ -42,6 +36,27 @@
   const isFree = $derived(!game.isOpen && !replay.isOn);
   const isSideLine = $derived(values.sideLineCue && isFree && study.branch !== undefined);
   const isSimple = $derived(values.view === 'simple');
+
+  /** On the square the last move went to. */
+  const label = $derived(
+    shown && values.boardLabels && !game.isOpen && !replay.isOn && !demo.isOn
+      ? review.labelOf(shown)
+      : undefined,
+  );
+
+  const narrow = new MediaQuery('max-width: 1160px');
+  const layoutKey = $derived(
+    isSimple ? 'layoutSimple' : narrow.current ? 'layoutNarrow' : 'layoutPro',
+  );
+  const layout = $derived(readLayout(values[layoutKey], LAYOUTS[layoutKey]));
+
+  function isAvailable(panel: PanelId): boolean {
+    if (panel === 'map' || panel === 'notes') return !isSimple;
+    if (panel === 'verdict') return values.feedback;
+    // A repertoire has nothing to review.
+    if (panel === 'report') return !desk.repertoire;
+    return panel !== 'repertoire' || desk.repertoire !== undefined;
+  }
 
   const movable = $derived.by((): Color | undefined => {
     if (demo.isOn) return undefined;
@@ -111,6 +126,7 @@
             {movable}
             premoves={game.isPlaying && values.premoves}
             {arrows}
+            {label}
             onmove={play}
             ondraw={(shapes) => shown === node && isFree && study.annotate(node.id, { shapes })}
           />
@@ -200,39 +216,39 @@
           <MoveList {study} />
         </aside>
       {:else}
-        {#if !isSimple}<AnalysisMap {study} {orientation} />{/if}
-        <aside class={{ wide: isSimple }}>
-          <EnginePanel
-            {analysis}
-            {isSimple}
-            ending={study.position?.ending}
-            onplay={(moves) => study.play(...moves)}
-            onsetup={() => (desk.dialog = 'setup')}
-          />
-          {#if values.feedback && node.parent !== null && !review.progress}
-            <VerdictStrip {node} />
-          {/if}
-          <div class="panel tabs">
-            <Tabs
-              label="About this game"
-              tabs={TABS}
-              controls="tab-content"
-              bind:value={() => shownTab, (tab) => (desk.tab = tab)}
-            />
-            <div class="content" id="tab-content" role="tabpanel" aria-labelledby="tab-{shownTab}">
-              {#if shownTab === 'report'}
-                <ReportPanel />
-              {:else if shownTab === 'openings'}
-                <ExplorerPanel {node} />
-              {:else if shownTab === 'repertoire'}
-                <RepertoirePanel />
-              {:else}
-                <MoveList {study} labels={review.labels} />
-                {#if !isSimple}<Notes {study} {node} />{/if}
-              {/if}
-            </div>
-          </div>
-        </aside>
+        <Dock
+          {layout}
+          {isAvailable}
+          recent={desk.recent}
+          onshow={desk.show}
+          onchange={(layout) => settings.set(layoutKey, writeLayout(layout))}
+        >
+          {#snippet panel(id)}
+            {#if id === 'map'}
+              <AnalysisMap {study} {review} {orientation} />
+            {:else if id === 'engine'}
+              <EnginePanel
+                {analysis}
+                {isSimple}
+                ending={study.position?.ending}
+                onplay={(moves) => study.play(...moves)}
+                onsetup={() => (desk.dialog = 'setup')}
+              />
+            {:else if id === 'verdict'}
+              <VerdictStrip {node} />
+            {:else if id === 'report'}
+              <ReportPanel />
+            {:else if id === 'moves'}
+              <MoveList {study} labels={review.labels} />
+            {:else if id === 'openings'}
+              <ExplorerPanel {node} />
+            {:else if id === 'repertoire'}
+              <RepertoirePanel />
+            {:else}
+              <Notes {study} {node} />
+            {/if}
+          {/snippet}
+        </Dock>
       {/if}
     </main>
   {/if}
@@ -252,7 +268,7 @@
     --board: round(down, min(100dvh - 190px, 41vw) * var(--board-size), 8px);
     display: grid;
     flex: 1;
-    grid-template-columns: auto minmax(260px, 1fr) minmax(300px, 340px);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 16px;
     min-height: 0;
     padding: 0 16px 16px;
@@ -318,55 +334,17 @@
     border-color: var(--side-line);
   }
 
-  aside {
+  .wide {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .wide {
-    grid-column: 2 / -1;
     max-width: 460px;
-  }
-
-  .tabs {
-    display: flex;
-    flex: 1 1 320px;
-    flex-direction: column;
-    min-height: 240px;
-  }
-
-  .content {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
     min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* The tabs already draw the frame. */
-  .content > :global(.panel) {
-    background: none;
-    border: 0;
-  }
-
-  .content > :global(.panel + .panel) {
-    border-top: 1px solid var(--border);
-    border-radius: 0;
   }
 
   @media (max-width: 1160px) {
     main {
       --board: round(down, min(100dvh - 190px, 52vw) * var(--board-size), 8px);
-      grid-template-rows: minmax(160px, 2fr) minmax(200px, 3fr);
-      grid-template-columns: auto minmax(260px, 1fr);
-    }
-
-    .board,
-    .wide {
-      grid-row: 1 / -1;
     }
   }
 
@@ -380,10 +358,6 @@
 
     main > :global(*) {
       flex: none;
-    }
-
-    aside {
-      overflow: visible;
     }
 
     .controls {

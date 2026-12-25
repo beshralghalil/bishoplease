@@ -1,5 +1,6 @@
 /** Every setting the app has. The settings screen is built from this list. */
 
+import type { LayoutKey } from '../layout/layout';
 import { SHORTCUTS } from './shortcuts';
 
 interface Base {
@@ -23,6 +24,8 @@ export type Definition = Base &
         unit: string;
       }
     | { kind: 'color'; value: string }
+    /** Written by the panels themselves. Empty means the way they come. */
+    | { kind: 'layout'; key: LayoutKey; value: '' }
     /** Empty means no key. */
     | { kind: 'shortcut'; value: string }
   );
@@ -249,12 +252,35 @@ export const DEFINITIONS = [
   },
 
   {
+    key: 'layoutPro',
+    area: 'Analysis',
+    label: 'Panels in the pro view',
+    help: 'Drag a panel by its name to move it.',
+    kind: 'layout',
+    value: '',
+  },
+  {
+    key: 'layoutNarrow',
+    area: 'Analysis',
+    label: 'Panels in a narrow window',
+    kind: 'layout',
+    value: '',
+  },
+  {
+    key: 'layoutSimple',
+    area: 'Analysis',
+    label: 'Panels in the simple view',
+    kind: 'layout',
+    value: '',
+  },
+
+  {
     key: 'mapOpen',
     area: 'Analysis map',
     label: 'Open branches',
     kind: 'choice',
     value: 'current',
-    options: [option('current', 'Only the one I am in'), option('all', 'All of them')],
+    options: [option('current', 'Short ones, and the one I am in'), option('all', 'All of them')],
   },
   {
     key: 'mapSpacing',
@@ -264,8 +290,22 @@ export const DEFINITIONS = [
     value: 'normal',
     options: [option('tight', 'Tight'), option('normal', 'Normal'), option('wide', 'Wide')],
   },
+  {
+    key: 'mapBest',
+    area: 'Analysis map',
+    label: 'Suggest a better move at each mistake',
+    help: 'As a dashed branch. Click it to try the move.',
+    kind: 'toggle',
+    value: true,
+  },
   { key: 'mapScores', area: 'Analysis map', label: 'Show scores', kind: 'toggle', value: true },
-  { key: 'mapComments', area: 'Analysis map', label: 'Show comments', kind: 'toggle', value: true },
+  {
+    key: 'mapComments',
+    area: 'Analysis map',
+    label: 'Mark moves with comments',
+    kind: 'toggle',
+    value: true,
+  },
   {
     key: 'mapPreview',
     area: 'Analysis map',
@@ -276,7 +316,7 @@ export const DEFINITIONS = [
   {
     key: 'branchColours',
     area: 'Analysis map',
-    label: 'Colour branches by who is better',
+    label: 'Colour scores by who is better',
     kind: 'toggle',
     value: true,
   },
@@ -619,6 +659,8 @@ export function readValues(saved: unknown): Partial<Values> {
         return /^#[0-9a-f]{6}$/i.test(value);
       case 'shortcut':
         return value.length <= 30;
+      case 'layout':
+        return value.length <= 2000;
       case 'toggle':
         return true;
     }
