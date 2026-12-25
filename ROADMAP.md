@@ -6,15 +6,15 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Now: first desktop release
 
-- [ ] Analysis map that shows your lines and how they branch
-- [ ] Engine analysis, evaluation bar and threats
-- [ ] Comments, symbols and arrows
-- [ ] Install engines from inside the app, or add your own
-- [ ] Play against a bot at your level
-- [ ] Import and export PGN and FEN, and open Lichess and Chess.com links
-- [ ] Autosave and undo
-- [ ] Themes, piece sets and full settings
-- [ ] Keyboard and screen reader support
+- [x] Analysis map that shows your lines and how they branch
+- [x] Engine analysis, evaluation bar and threats
+- [x] Comments, symbols and arrows
+- [x] Install engines from inside the app, or add your own
+- [x] Play against a bot at your level
+- [x] Import and export PGN and FEN, and open Lichess and Chess.com links
+- [x] Autosave and undo
+- [x] Themes, piece sets and full settings
+- [x] Keyboard and screen reader support
 
 ## Next: your games
 
