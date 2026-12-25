@@ -4,7 +4,7 @@ Bishop, Please is a free, open-source chess app for analysing, learning and play
 
 Plans can change. Ideas and bug reports are welcome in the issues.
 
-## Now: first desktop release
+## Done: play and analyse
 
 - [x] Analysis map that shows your lines and how they branch
 - [x] Engine analysis, evaluation bar and threats
@@ -16,16 +16,23 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Themes, piece sets and full settings
 - [x] Keyboard and screen reader support
 
-## Next: your games
+## Done: your games
 
-- [ ] Link Lichess and Chess.com accounts
-- [ ] Game reports with the moments that mattered
-- [ ] Opening explorer, endgame tablebase and game databases
+- [x] Home page to play, analyse or learn
+- [x] Link Lichess and Chess.com accounts, with one profile for all of them
+- [x] Game reports with the moments that mattered, and why a move fails
+- [x] Replay your mistakes
+- [x] Opening explorer, endgame tablebase and game databases
+- [x] Search, folders, and shortcuts you can change
 
-## Later
+## Next: training
 
 - [ ] Opening repertoire with spaced repetition
 - [ ] Puzzles, including ones from your own mistakes
+
+## Later
+
+- [ ] First public release for Linux, Windows and macOS
 - [ ] Bots that play like people
 - [ ] Explanations in plain language
 - [ ] More languages

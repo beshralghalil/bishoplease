@@ -17,15 +17,23 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 |---|---|---|
 | `crates/engine` | Installing, running and talking to engines, bot strength | Chess rules, Tauri |
 | `crates/chess` | Rules, the open game with its undo history, PGN | Engines, Tauri |
-| `crates/library` | Saved games, imports, game links | Engines, Tauri |
+| `crates/library` | Saved games as PGN files, folders, imports, game links | Engines, Tauri |
+| `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile | Engines, Tauri |
+| `crates/net` | Every download | Anything else |
 | `src-tauri` | Thin commands that call the crates | Logic |
 | `src/lib/api.ts` | Every call to Rust, typed | Anything else |
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
+| `src/lib/desk.svelte.ts` | Everything that is open, and how to get from one page or mode to the next | Markup |
+| `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
 
 **Rust owns the open game.** The interface sends an `Edit` and shows the `GameView` it gets back.
+
+**Labels and accuracy** are worked out in `src/lib/review/judge.ts` from the evaluations Rust stores. Nothing else decides what a blunder is.
+
+**Adding a command** needs an entry in `src/lib/settings/shortcuts.ts` and what it does in `src/lib/commands/commands.ts`. Settings and the search box pick it up.
 
 **The map** shows lines, not moves: a row is a run of moves with no choice in it, and the alternatives sit below. The logic is in `src/lib/map/lines.ts`.
 

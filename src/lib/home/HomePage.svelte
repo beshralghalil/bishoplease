@@ -158,6 +158,7 @@
     grid-template-columns: auto minmax(0, 620px);
     gap: 36px;
     align-items: start;
+    justify-content: start;
   }
 
   section {
