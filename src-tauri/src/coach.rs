@@ -5,6 +5,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use chess::Game;
 use games::{Patterns, Pending, Review, Scope};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
@@ -16,7 +17,7 @@ use training::{
 use crate::{collection, config::Configuration, error::Error, people::People};
 
 /// The PGN tag that makes a saved game a repertoire. Its value is the side.
-pub const TAG: &str = "Repertoire";
+const TAG: &str = "Repertoire";
 /// Fewer games than this say little about what people play.
 const ENOUGH_GAMES: u64 = 20;
 
@@ -24,8 +25,20 @@ pub fn store(app: &AppHandle) -> Result<Training, Error> {
     Ok(Training::new(app.path().app_data_dir()?, collection::games(app)?.own_accounts()?))
 }
 
+/// Makes a game a repertoire.
+pub fn mark(game: &mut Game, title: &str, side: Side) {
+    game.set_header("Event", title);
+    game.set_header(TAG, side.name());
+}
+
+pub fn empty(title: &str, side: Side) -> Game {
+    let mut game = Game::default();
+    mark(&mut game, title, side);
+    game
+}
+
 /// Files that cannot be read are left out.
-fn repertoires(app: &AppHandle) -> Result<Vec<Repertoire>, Error> {
+pub fn repertoires(app: &AppHandle) -> Result<Vec<Repertoire>, Error> {
     let library = app.state::<Configuration>().library(app)?;
     let entries = library.list()?.into_iter().filter_map(|entry| {
         let side = Side::read(&entry.repertoire)?;

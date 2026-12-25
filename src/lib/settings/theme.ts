@@ -1,3 +1,6 @@
+import { MediaQuery } from 'svelte/reactivity';
+import { drawIcons } from '../board/icons';
+import { notices } from '../ui/notices.svelte';
 import type { Values } from './definitions';
 
 const BOARDS: Record<string, [light: string, dark: string]> = {
@@ -14,6 +17,8 @@ const PIECES = import.meta.glob<string>('../../assets/pieces/*/*.svg', {
   eager: true,
 });
 
+const prefersDark = new MediaQuery('(prefers-color-scheme: dark)');
+
 /** Turns settings into CSS variables. Boards, small boards and icons all read them. */
 export function applyTheme(values: Values) {
   const { style, dataset } = document.documentElement;
@@ -26,10 +31,14 @@ export function applyTheme(values: Values) {
   // Without a value, the board of the colour scheme shows.
   style.setProperty('--board-light', light ?? '');
   style.setProperty('--board-dark', dark ?? '');
+  const pieces: Record<string, string> = {};
   for (const [path, url] of Object.entries(PIECES)) {
     const [set, file] = path.split('/').slice(-2);
-    if (set === values.pieceSet) {
-      style.setProperty(`--piece-${file?.replace('.svg', '')}`, `url("${url}")`);
-    }
+    if (set === values.pieceSet) pieces[file!.replace('.svg', '')] = url;
   }
+  for (const [name, url] of Object.entries(pieces)) {
+    style.setProperty(`--piece-${name}`, `url("${url}")`);
+  }
+  const isDark = values.appearance === 'auto' ? prefersDark.current : values.appearance === 'dark';
+  void notices.attempt(() => drawIcons(pieces, isDark));
 }

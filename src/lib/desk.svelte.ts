@@ -1,9 +1,10 @@
 import { createContext } from 'svelte';
 import * as api from './api';
-import type { Color, Exercise, GameQuery, GameView, InstalledEngine } from './api';
+import type { Color, Exercise, GameQuery, GameView, Opening } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
+import { Course } from './learn/course.svelte';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
@@ -19,10 +20,11 @@ import { notices } from './ui/notices.svelte';
 /** Things to solve, fetched at a time. */
 const BATCH = 20;
 
-export type Page = 'home' | 'board' | 'learn' | 'train' | 'games' | 'accounts' | 'downloads';
+export type Page =
+  'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
-export type DownloadsTab = 'engines' | 'databases' | 'puzzles' | 'people';
+export type DownloadsTab = 'engines' | 'databases' | 'openings' | 'puzzles' | 'people';
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
@@ -41,6 +43,10 @@ export class Desk {
   learnTab = $state<LearnTab>('today');
   downloadsTab = $state<DownloadsTab>('engines');
   isFlipped = $state(false);
+  /** The opening you are learning. */
+  course = $state.raw<Course>();
+  /** Where training was started. */
+  trainedFrom = $state<'learn' | 'course'>('learn');
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
@@ -52,6 +58,12 @@ export class Desk {
   });
   readonly yourSide = $derived<Color | undefined>(
     this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
+  );
+
+  /** The engine to play against. The one that analyses, unless you chose another. */
+  readonly opponent = $derived(
+    this.analysis.list?.engines.find(({ id }) => id === settings.values.botOpponent) ??
+      this.analysis.active,
   );
 
   /** The open game came from an account or a database. */
@@ -122,11 +134,11 @@ export class Desk {
 
   play() {
     if (this.game.isPlaying) this.go('board');
-    else this.dialog = this.analysis.active ? 'play' : 'setup';
+    else this.dialog = this.analysis.active || people.isInstalled ? 'play' : 'setup';
   }
 
-  startGame = (engine: InstalledEngine | undefined) =>
-    this.#startMatch({ engine, strength: chosenStrength(settings.values) });
+  startGame = () =>
+    this.#startMatch({ engine: this.opponent, strength: chosenStrength(settings.values) });
 
   /** Goes on from the end of an opening. */
   playOn({ side, path }: Exercise) {
@@ -154,6 +166,12 @@ export class Desk {
     this.go('learn');
   }
 
+  learnOpening(opening: Opening, variation?: string) {
+    this.course = new Course(opening, variation);
+    this.isFlipped = false;
+    this.go('course');
+  }
+
   download(tab: DownloadsTab) {
     this.dialog = undefined;
     this.downloadsTab = tab;
@@ -174,6 +192,7 @@ export class Desk {
   solve(training: Training) {
     if (!training.exercises.length) return notices.tell('Nothing found to practise.');
     this.isFlipped = false;
+    this.trainedFrom = this.page === 'course' ? 'course' : 'learn';
     this.go('train');
     void this.trainer.start(training);
   }

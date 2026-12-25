@@ -8,8 +8,8 @@ interface Base {
   area: string;
   label: string;
   help?: string;
-  /** Hidden unless another setting has this value. */
-  onlyIf?: { key: string; value: string };
+  /** Hidden unless another setting is shown and has this value, or another one. */
+  onlyIf?: { key: string; value: string } | { key: string; not: string };
 }
 export type Definition = Base &
   (
@@ -26,6 +26,8 @@ export type Definition = Base &
     | { kind: 'color'; value: string }
     /** Written by the panels themselves. Empty means the way they come. */
     | { kind: 'layout'; key: LayoutKey; value: '' }
+    /** `person`, the id of an engine, or empty for the one that analyses. */
+    | { kind: 'opponent'; value: string }
     /** Empty means no key. */
     | { kind: 'shortcut'; value: string }
   );
@@ -336,9 +338,17 @@ export const DEFINITIONS = [
   },
 
   {
+    key: 'botOpponent',
+    area: 'Bot games',
+    label: 'Opponent',
+    kind: 'opponent',
+    value: '',
+  },
+  {
     key: 'botStrength',
     area: 'Bot games',
     label: 'Strength',
+    onlyIf: { key: 'botOpponent', not: 'person' },
     kind: 'choice',
     value: 'beginner1',
     options: [
@@ -346,7 +356,6 @@ export const DEFINITIONS = [
       option('beginner1', 'Beginner'),
       option('beginner2', 'Casual'),
       option('beginner3', 'Improving'),
-      option('person', 'Like a person'),
       option('elo', 'Choose a rating'),
       option('full', 'Full strength'),
     ],
@@ -356,7 +365,7 @@ export const DEFINITIONS = [
     area: 'Bot games',
     label: 'Rating',
     help: 'Makes the mistakes people with this rating make.',
-    onlyIf: { key: 'botStrength', value: 'person' },
+    onlyIf: { key: 'botOpponent', value: 'person' },
     kind: 'range',
     value: 1500,
     min: 600,
@@ -686,6 +695,8 @@ export function readValues(saved: unknown): Partial<Values> {
         return /^#[0-9a-f]{6}$/i.test(value);
       case 'shortcut':
         return value.length <= 30;
+      case 'opponent':
+        return value.length <= 200;
       case 'layout':
         return value.length <= 2000;
       case 'toggle':
@@ -697,9 +708,14 @@ export function readValues(saved: unknown): Partial<Values> {
 
 /** The settings that matter with these values. */
 export function relevant(values: Values): (typeof DEFINITIONS)[number][] {
-  return DEFINITIONS.filter(({ onlyIf }: Definition) => {
-    return !onlyIf || values[onlyIf.key as Key] === onlyIf.value;
-  });
+  const isShown = ({ onlyIf }: Definition): boolean => {
+    if (!onlyIf) return true;
+    const value = values[onlyIf.key as Key];
+    const parent = DEFINITIONS.find(({ key }) => key === onlyIf.key);
+    const fits = 'not' in onlyIf ? value !== onlyIf.not : value === onlyIf.value;
+    return fits && parent !== undefined && isShown(parent);
+  };
+  return DEFINITIONS.filter(isShown);
 }
 
 /** Whether every word of a search is in the text. */

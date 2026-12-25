@@ -2,6 +2,7 @@
   import type { Definition, Key } from './definitions';
   import Field from './Field.svelte';
   import KeyField from './KeyField.svelte';
+  import OpponentPicker from '../play/OpponentPicker.svelte';
   import { settings } from './settings.svelte';
 
   let { definition }: { definition: Definition & { key: Key } } = $props();
@@ -49,6 +50,8 @@
     />
   {:else if definition.kind === 'shortcut'}
     <KeyField {id} name={key} label={definition.label} value={String(value)} onchange={set} />
+  {:else if definition.kind === 'opponent'}
+    <OpponentPicker {id} value={String(value)} onchange={set} />
   {:else if definition.kind === 'layout'}
     <output {id} class="muted">{value ? 'Arranged by you' : 'Default'}</output>
   {:else}

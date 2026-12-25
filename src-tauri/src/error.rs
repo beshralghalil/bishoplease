@@ -3,6 +3,8 @@ use serde::{Serialize, Serializer};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
+    Book(#[from] book::Error),
+    #[error(transparent)]
     Chess(#[from] chess::Error),
     #[error(transparent)]
     Engine(#[from] engine::Error),

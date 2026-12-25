@@ -13,6 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+book.workspace = true
 chess.workspace = true
 engine.workspace = true
 games.workspace = true

@@ -9,8 +9,8 @@
 </script>
 
 {#if settings.values.notation === 'symbols'}
-  <span class="visually-hidden">{san}</span>
-  <span class="san" aria-hidden="true">
+  <!-- No hidden text: lists have hundreds of these, and each one would be laid out by itself. -->
+  <span class="san" role="img" aria-label={san}>
     {#each splitSan(san) as { text, piece }, index (index)}
       {#if piece}<PieceIcon letter={text} {color} />{:else}{text}{/if}
     {/each}

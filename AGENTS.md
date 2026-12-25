@@ -19,6 +19,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/chess` | Rules, the open game with its undo history, PGN | Engines, Tauri |
 | `crates/library` | Saved games as PGN files, folders, imports, game links | Engines, Tauri |
 | `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
+| `crates/book` | The opening book: openings, their variations and lines, and the Wikibooks pages about them | Engines, your games, Tauri |
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
 | `crates/training` | Repertoires, puzzles, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
@@ -39,11 +40,13 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size.
 
+**Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
+
 **A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
 
 **Slow work** (downloads, imports, syncing) reports to `src/lib/ui/tasks.svelte.ts`, and `TaskBar.svelte` shows it wherever it matters.
 
-**A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte` from the chosen piece set, not with chess characters.
+**A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte`, not with chess characters. They use small bitmaps (`board/icons.ts`), because masks and SVGs in long lists scroll badly.
 
 **Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. A new kind needs a `Kind` and a place in `session.rs`.
 

@@ -75,15 +75,15 @@ cg-container coords {
   padding-right: 3px;
 }
 
-/* a1 is dark, so odd files and even ranks start on dark squares. */
-.cg-wrap coords.files.black coord:nth-child(odd),
-.cg-wrap coords.files:not(.black) coord:nth-child(odd),
-.cg-wrap coords.ranks.black coord:nth-child(odd),
-.cg-wrap coords.ranks:not(.black) coord:nth-child(odd) {
+/* a1 is dark, so odd files and ranks start on dark squares. Black sees them on a8 and h1,
+   which are light. */
+.cg-wrap coords:not(.black) coord:nth-child(odd),
+.cg-wrap coords.black coord:nth-child(even) {
   color: var(--board-light);
 }
 
-.cg-wrap coords coord:nth-child(even) {
+.cg-wrap coords:not(.black) coord:nth-child(even),
+.cg-wrap coords.black coord:nth-child(odd) {
   color: var(--board-dark);
 }
 

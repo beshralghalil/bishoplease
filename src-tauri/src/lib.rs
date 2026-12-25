@@ -7,6 +7,7 @@ mod collection;
 mod config;
 mod engines;
 mod error;
+mod openings;
 mod people;
 mod review;
 mod workspace;
@@ -122,6 +123,13 @@ pub fn run() {
             coach::repertoire_lines,
             coach::repertoire_gaps,
             coach::check_openings,
+            openings::list_openings,
+            openings::has_book,
+            openings::install_book,
+            openings::opening_variations,
+            openings::read_opening,
+            openings::practise_lines,
+            openings::add_to_repertoire,
             coach::next_review,
             coach::keep_review,
             coach::mistake_patterns,

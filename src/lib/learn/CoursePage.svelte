@@ -1,0 +1,413 @@
+<script lang="ts">
+  import * as api from '../api';
+  import type { Color, Line } from '../api';
+  import Board from '../board/Board.svelte';
+  import TypedMove from '../board/TypedMove.svelte';
+  import { getDesk } from '../desk.svelte';
+  import { collection } from '../games/collection.svelte';
+  import { speakPosition, speakSan, turnOf } from '../moves/notation';
+  import San from '../moves/San.svelte';
+  import { settings } from '../settings/settings.svelte';
+  import { showKey } from '../settings/shortcuts';
+  import { looseNode } from '../train/slips';
+  import IconButton from '../ui/IconButton.svelte';
+  import { Lookup } from '../ui/lookup.svelte';
+  import { notices } from '../ui/notices.svelte';
+  import ShareBar from '../ui/ShareBar.svelte';
+  import { book } from './book.svelte';
+  import BookText from './BookText.svelte';
+  import type { Course } from './course.svelte';
+  import Variations from './Variations.svelte';
+
+  let { course }: { course: Course } = $props();
+
+  const desk = getDesk();
+  const { values } = $derived(settings);
+  const PAUSE = 120;
+  const FIRST = 6;
+  /** With fewer games, how often a move was played says little. */
+  const ENOUGH = 20;
+  const SIDES: { side: Color; label: string }[] = [
+    { side: 'white', label: 'White' },
+    { side: 'black', label: 'Black' },
+  ];
+
+  const reading = new Lookup(
+    () => ({ moves: course.moves, isInstalled: book.isInstalled }),
+    ({ moves }) => api.readOpening(moves),
+  );
+  const played = $derived(reading.answer?.line.at(-1));
+  const fen = $derived(reading.answer?.fen);
+  const node = $derived(
+    fen === undefined
+      ? undefined
+      : looseNode(
+          played ?? { san: '', uci: '', fen, sacrifice: false, opening: null },
+          reading.answer?.line.length ?? 0,
+        ),
+  );
+  const position = new Lookup(() => fen, api.lookAt);
+  /** What people played here, from the games you have. */
+  const games = new Lookup(
+    () => (collection.sources.length ? fen : undefined),
+    (fen) => api.explore(fen, 'all'),
+    PAUSE,
+  );
+  const total = $derived(
+    games.answer?.reduce((sum, { white, draws, black }) => sum + white + draws + black, 0) ?? 0,
+  );
+  const known = $derived(
+    reading.answer?.next.map((move) => {
+      const played = games.answer?.find(({ san }) => san === move.san);
+      return { ...move, played, share: played && share(played) };
+    }) ?? [],
+  );
+  const next = $derived(
+    total < ENOUGH ? known : known.toSorted((a, b) => (b.share ?? -1) - (a.share ?? -1)),
+  );
+  /** The position whose moves are all shown. */
+  let whole = $state<string>();
+  const name = $derived(
+    reading.answer?.line.findLast(({ opening }) => opening)?.opening ?? course.opening.name,
+  );
+  const color = $derived(turnOf(fen ?? ''));
+  const orientation = $derived<Color>(
+    desk.isFlipped === (course.side === 'white') ? 'black' : 'white',
+  );
+  const number = $derived(`${Math.floor(course.at / 2) + 1}${color === 'white' ? '. ' : '…'}`);
+  const current = $derived<Line>({ name, moves: course.line });
+
+  const share = ({ white, draws, black }: { white: number; draws: number; black: number }) =>
+    Math.round(((white + draws + black) / total) * 100);
+
+  async function play(text: string) {
+    if (!fen) return;
+    const played = await notices.attempt(() => api.tryMove(fen, text));
+    if (played) course.play(played.san);
+    // The board still shows the piece where it was dropped.
+    else if (position.answer) position.answer = { ...position.answer };
+  }
+
+  async function practise(title: string, lines: Line[]) {
+    const moves = lines.map(({ moves }) => moves);
+    const exercises = await notices.attempt(() => api.practiseLines(title, course.side, moves));
+    if (exercises) desk.solve({ title, exercises });
+  }
+
+  async function add(lines: Line[]) {
+    const { opening, side } = course;
+    const moves = lines.map(({ moves }) => moves);
+    const file = await notices.attempt(() => api.addToRepertoire(opening.name, side, moves));
+    if (!file) return;
+    // The board shows it with the new lines.
+    if (desk.study.name === file) await desk.study.open(() => api.openGame(file));
+    notices.tell(`Added to “${opening.name}”. The daily training asks you for it.`);
+  }
+
+  const scrollUp = (element: HTMLElement) => {
+    void course.moves;
+    element.scrollTop = 0;
+  };
+</script>
+
+<div class="page">
+  <header>
+    <h1>{course.opening.name}</h1>
+    <div class="sides" role="group" aria-label="You play">
+      {#each SIDES as { side, label } (side)}
+        <button
+          type="button"
+          aria-pressed={course.side === side}
+          onclick={() => (course.side = side)}
+        >
+          {label}
+        </button>
+      {/each}
+    </div>
+    <button type="button" class="back" onclick={() => desk.learn('openings')}>All openings</button>
+  </header>
+
+  <main style:--board-size={values.boardSize / 100}>
+    <div class="board">
+      {#if node}
+        <Board
+          {node}
+          position={position.answer}
+          {orientation}
+          movable={color}
+          arrows={[]}
+          onmove={play}
+          ondraw={() => {}}
+        />
+      {/if}
+      <div class="controls">
+        <IconButton
+          icon="first"
+          label="Go to the start"
+          shortcut={showKey(values.keyStart)}
+          onclick={() => course.step(-Infinity)}
+        />
+        <IconButton
+          icon="back"
+          label="Back"
+          shortcut={showKey(values.keyBack)}
+          onclick={() => course.step(-1)}
+        />
+        <IconButton
+          icon="forward"
+          label="Forward"
+          shortcut={showKey(values.keyForward)}
+          onclick={() => course.step(1)}
+        />
+        <IconButton
+          icon="last"
+          label="Go to the end"
+          shortcut={showKey(values.keyEnd)}
+          onclick={() => course.step(Infinity)}
+        />
+        <IconButton
+          icon="flip"
+          label="Turn the board"
+          shortcut={showKey(values.keyFlip)}
+          onclick={() => (desk.isFlipped = !desk.isFlipped)}
+        />
+        <TypedMove onmove={play} />
+      </div>
+      <p class="line">
+        {#each course.line as san, index (index)}
+          <button
+            type="button"
+            class={['quiet', { ahead: index >= course.at }]}
+            aria-current={index === course.at - 1 ? 'step' : undefined}
+            onclick={() => course.show(course.line, index + 1)}
+          >
+            {index % 2 ? '' : `${index / 2 + 1}. `}<San
+              {san}
+              color={index % 2 ? 'black' : 'white'}
+            />
+          </button>
+        {/each}
+      </p>
+      {#if course.line.length}
+        <div class="actions">
+          <button type="button" class="primary" onclick={() => practise(name, [current])}>
+            Practise this line
+          </button>
+          <button type="button" onclick={() => add([current])}>Add it to my repertoire</button>
+        </div>
+      {/if}
+      <div class="visually-hidden">
+        <p aria-live="polite">{node?.san ? speakSan(node.san) : ''}</p>
+        <p>{fen ? speakPosition(fen) : ''}</p>
+      </div>
+    </div>
+
+    <section class="panel text" aria-label="The plan" {@attach scrollUp}>
+      <h2>{name}</h2>
+      {#if next.length}
+        <ul aria-label="Known moves here">
+          {#each whole === fen ? next : next.slice(0, FIRST) as { san, name: leadsTo, played, share } (san)}
+            <li>
+              <button type="button" class="quiet" onclick={() => course.play(san)}>
+                <b>
+                  {number}<San {san} {color} />
+                </b>
+                <span class="name">{leadsTo === name ? '' : leadsTo.split(': ').at(-1)}</span>
+                {#if played}
+                  <span class="muted numbers">{share}%</span>
+                  <ShareBar
+                    parts={[played.white, played.draws, played.black]}
+                    labels={['White wins', 'Draw', 'Black wins']}
+                  />
+                {/if}
+              </button>
+            </li>
+          {/each}
+          {#if whole !== fen && next.length > FIRST}
+            <li>
+              <button type="button" class="link" onclick={() => (whole = fen)}>
+                {next.length - FIRST} more
+              </button>
+            </li>
+          {/if}
+        </ul>
+      {/if}
+      {#if reading.problem}
+        <p role="alert">{reading.problem}</p>
+      {:else if reading.answer?.page}
+        <BookText
+          blocks={reading.answer.page.blocks}
+          {orientation}
+          ongo={(moves) => course.show(moves)}
+        />
+        <p class="source muted">
+          From “Chess Opening Theory” by the writers of Wikibooks, shortened. Licence: CC BY-SA 4.0
+          (creativecommons.org/licenses/by-sa/4.0). <span>{reading.answer.url}</span>
+        </p>
+      {:else if !book.isInstalled}
+        <p>The plans are in the opening book, which you can download once.</p>
+        <button type="button" onclick={() => desk.download('openings')}>
+          Get the opening book
+        </button>
+      {:else if reading.answer}
+        <p class="muted">The book has no page for this position. Go back a move to read on.</p>
+      {/if}
+    </section>
+
+    <section class="panel lines" aria-label="Lines to learn">
+      <h2>Lines to learn</h2>
+      <Variations {course} onpractise={practise} onadd={add} />
+    </section>
+  </main>
+</div>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .sides {
+    display: flex;
+  }
+
+  .sides button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+
+  .sides button:last-child {
+    margin-left: -1px;
+    border-radius: 0 6px 6px 0;
+  }
+
+  .sides [aria-pressed='true'] {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .back {
+    margin-left: auto;
+  }
+
+  main {
+    --board: round(down, min(100dvh - 270px, 42vw) * var(--board-size), 8px);
+    display: grid;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: var(--board) minmax(300px, 1fr) minmax(240px, 330px);
+    gap: 18px;
+    min-height: 0;
+  }
+
+  .board {
+    width: var(--board);
+  }
+
+  .controls,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding-top: 8px;
+  }
+
+  .controls > :global(:last-child) {
+    margin-left: auto;
+  }
+
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: 4.6em;
+    padding-top: 6px;
+    overflow-y: auto;
+  }
+
+  .line button {
+    padding: 2px 5px;
+  }
+
+  .line [aria-current] {
+    background: var(--raised);
+  }
+
+  .ahead {
+    color: var(--muted);
+  }
+
+  .text,
+  .lines {
+    position: relative;
+    padding: 16px 18px;
+    overflow-y: auto;
+  }
+
+  h2 {
+    margin-bottom: 10px;
+  }
+
+  ul {
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  li button.quiet {
+    display: grid;
+    grid-template-columns: 4.6em minmax(0, 1fr) 2.8em 78px;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    padding: 5px 6px;
+    text-align: left;
+  }
+
+  .name {
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+
+  .link {
+    margin: 6px;
+  }
+
+  .source {
+    padding-top: 12px;
+    margin-top: 18px;
+    font-size: 0.8125rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .source span {
+    user-select: text;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 1150px) {
+    main {
+      grid-template-rows: auto auto;
+      grid-template-columns: var(--board) minmax(0, 1fr);
+    }
+
+    .text,
+    .lines {
+      overflow: visible;
+    }
+
+    .lines {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 720px) {
+    main {
+      --size: min(100vw - 56px, max(240px, 100dvh - 420px));
+      --board: round(down, var(--size) * var(--board-size), 8px);
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -34,6 +34,15 @@ const WHILE_PLAYING = new Set<Command>([
   'keyCopyPosition',
   'keyExport',
 ]);
+/** While learning an opening. */
+const WHILE_LEARNING = new Set<Command>([
+  'keyBack',
+  'keyForward',
+  'keyStart',
+  'keyEnd',
+  'keyFlip',
+  'keyType',
+]);
 /** On the training page and while replaying mistakes. */
 const WHILE_SOLVING = new Set<Command>(['keyFlip', 'keyType']);
 
@@ -43,7 +52,8 @@ export function commandsFor(desk: Desk): Commands {
   const { study, analysis, demo } = desk;
   const go = (page: Page) => () => desk.go(page);
   const step = (by: 1 | -1) => () => {
-    if (demo.isOn) demo.step(by);
+    if (desk.page === 'course') desk.course?.step(by);
+    else if (demo.isOn) demo.step(by);
     else if (by > 0) study.forward();
     else study.back();
   };
@@ -69,8 +79,8 @@ export function commandsFor(desk: Desk): Commands {
     keyForward: step(1),
     keyPrevious: () => study.toAlternative(-1),
     keyNext: () => study.toAlternative(1),
-    keyStart: () => study.toStart(),
-    keyEnd: () => study.toEnd(),
+    keyStart: () => (desk.page === 'course' ? desk.course?.step(-Infinity) : study.toStart()),
+    keyEnd: () => (desk.page === 'course' ? desk.course?.step(Infinity) : study.toEnd()),
     keyFlip: () => (desk.isFlipped = !desk.isFlipped),
     keyType: () => document.getElementById('typed-move')?.focus(),
     keyEngine: () => {
@@ -98,6 +108,7 @@ export function isAvailable(command: Command, { page, game, replay }: Desk): boo
   if (command === 'keyNew') return !game.isPlaying;
   if (EVERYWHERE.has(command)) return true;
   if (page === 'train') return WHILE_SOLVING.has(command);
+  if (page === 'course') return WHILE_LEARNING.has(command);
   if (page !== 'board') return false;
   if (replay.isOn) return WHILE_SOLVING.has(command);
   return !game.isOpen || WHILE_PLAYING.has(command);

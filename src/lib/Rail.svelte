@@ -45,7 +45,7 @@
       icon: 'learn',
       label: 'Learn',
       command: 'keyLearn',
-      isHere: desk.page === 'learn' || desk.page === 'train',
+      isHere: ['learn', 'course', 'train'].includes(desk.page),
       go: () => desk.go('learn'),
     },
     {

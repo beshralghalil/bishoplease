@@ -100,6 +100,18 @@ export function showLine(fen: string, line: string[], figurines: boolean): strin
     .join(' ');
 }
 
+/** `2. Bf4 c5`, for the moves of a game from one of them on. */
+export function showFrom(moves: string[], start: number, figurines: boolean): string {
+  return moves
+    .slice(start)
+    .map((san, index) => {
+      const ply = start + index;
+      const label = ply % 2 ? (index ? '' : `${(ply + 1) / 2}…`) : `${ply / 2 + 1}. `;
+      return label + showSan(san, figurines);
+    })
+    .join(' ');
+}
+
 /** `Nxf7+` becomes `knight takes f7, check`. */
 export function speakSan(san: string): string {
   if (san.startsWith('O-O-O')) return `castles queenside${speakEnd(san)}`;

@@ -32,6 +32,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [x] A daily session of openings, puzzles and mistakes
 - [x] Opening repertoires with spaced repetition, and the gaps in them
+- [x] An opening book with the plans, variations and main lines of every opening, to read and practise
 - [x] Offline puzzles by theme
 - [x] Puzzles from your own mistakes, found while you do other things
 - [x] Bots that play like people, and how many people find a move
@@ -40,7 +41,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [ ] An engine that explores the map with moves people really play
 - [ ] Compare two lines side by side
-- [ ] Opening courses: famous openings with their variations, main lines and plans, downloaded and then practised
+- [ ] Your own clock settings for bot games
 - [ ] Explanations in plain language
 
 ## Later

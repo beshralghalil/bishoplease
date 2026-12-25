@@ -11,6 +11,8 @@
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
+  import { book } from './lib/learn/book.svelte';
+  import CoursePage from './lib/learn/CoursePage.svelte';
   import LearnPage from './lib/learn/LearnPage.svelte';
   import { people } from './lib/people/people.svelte';
   import PlayDialog from './lib/play/PlayDialog.svelte';
@@ -77,6 +79,7 @@
       analysis.start(),
       collection.refresh(),
       people.refresh(),
+      book.refresh(),
     ]);
     if (analysis.list?.engines.length === 0 || isAskedForAccounts()) desk.dialog = 'setup';
     if (settings.values.syncEvery !== 'never') await collection.sync(true);
@@ -103,6 +106,8 @@
       <HomePage />
     {:else if desk.page === 'learn'}
       <LearnPage />
+    {:else if desk.page === 'course' && desk.course}
+      <CoursePage course={desk.course} />
     {:else if desk.page === 'train'}
       <TrainPage />
     {:else if desk.page === 'games'}
@@ -116,7 +121,7 @@
 </div>
 
 {#if desk.dialog === 'play'}
-  <PlayDialog {analysis} onstart={(engine) => desk.startGame(engine)} onclose={close} />
+  <PlayDialog onstart={desk.startGame} onclose={close} />
 {:else if desk.dialog === 'settings'}
   <SettingsDialog
     {analysis}

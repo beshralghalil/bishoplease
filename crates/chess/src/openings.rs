@@ -10,11 +10,9 @@ const LIST: &str = include_str!("../assets/openings.tsv");
 /// By `Position::key`. Positions on the way to a named one have an empty name.
 static BOOK: LazyLock<HashMap<i64, &str>> = LazyLock::new(|| {
     let mut book = HashMap::new();
-    for line in LIST.lines() {
-        let mut parts = line.split('\t').skip(1);
-        let (Some(name), Some(moves)) = (parts.next(), parts.next()) else { continue };
+    for (name, moves) in named_lines() {
         let mut position = Position::default();
-        for san in moves.split(' ').filter(|word| !word.ends_with('.')) {
+        for san in moves {
             let Some(next) = position.after(san) else { break };
             position = next;
             book.entry(position.key()).or_default();
@@ -23,6 +21,15 @@ static BOOK: LazyLock<HashMap<i64, &str>> = LazyLock::new(|| {
     }
     book
 });
+
+/// Every named line: its name and its moves.
+pub fn named_lines() -> impl Iterator<Item = (&'static str, Vec<&'static str>)> {
+    LIST.lines().filter_map(|line| {
+        let mut parts = line.split('\t').skip(1);
+        let (name, moves) = (parts.next()?, parts.next()?);
+        Some((name, moves.split(' ').filter(|word| !word.ends_with('.')).collect()))
+    })
+}
 
 /// `None` when the position is in no known opening.
 pub fn opening(position: &Position) -> Option<&'static str> {
@@ -39,9 +46,7 @@ mod tests {
 
     #[test]
     fn every_line_is_legal() {
-        for line in LIST.lines() {
-            let moves = line.split('\t').nth(2).unwrap();
-            let moves: Vec<_> = moves.split(' ').filter(|word| !word.ends_with('.')).collect();
+        for (_, moves) in named_lines() {
             assert!(opening(&after(&moves.join(" "))).is_some_and(|name| !name.is_empty()));
         }
     }

@@ -156,6 +156,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 name = "bishoplease"
 version = "0.0.0"
 dependencies = [
+ "book",
  "chess",
  "engine",
  "games",
@@ -215,6 +216,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
 dependencies = [
  "objc2",
+]
+
+[[package]]
+name = "book"
+version = "0.0.0"
+dependencies = [
+ "chess",
+ "net",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

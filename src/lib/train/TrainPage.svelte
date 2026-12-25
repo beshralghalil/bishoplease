@@ -40,8 +40,8 @@
         {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
       </span>
     {/if}
-    <button type="button" onclick={() => desk.go('learn')}>
-      {state === 'done' ? 'Back to Learn' : 'Stop'}
+    <button type="button" onclick={() => desk.go(desk.trainedFrom)}>
+      {state === 'done' ? 'Back' : 'Stop'}
     </button>
   </header>
 
@@ -55,7 +55,12 @@
           ? 'The ones you missed come back soon.'
           : 'They come back just before you would forget them.'}
       </p>
-      <button type="button" class="primary" onclick={() => desk.go('learn')} {@attach focus}>
+      <button
+        type="button"
+        class="primary"
+        onclick={() => desk.go(desk.trainedFrom)}
+        {@attach focus}
+      >
         Done
       </button>
     </section>

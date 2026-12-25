@@ -262,18 +262,45 @@ pub fn new_repertoire(
     side: Side,
     from_games: bool,
 ) -> Result<Response, Error> {
-    let mut game = if from_games {
-        let games = collection::games(&app)?.own_games(side.name())?;
-        training::from_habits(side, &games)?
-    } else {
-        Game::default()
-    };
     let title = if side == Side::White { "White repertoire" } else { "Black repertoire" };
-    game.set_header("Event", title);
-    game.set_header(coach::TAG, side.name());
+    let mut game = coach::empty(title, side);
+    if from_games {
+        let games = collection::games(&app)?.own_games(side.name())?;
+        game = training::from_habits(side, &games)?;
+        coach::mark(&mut game, title, side);
+    }
     let mut open = workspace.open();
     open.replace(&app, Open { document: Document::new(game), ..Open::default() })?;
     open.changed(&app, ROOT)
+}
+
+/// Adds lines to the repertoire with this title, or starts one. Returns its name.
+pub fn add_lines(
+    app: &AppHandle,
+    title: &str,
+    side: Side,
+    lines: &[Vec<String>],
+) -> Result<String, Error> {
+    let workspace = app.state::<Workspace>();
+    let mut open = workspace.open();
+    // It may be the one that is open.
+    open.save(app)?;
+    let is_same = |repertoire: &training::Repertoire| {
+        repertoire.side == side && repertoire.document.game().header("Event") == Some(title)
+    };
+    let known = coach::repertoires(app)?.into_iter().find(is_same);
+    let is_open = known.as_ref().is_some_and(|known| open.name.as_ref() == Some(&known.name));
+    let mut new = Document::new(coach::empty(title, side));
+    let (name, mut old) = known.map(|known| (known.name, known.document)).unzip();
+    let document = if is_open { &mut open.document } else { old.as_mut().unwrap_or(&mut new) };
+    for line in lines {
+        let moves = book::play(line).into_iter().map(|played| played.uci).collect();
+        document.edit(ROOT, Edit::Play { node: ROOT, moves })?;
+    }
+    let library = app.state::<Configuration>().library(app)?;
+    let Some(name) = name else { return Ok(library.create(title, document)?) };
+    library.save(&name, document)?;
+    Ok(name)
 }
 
 #[tauri::command(async)]

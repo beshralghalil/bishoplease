@@ -9,6 +9,7 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
+book = { path = "crates/book" }
 chess = { path = "crates/chess" }
 engine = { path = "crates/engine" }
 games = { path = "crates/games" }

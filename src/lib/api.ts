@@ -156,6 +156,49 @@ export type AnalysisUpdate =
 export type Strength = { kind: 'full' } | { kind: 'elo' | 'beginner' | 'person'; value: number };
 
 /** An account or a database that games come from. */
+export interface Opening {
+  name: string;
+  isBlack: boolean;
+  /** How it starts, as people write moves. */
+  moves: string[];
+  fen: string;
+  variations: string[];
+  /** How many named lines there are. */
+  lines: number;
+}
+
+export interface Line {
+  name: string;
+  moves: string[];
+}
+
+export interface Variation {
+  name: string;
+  lines: Line[];
+}
+
+export interface Run {
+  text: string;
+  bold?: boolean;
+  /** The moves to the position it names. */
+  to?: string[];
+}
+
+export type Block =
+  | { kind: 'heading'; text: string }
+  | { kind: 'text' | 'item'; runs: Run[] }
+  | { kind: 'board'; fen: string; runs: Run[] };
+
+/** What the opening book says about a position. */
+export interface Reading {
+  fen: string;
+  line: Played[];
+  page: { name: string; blocks: Block[] } | null;
+  url: string | null;
+  /** Known moves. The name is empty on the way to a named line. */
+  next: { san: string; name: string }[];
+}
+
 export interface Source {
   id: number;
   kind: 'lichess' | 'chessCom' | 'database';
@@ -548,6 +591,21 @@ export const practise = (kind: ExerciseKind, count: number) =>
   invoke<Exercise[]>('practise', { kind, count });
 export const themePuzzles = (themes: string[], rating: number, count: number) =>
   invoke<Exercise[]>('theme_puzzles', { themes, rating, count });
+export const listOpenings = () => invoke<Opening[]>('list_openings');
+/** Whether the plans and main lines are downloaded. */
+export const hasBook = () => invoke<boolean>('has_book');
+/** Returns the number of pages. */
+export const installBook = (onProgress: (done: number) => void) =>
+  invoke<number>('install_book', { onProgress: new Channel(onProgress) });
+export const openingVariations = (opening: string) =>
+  invoke<Variation[]>('opening_variations', { opening });
+/** What the book says after these moves. */
+export const readOpening = (moves: string[]) => invoke<Reading>('read_opening', { moves });
+export const practiseLines = (title: string, side: Color, lines: string[][]) =>
+  invoke<Exercise[]>('practise_lines', { title, side, lines });
+/** Returns the name of the repertoire. */
+export const addToRepertoire = (title: string, side: Color, lines: string[][]) =>
+  invoke<string>('add_to_repertoire', { title, side, lines });
 /** Returns the number of puzzles. */
 export const installPuzzles = (onProgress: (done: number) => void) =>
   invoke<number>('install_puzzles', { onProgress: new Channel(onProgress) });

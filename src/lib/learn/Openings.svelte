@@ -7,6 +7,7 @@
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { notices } from '../ui/notices.svelte';
+  import OpeningList from './OpeningList.svelte';
 
   const desk = getDesk();
   const SHOWN = 8;
@@ -46,6 +47,8 @@
     <small class="muted">after {showLine(fen, line, isSymbols)}</small>
   {/if}
 {/snippet}
+
+<OpeningList />
 
 <section>
   <h2>Your repertoires</h2>

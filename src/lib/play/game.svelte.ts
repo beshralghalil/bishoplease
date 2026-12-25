@@ -15,9 +15,9 @@ const SHORTEST_THINK = 400;
 
 const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 
-export function chosenStrength({ botStrength, botElo, botPerson }: Values): Strength {
+export function chosenStrength({ botOpponent, botStrength, botElo, botPerson }: Values): Strength {
+  if (botOpponent === 'person') return { kind: 'person', value: botPerson };
   if (botStrength === 'full') return { kind: 'full' };
-  if (botStrength === 'person') return { kind: 'person', value: botPerson };
   if (botStrength === 'elo') return { kind: 'elo', value: botElo };
   return { kind: 'beginner', value: Number(botStrength.at(-1)) };
 }
@@ -81,7 +81,7 @@ export class BotGame {
 
     const random = Math.random() < 0.5 ? 'white' : 'black';
     this.you = you ?? (values.botColor === 'random' ? random : values.botColor);
-    const name = strength.kind === 'person' ? 'Human-like bot' : (engine?.name ?? 'Bot');
+    const name = strength.kind === 'person' ? 'Maia' : (engine?.name ?? 'Bot');
     const hasRating = strength.kind === 'person' || strength.kind === 'elo';
     this.opponent = hasRating ? `${name} (${strength.value})` : name;
     this.outcome = undefined;

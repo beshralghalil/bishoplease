@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import { getDesk, type DownloadsTab } from '../desk.svelte';
+  import { book, BOOK_ABOUT } from '../learn/book.svelte';
   import { people } from '../people/people.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -15,6 +16,7 @@
   const TABS: { id: DownloadsTab; label: string }[] = [
     { id: 'engines', label: 'Engines' },
     { id: 'databases', label: 'Databases' },
+    { id: 'openings', label: 'Openings' },
     { id: 'puzzles', label: 'Puzzles' },
     { id: 'people', label: 'Human-like play' },
   ];
@@ -37,6 +39,18 @@
       <Engines />
     {:else if desk.downloadsTab === 'databases'}
       <Databases />
+    {:else if desk.downloadsTab === 'openings'}
+      <ul>
+        <Row title="Opening book" about="{BOOK_ABOUT} About 6 MB." task={book.task}>
+          {#if book.isInstalled}
+            <b class="on">Installed</b>
+            <button type="button" onclick={() => book.install()}>Get the newest</button>
+            <button type="button" onclick={() => desk.learn('openings')}>Learn openings</button>
+          {:else}
+            <button type="button" class="primary" onclick={() => book.install()}>Get</button>
+          {/if}
+        </Row>
+      </ul>
     {:else if desk.downloadsTab === 'puzzles'}
       <ul>
         <Row
@@ -74,7 +88,7 @@
 
 <style>
   .tabs {
-    max-width: 620px;
+    max-width: 720px;
   }
 
   .running {
