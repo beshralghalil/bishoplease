@@ -8,15 +8,21 @@
     help?: string;
     /** Offers a way back to the default. */
     onreset?: () => void;
+    /** The control goes below, and names itself after `{id}-label`. */
+    stacked?: boolean;
     children: Snippet;
   }
 
-  let { id, label, help, onreset, children }: Props = $props();
+  let { id, label, help, onreset, stacked = false, children }: Props = $props();
 </script>
 
-<div class="field">
+<div class={['field', { stacked }]}>
   <div>
-    <label for={id}>{label}</label>
+    {#if stacked}
+      <span id="{id}-label">{label}</span>
+    {:else}
+      <label for={id}>{label}</label>
+    {/if}
     {#if help}<p class="muted" id="{id}-help">{help}</p>{/if}
   </div>
   <div class="control">
@@ -37,6 +43,12 @@
     padding-block: 4px;
   }
 
+  .stacked {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-block: 10px;
+  }
+
   .field + :global(.field) {
     border-top: 1px solid var(--border);
   }
@@ -50,5 +62,8 @@
     flex: none;
     gap: 6px;
     align-items: center;
+  }
+  .stacked .control {
+    display: contents;
   }
 </style>

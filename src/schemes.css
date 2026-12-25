@@ -1,8 +1,10 @@
 /*
  * Colour schemes. A new one needs a block here and an option in `definitions.ts`.
+ * Any element can carry `data-scheme`, which is how the settings preview them.
  * Greys come from --hue and --tint, so a scheme only names what makes it different.
  */
-:root {
+:root,
+[data-scheme] {
   --hue: 75;
   --tint: 0.006;
   --accent-light: #346a27;

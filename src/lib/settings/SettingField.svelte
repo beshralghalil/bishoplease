@@ -3,6 +3,7 @@
   import Field from './Field.svelte';
   import KeyField from './KeyField.svelte';
   import OpponentPicker from '../play/OpponentPicker.svelte';
+  import PictureChoice from './PictureChoice.svelte';
   import { settings } from './settings.svelte';
 
   let { definition }: { definition: Definition & { key: Key } } = $props();
@@ -20,6 +21,7 @@
   {id}
   label={definition.label}
   help={definition.help}
+  stacked={definition.kind === 'choice' && !!definition.preview}
   onreset={settings.isChanged(key) ? () => settings.reset([key]) : undefined}
 >
   {#if definition.kind === 'toggle'}
@@ -30,6 +32,14 @@
       aria-describedby={described}
       checked={value === true}
       onchange={(event) => set(event.currentTarget.checked)}
+    />
+  {:else if definition.kind === 'choice' && definition.preview}
+    <PictureChoice
+      {id}
+      preview={definition.preview}
+      options={definition.options}
+      value={String(value)}
+      onchange={set}
     />
   {:else if definition.kind === 'choice'}
     <select {id} aria-describedby={described} bind:value={() => value, set}>

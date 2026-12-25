@@ -3,6 +3,8 @@
 import type { LayoutKey } from '../layout/layout';
 import { SHORTCUTS } from './shortcuts';
 
+export type Preview = 'board' | 'pieces' | 'scheme';
+
 interface Base {
   key: string;
   area: string;
@@ -14,7 +16,13 @@ interface Base {
 export type Definition = Base &
   (
     | { kind: 'toggle'; value: boolean }
-    | { kind: 'choice'; value: string; options: readonly { value: string; label: string }[] }
+    | {
+        kind: 'choice';
+        value: string;
+        options: readonly { value: string; label: string }[];
+        /** Shows every option as a picture. */
+        preview?: Preview;
+      }
     | {
         kind: 'range';
         value: number;
@@ -40,6 +48,7 @@ export const DEFINITIONS = [
     area: 'Board',
     label: 'Square colours',
     kind: 'choice',
+    preview: 'board',
     value: 'scheme',
     options: [
       option('scheme', 'Same as the app'),
@@ -148,6 +157,7 @@ export const DEFINITIONS = [
     area: 'Pieces',
     label: 'Piece set',
     kind: 'choice',
+    preview: 'pieces',
     value: 'cburnett',
     options: [
       option('cburnett', 'Classic'),
@@ -630,6 +640,7 @@ export const DEFINITIONS = [
     label: 'Colour scheme',
     help: 'Changes the app, the board and the arrows.',
     kind: 'choice',
+    preview: 'scheme',
     value: 'green',
     options: [
       option('green', 'Green'),

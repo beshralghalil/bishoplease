@@ -19,6 +19,14 @@ const PIECES = import.meta.glob<string>('../../assets/pieces/*/*.svg', {
 
 const prefersDark = new MediaQuery('(prefers-color-scheme: dark)');
 
+/** The light and dark squares of a board theme. None means those of the colour scheme. */
+export const boardColors = (theme: string, values: Values) =>
+  theme === 'custom' ? [values.boardLight, values.boardDark] : (BOARDS[theme] ?? []);
+
+/** Where the picture of a piece is, such as `wK`. */
+export const pieceUrl = (set: string, piece: string) =>
+  PIECES[`../../assets/pieces/${set}/${piece}.svg`];
+
 /** Turns settings into CSS variables. Boards, small boards and icons all read them. */
 export function applyTheme(values: Values) {
   const { style, dataset } = document.documentElement;
@@ -26,8 +34,7 @@ export function applyTheme(values: Values) {
   dataset.scheme = values.scheme;
   style.fontSize = `${values.textSize}%`;
   style.setProperty('--accent-own', values.accent);
-  const own = [values.boardLight, values.boardDark];
-  const [light, dark] = values.boardTheme === 'custom' ? own : (BOARDS[values.boardTheme] ?? []);
+  const [light, dark] = boardColors(values.boardTheme, values);
   // Without a value, the board of the colour scheme shows.
   style.setProperty('--board-light', light ?? '');
   style.setProperty('--board-dark', dark ?? '');
