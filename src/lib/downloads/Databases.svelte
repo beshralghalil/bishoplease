@@ -18,7 +18,7 @@
       id: 'elite',
       title: 'Lichess Elite',
       about:
-        'Online games between players rated 2300 and higher, without bullet, picked by Nikonoel (CC0). About 100 MB for each month, and 1 GB on your disk.',
+        'Online games between players rated 2300 and higher, without bullet, picked by Nikonoel (CC0). About 100 MB for each month, and 800 MB on your disk.',
     },
   ] as const;
   const MONTH = new Intl.DateTimeFormat(undefined, { month: 'long' });

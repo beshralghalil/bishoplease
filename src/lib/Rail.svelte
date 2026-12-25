@@ -113,7 +113,7 @@
 
   nav {
     flex: none;
-    width: 76px;
+    width: 82px;
     padding: 12px 6px;
     overflow-y: auto;
     background: var(--surface);

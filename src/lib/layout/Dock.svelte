@@ -146,13 +146,7 @@
               )}
           />
         {/if}
-        <section
-          class="panel"
-          aria-label={PANELS[front]}
-          data-column={column}
-          data-group={group}
-          style:flex-grow={size}
-        >
+        <div class="group panel" data-column={column} data-group={group} style:flex-grow={size}>
           <Tabs
             label="Panels"
             isCompact
@@ -166,7 +160,7 @@
           <div class="content" id="panel-{front}" role="tabpanel" aria-labelledby="tab-{front}">
             {@render panel(front)}
           </div>
-        </section>
+        </div>
       {/each}
     </div>
   {/each}
@@ -193,7 +187,7 @@
     min-width: 230px;
   }
 
-  section {
+  .group {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -243,7 +237,7 @@
       flex-direction: column;
     }
 
-    section {
+    .group {
       flex: none;
       max-height: 480px;
     }

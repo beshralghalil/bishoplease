@@ -62,34 +62,20 @@
 <style>
   form {
     display: grid;
-    grid-template-columns: auto minmax(0, 18rem);
-    gap: 10px 16px;
-    align-items: center;
-    justify-content: start;
+    max-width: 22rem;
   }
 
-  p,
-  div {
-    grid-column: 2;
+  input {
+    margin: 2px 0 10px;
   }
 
   p {
+    margin-bottom: 12px;
     font-size: 0.875rem;
   }
 
   div {
     display: flex;
     gap: 8px;
-  }
-
-  @media (max-width: 480px) {
-    form {
-      grid-template-columns: 1fr;
-    }
-
-    p,
-    div {
-      grid-column: 1;
-    }
   }
 </style>

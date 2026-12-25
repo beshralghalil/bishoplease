@@ -76,13 +76,17 @@
         <div class="account">
           <b>{name}</b>
           <span class="muted">{kind === 'database' ? '' : SITES[kind]}</span>
-          <button
-            type="button"
-            class="link numbers"
-            onclick={() => desk.findGames({ scope: 'all', source: id })}
-          >
-            {games.toLocaleString()} games
-          </button>
+          {#if !games && collection.syncing !== undefined}
+            <span class="muted">Getting games…</span>
+          {:else}
+            <button
+              type="button"
+              class="link numbers"
+              onclick={() => desk.findGames({ scope: 'all', source: id })}
+            >
+              {games.toLocaleString()} games
+            </button>
+          {/if}
           {#if removing === id}
             <button type="button" class="danger" onclick={() => collection.remove(id)}>
               Unlink
@@ -166,7 +170,7 @@
     border-top: 1px solid var(--border);
   }
 
-  .account .muted {
+  .account b + .muted {
     margin-right: auto;
   }
 

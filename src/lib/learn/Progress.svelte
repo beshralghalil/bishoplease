@@ -28,7 +28,7 @@
     {#if total}
       {right} of {total} right.
     {:else}
-      Nothing solved yet. Ten minutes a day do more than an hour a week.
+      Nothing solved yet.
     {/if}
   </p>
   <ol>
