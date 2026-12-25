@@ -24,6 +24,7 @@
 
   const ENGINES = 'Engines';
   const AREAS = [
+    'General',
     'Board',
     'Pieces',
     ENGINES,
@@ -33,11 +34,10 @@
     'Training',
     'Your games',
     'Shortcuts',
-    'General',
   ];
 
   const isArea = $derived(AREAS.includes(first));
-  let shown = $derived(isArea ? first : 'Board');
+  let shown = $derived(isArea ? first : 'General');
   let query = $derived(isArea ? '' : first);
   let folder = $state<string>();
   void notices.attempt(api.gamesFolder).then((path) => (folder = path));
