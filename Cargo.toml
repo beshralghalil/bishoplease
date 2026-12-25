@@ -11,7 +11,9 @@ publish = false
 [workspace.dependencies]
 chess = { path = "crates/chess" }
 engine = { path = "crates/engine" }
+games = { path = "crates/games" }
 library = { path = "crates/library" }
+net = { path = "crates/net" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 

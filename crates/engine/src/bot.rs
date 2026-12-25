@@ -1,11 +1,8 @@
-use std::{
-    hash::{BuildHasher, Hasher, RandomState},
-    sync::mpsc::{self, Receiver},
-};
+use std::hash::{BuildHasher, Hasher, RandomState};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Engine, EngineConfig, Error, Limit, Line, OptionKind, Score, Search, Update};
+use crate::{Analyst, EngineConfig, Error, Limit, Line, OptionKind, Score, Search};
 
 /// Enough choices for a beginner to go wrong.
 const BEGINNER_LINES: &str = "40";
@@ -24,8 +21,7 @@ pub enum Strength {
 
 /// An engine that plays at a chosen strength.
 pub struct Bot {
-    engine: Engine,
-    updates: Receiver<Update>,
+    engine: Analyst,
     spread: Option<f64>,
 }
 
@@ -50,18 +46,15 @@ impl Bot {
             set("UCI_Elo", elo.to_string());
         }
 
-        let (sender, updates) = mpsc::channel();
-        let engine = Engine::start(&config, move |update| {
-            let _ = sender.send(update);
-        })?;
+        let engine = Analyst::start(&config)?;
         if let Strength::Elo(_) = strength
-            && !engine.identity().options.iter().any(|option| {
+            && !engine.engine().identity().options.iter().any(|option| {
                 option.name == "UCI_Elo" && matches!(option.kind, OptionKind::Spin { .. })
             })
         {
             return Err(Error::NoElo);
         }
-        Ok(Self { engine, updates, spread })
+        Ok(Self { engine, spread })
     }
 
     /// Blocks until the bot has a move. `None` when the game is over.
@@ -70,18 +63,9 @@ impl Bot {
             Some(_) => Limit::Depth(BEGINNER_DEPTH),
             None => Limit::Milliseconds(milliseconds.max(1)),
         };
-        self.engine.search(Search { fen, limit });
-        let mut lines = Vec::new();
-        loop {
-            match self.updates.recv().map_err(|_| Error::Stopped)? {
-                Update::Analysis { lines: latest, .. } => lines = latest,
-                Update::BestMove { best, .. } => {
-                    let picked = self.spread.and_then(|spread| pick(&lines, spread, random()));
-                    return Ok(picked.or(best));
-                }
-                Update::Exited => return Err(Error::Stopped),
-            }
-        }
+        let (lines, best) = self.engine.ask(Search { fen, limit })?;
+        let picked = self.spread.and_then(|spread| pick(&lines, spread, random()));
+        Ok(picked.or(best))
     }
 }
 

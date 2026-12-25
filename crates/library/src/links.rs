@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::collections::HashMap;
 
 use chess::{Document, Game, Position, ROOT};
 use serde::Deserialize;
@@ -48,7 +48,7 @@ impl Link {
     pub fn download(&self) -> Result<Document, Error> {
         match self {
             Self::Lichess(id) => {
-                let pgn = fetch(
+                let pgn = net::text(
                     &format!("https://lichess.org/game/export/{id}"),
                     "application/x-chess-pgn",
                 )?;
@@ -58,24 +58,10 @@ impl Link {
             // The page's own data. Chess.com's public API cannot look up a game by its id.
             Self::ChessCom { kind, id } => {
                 let url = format!("https://www.chess.com/callback/{kind}/game/{id}");
-                read_chess_com(&fetch(&url, "application/json")?)
+                read_chess_com(&net::text(&url, "application/json")?)
             }
         }
     }
-}
-
-fn fetch(url: &str, accept: &str) -> Result<String, Error> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .user_agent("bishoplease")
-        .build()
-        .into();
-    let request = agent.get(url).header("Accept", accept);
-    let mut response = request.call().map_err(|error| match error {
-        ureq::Error::StatusCode(404) => Error::NoGameAtLink,
-        error => Error::Download(Box::new(error)),
-    })?;
-    Ok(response.body_mut().read_to_string().map_err(Box::new)?)
 }
 
 fn read_chess_com(json: &str) -> Result<Document, Error> {

@@ -10,6 +10,8 @@ pub enum Error {
     Install(#[from] engine::InstallError),
     #[error(transparent)]
     Library(#[from] library::Error),
+    #[error(transparent)]
+    Games(#[from] games::Error),
     #[error("No engine is running. Install one in Settings, under Engines.")]
     NoEngine,
     #[error("This engine is no longer installed.")]

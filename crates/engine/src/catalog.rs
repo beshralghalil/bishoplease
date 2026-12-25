@@ -1,12 +1,10 @@
 use std::{
     fs::{self, File},
-    io::{self, Read, Write},
+    io,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 /// An engine this app can install. To add one, add an entry to `offers`.
 #[derive(Debug, Clone, Serialize)]
@@ -29,10 +27,8 @@ struct Build {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
-    #[error("The download failed. Check your connection and try again. ({0})")]
-    Download(#[from] Box<ureq::Error>),
-    #[error("The download is damaged or was changed, so it was not installed. Try again.")]
-    Checksum,
+    #[error(transparent)]
+    Download(#[from] net::Error),
     #[error("The engine could not be saved: {0}.")]
     Io(#[from] io::Error),
     #[error("This engine is not available for your computer.")]
@@ -219,7 +215,8 @@ pub fn install(
     let unpacked = folder.join(format!("{id}.new"));
     let program = folder.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
 
-    let result = fetch(build, &download, on_progress).and_then(|()| {
+    let result = net::download(build.url, build.sha256, &download, on_progress);
+    let result = result.map_err(InstallError::from).and_then(|()| {
         unpack(build.url, &download, &unpacked)?;
         make_runnable(&unpacked)?;
         // Only now, so a failed install never breaks a working engine.
@@ -228,45 +225,6 @@ pub fn install(
     let _ = fs::remove_file(&download);
     let _ = fs::remove_file(&unpacked);
     result.map(|()| program)
-}
-
-fn fetch(build: Build, target: &Path, on_progress: impl FnMut(f64)) -> Result<(), InstallError> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(15)))
-        .timeout_recv_response(Some(Duration::from_secs(30)))
-        .user_agent("bishoplease")
-        .build()
-        .into();
-    let response = agent.get(build.url).call().map_err(Box::new)?;
-    let size = response.body().content_length().unwrap_or(0);
-    let body = response.into_body().into_reader();
-    save_checked(body, size, build.sha256, target, on_progress)
-}
-
-/// Saves a download while computing its checksum.
-fn save_checked(
-    mut body: impl Read,
-    size: u64,
-    sha256: &str,
-    target: &Path,
-    mut on_progress: impl FnMut(f64),
-) -> Result<(), InstallError> {
-    let mut file = File::create(target)?;
-    let mut hash = Sha256::new();
-    let mut buffer = vec![0; 256 * 1024];
-    let mut done = 0;
-    loop {
-        let read = body.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        file.write_all(&buffer[..read])?;
-        hash.update(&buffer[..read]);
-        done += read as u64;
-        on_progress(done as f64 / size.max(done) as f64);
-    }
-    let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-    if found == sha256 { Ok(()) } else { Err(InstallError::Checksum) }
 }
 
 /// Archives also hold source code and licences. The program is by far the largest file.
@@ -324,16 +282,6 @@ mod tests {
             assert!(build.url.starts_with("https://github.com/"));
             assert_eq!(build.sha256.len(), 64);
         }
-    }
-
-    #[test]
-    fn refuses_a_changed_download() {
-        let folder = tempfile::tempdir().unwrap();
-        let target = folder.path().join("file");
-        let save = |sha256| save_checked(&b"abc"[..], 3, sha256, &target, |_| {});
-        let right = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        assert!(save(right).is_ok());
-        assert!(matches!(save(&right.replace('b', "c")), Err(InstallError::Checksum)));
     }
 
     #[test]

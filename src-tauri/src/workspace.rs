@@ -6,19 +6,22 @@ use std::{
 };
 
 use chess::{Document, Edit, Eval, Game, GameView, NodeId, Position, PositionView, ROOT};
-use library::Entry;
+use games::Games;
+use library::{Entry, Library};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 
-use crate::{config::Configuration, error::Error};
+use crate::{collection, config::Configuration, error::Error};
 
 #[derive(Default)]
 struct Open {
     document: Document,
     /// The saved game it belongs to. `None` until the first change.
     name: Option<String>,
+    /// The game in the database it is a copy of.
+    origin: Option<i64>,
     unsaved: bool,
     /// Benchmarks must not leave files behind.
     never_save: bool,
@@ -94,6 +97,9 @@ impl Open {
         let config = app.state::<Configuration>();
         let title = library::title(self.document.game());
         let name = config.library(app)?.create(&title, &self.document)?;
+        if let Some(origin) = self.origin {
+            collection::games(app)?.set_saved(origin, &name)?;
+        }
         self.name = Some(name.clone());
         self.unsaved = false;
         config.update(app, |config| {
@@ -146,6 +152,43 @@ pub fn open_game(
     open.save(&app)?;
     let document = config.library(&app)?.open(&name)?;
     open.replace(&app, Open { document, name: Some(name), ..Open::default() })
+}
+
+/// Opens a game from the database, or your copy of it if there is one.
+#[tauri::command(async)]
+pub fn open_collected(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+    id: i64,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    open.save(&app)?;
+    let new = find_collected(&collection::games(&app)?, &config.library(&app)?, id)?;
+    open.replace(&app, new)
+}
+
+fn find_collected(games: &Games, library: &Library, id: i64) -> Result<Open, Error> {
+    let stored = games.game(id)?;
+    let copy = stored.saved.and_then(|name| Some((library.open(&name).ok()?, name)));
+    let (document, name) = match copy {
+        Some((document, name)) => (document, Some(name)),
+        None => {
+            let game = chess::read_games(&stored.pgn, 1)?.into_iter().next();
+            (game.ok_or(chess::Error::NoGame)?, None)
+        }
+    };
+    Ok(Open { document, name, origin: Some(id), ..Open::default() })
+}
+
+/// Saves the open game now, even if nothing but its evaluations changed.
+#[tauri::command(async)]
+pub fn keep_game(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    at: NodeId,
+) -> Result<Response, Error> {
+    workspace.open().changed(&app, at)
 }
 
 #[tauri::command(async)]
@@ -206,15 +249,67 @@ pub fn rename_game(
 ) -> Result<String, Error> {
     let mut open = workspace.open();
     let new = config.library(&app)?.rename(&name, &title)?;
-    if open.name.as_ref() == Some(&name) {
+    renamed(&app, &config, &mut open, &name, new)
+}
+
+/// Returns the new name of the game. An empty folder means outside any folder.
+#[tauri::command(async)]
+pub fn move_game(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+    name: String,
+    folder: &str,
+) -> Result<String, Error> {
+    let mut open = workspace.open();
+    let new = config.library(&app)?.move_to(&name, folder)?;
+    renamed(&app, &config, &mut open, &name, new)
+}
+
+/// Tells everything that knows a game by its name.
+fn renamed(
+    app: &AppHandle,
+    config: &Configuration,
+    open: &mut Open,
+    old: &str,
+    new: String,
+) -> Result<String, Error> {
+    collection::games(app)?.rename_saved(old, &new)?;
+    if open.name.as_deref() == Some(old) {
         open.name = Some(new.clone());
         let last = Some(new.clone());
-        config.update(&app, |config| {
+        config.update(app, |config| {
             config.last_game = last;
             Ok(())
         })?;
     }
     Ok(new)
+}
+
+#[tauri::command(async)]
+pub fn list_folders(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+) -> Result<Vec<String>, Error> {
+    Ok(config.library(&app)?.folders()?)
+}
+
+#[tauri::command(async)]
+pub fn add_folder(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    title: &str,
+) -> Result<String, Error> {
+    Ok(config.library(&app)?.add_folder(title)?)
+}
+
+#[tauri::command(async)]
+pub fn delete_folder(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    name: &str,
+) -> Result<(), Error> {
+    Ok(config.library(&app)?.delete_folder(name)?)
 }
 
 #[tauri::command(async)]

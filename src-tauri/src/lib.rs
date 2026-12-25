@@ -2,16 +2,20 @@
 
 mod bench;
 mod bot;
+mod collection;
 mod config;
 mod engines;
 mod error;
+mod review;
 mod workspace;
 
 use tauri::{Manager, RunEvent};
 
 use bot::Opponent;
+use collection::Syncing;
 use config::Configuration;
 use engines::Engines;
+use review::Judge;
 use workspace::Workspace;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -26,6 +30,8 @@ pub fn run() {
         .manage(Workspace::default())
         .manage(Engines::default())
         .manage(Opponent::default())
+        .manage(Judge::default())
+        .manage(Syncing::default())
         .setup(|app| {
             app.state::<Configuration>().load(app.handle())?;
             #[cfg(mobile)]
@@ -38,6 +44,8 @@ pub fn run() {
             workspace::resume_game,
             workspace::new_game,
             workspace::open_game,
+            workspace::open_collected,
+            workspace::keep_game,
             workspace::edit_game,
             workspace::undo_edit,
             workspace::redo_edit,
@@ -45,6 +53,10 @@ pub fn run() {
             workspace::list_games,
             workspace::rename_game,
             workspace::delete_game,
+            workspace::move_game,
+            workspace::list_folders,
+            workspace::add_folder,
+            workspace::delete_folder,
             workspace::import_text,
             workspace::import_file,
             workspace::copy_pgn,
@@ -64,6 +76,20 @@ pub fn run() {
             bot::start_bot,
             bot::bot_move,
             bot::stop_bot,
+            review::evaluate,
+            review::stop_judge,
+            review::play_line,
+            collection::list_sources,
+            collection::link_account,
+            collection::remove_source,
+            collection::sync_accounts,
+            collection::database_offers,
+            collection::install_database,
+            collection::import_database,
+            collection::search_games,
+            collection::explore,
+            collection::endgame,
+            collection::profile,
             config::load_settings,
             config::save_settings,
             config::games_folder,
@@ -80,6 +106,7 @@ pub fn run() {
                 }
                 app.state::<Engines>().shut_down();
                 app.state::<Opponent>().leave();
+                app.state::<Judge>().leave();
             }
         }),
         Err(error) => eprintln!("could not start: {error}"),

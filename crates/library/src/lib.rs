@@ -14,12 +14,23 @@ pub enum Error {
     Chess(#[from] chess::Error),
     #[error("The file could not be read or saved: {0}.")]
     Io(#[from] std::io::Error),
-    #[error("The game could not be downloaded. Check your connection and the link. ({0})")]
-    Download(#[from] Box<ureq::Error>),
+    #[error(transparent)]
+    Download(net::Error),
     #[error("No finished game was found at this link.")]
     NoGameAtLink,
     #[error("“{0}” cannot be used as a name.")]
     Name(String),
+    #[error("Move or delete the games in this folder first.")]
+    FolderInUse,
     #[error("This file holds several games. Use Import to open them.")]
     SeveralGames,
+}
+
+impl From<net::Error> for Error {
+    fn from(error: net::Error) -> Self {
+        match error {
+            net::Error::NotFound => Self::NoGameAtLink,
+            error => Self::Download(error),
+        }
+    }
 }

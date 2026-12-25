@@ -1,0 +1,529 @@
+use std::{
+    collections::HashSet,
+    io::Read,
+    ops::ControlFlow,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use chess::Record;
+use rusqlite::{
+    Connection, OptionalExtension, Row, ToSql, Transaction, params,
+    types::{Assign, FromSql, FromSqlError, FromSqlResult, ValueRef},
+};
+use serde::{Deserialize, Serialize};
+
+use crate::Error;
+
+/// Games written in one step. More is faster but needs more memory.
+const BATCH: usize = 5_000;
+
+const SCHEMA: &str = "
+    CREATE TABLE sources (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL COLLATE NOCASE,
+        synced INTEGER,
+        UNIQUE (kind, name)
+    );
+    CREATE TABLE games (
+        id INTEGER PRIMARY KEY,
+        source INTEGER NOT NULL REFERENCES sources ON DELETE CASCADE,
+        link TEXT,
+        white TEXT NOT NULL,
+        black TEXT NOT NULL,
+        white_elo INTEGER,
+        black_elo INTEGER,
+        event TEXT NOT NULL,
+        played TEXT NOT NULL,
+        result TEXT NOT NULL,
+        speed TEXT NOT NULL,
+        opening TEXT NOT NULL,
+        family TEXT NOT NULL,
+        you TEXT,
+        fen TEXT,
+        moves TEXT NOT NULL,
+        saved TEXT,
+        UNIQUE (source, link)
+    );
+    CREATE INDEX games_played ON games (played);
+    CREATE TABLE positions (
+        key INTEGER NOT NULL,
+        game INTEGER NOT NULL,
+        ply INTEGER NOT NULL,
+        san TEXT NOT NULL,
+        PRIMARY KEY (key, game, ply)
+    ) WITHOUT ROWID;
+    PRAGMA user_version = 1;
+";
+
+/// Where games come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    Lichess,
+    ChessCom,
+    Database,
+}
+
+impl Kind {
+    const ALL: [(Self, &str); 3] =
+        [(Self::Lichess, "lichess"), (Self::ChessCom, "chesscom"), (Self::Database, "database")];
+}
+
+impl ToSql for Kind {
+    fn to_sql(&self, target: Assign) -> rusqlite::Result<()> {
+        let name = Self::ALL.iter().find(|(kind, _)| kind == self).map_or("", |(_, name)| name);
+        name.to_sql(target)
+    }
+}
+
+impl FromSql for Kind {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        let text = value.as_str()?;
+        let found = Self::ALL.iter().find(|(_, name)| *name == text);
+        found.map(|(kind, _)| *kind).ok_or(FromSqlError::InvalidType)
+    }
+}
+
+/// An account or a database.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Source {
+    pub id: i64,
+    pub kind: Kind,
+    pub name: String,
+    pub games: i64,
+    /// When it was last brought up to date, in seconds since 1970.
+    pub synced: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Imported {
+    pub added: usize,
+    /// Including the ones that were already there.
+    pub read: usize,
+}
+
+/// What it takes to open a game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGame {
+    pub pgn: String,
+    /// The file it was saved to when it was opened before.
+    pub saved: Option<String>,
+}
+
+/// The database file. Opens a connection for each task, so a long import never blocks a search.
+#[derive(Debug, Clone)]
+pub struct Games {
+    path: PathBuf,
+}
+
+impl Games {
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    pub fn folder(&self) -> &Path {
+        self.path.parent().unwrap_or(Path::new("."))
+    }
+
+    pub(crate) fn connect(&self) -> Result<Connection, Error> {
+        std::fs::create_dir_all(self.folder())?;
+        let mut connection = Connection::open(&self.path)?;
+        connection.busy_timeout(Duration::from_secs(30))?;
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "foreign_keys", true)?;
+        connection.pragma_update(None, "cache_size", -64_000)?;
+        // Checked again inside, because two connections may get here together.
+        if version(&connection)? == 0 {
+            let change =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if version(&change)? == 0 {
+                change.execute_batch(SCHEMA)?;
+            }
+            change.commit()?;
+        }
+        Ok(connection)
+    }
+
+    pub fn sources(&self) -> Result<Vec<Source>, Error> {
+        let connection = self.connect()?;
+        let mut query = connection.prepare(
+            "SELECT id, kind, name, synced, (SELECT count(*) FROM games WHERE source = sources.id)
+             FROM sources ORDER BY id",
+        )?;
+        let sources = query.query_map([], |row| {
+            Ok(Source {
+                id: row.get(0)?,
+                kind: row.get(1)?,
+                name: row.get(2)?,
+                synced: row.get(3)?,
+                games: row.get(4)?,
+            })
+        })?;
+        Ok(sources.collect::<Result<_, _>>()?)
+    }
+
+    pub fn add_source(&self, kind: Kind, name: &str) -> Result<i64, Error> {
+        let connection = self.connect()?;
+        let added = connection.execute(
+            "INSERT OR IGNORE INTO sources (kind, name) VALUES (?, ?)",
+            params![kind, name],
+        )?;
+        if added == 0 { Err(Error::Known) } else { Ok(connection.last_insert_rowid()) }
+    }
+
+    pub fn remove_source(&self, id: i64) -> Result<(), Error> {
+        let mut connection = self.connect()?;
+        let change = connection.transaction()?;
+        change.execute(
+            "DELETE FROM positions WHERE game IN (SELECT id FROM games WHERE source = ?)",
+            [id],
+        )?;
+        change.execute("DELETE FROM sources WHERE id = ?", [id])?;
+        change.commit()?;
+        connection.execute_batch("VACUUM")?;
+        Ok(())
+    }
+
+    pub(crate) fn mark_synced(&self, id: i64) -> Result<(), Error> {
+        self.connect()?.execute("UPDATE sources SET synced = unixepoch() WHERE id = ?", [id])?;
+        Ok(())
+    }
+
+    /// When the newest game of an account was played, in seconds since 1970.
+    pub(crate) fn newest(&self, id: i64) -> Result<Option<i64>, Error> {
+        let newest = "SELECT unixepoch(max(played)) FROM games WHERE source = ?";
+        Ok(self.connect()?.query_row(newest, [id], |row| row.get(0))?)
+    }
+
+    /// Adds games to a source and leaves out the ones it has. `on_progress` gets the number
+    /// of games so far and can stop the import. What was read until then stays.
+    pub fn import(
+        &self,
+        source: i64,
+        pgn: impl Read,
+        mut on_progress: impl FnMut(usize) -> ControlFlow<()>,
+    ) -> Result<Imported, Error> {
+        let mut connection = self.connect()?;
+        let owner = connection
+            .query_row("SELECT kind, name FROM sources WHERE id = ?", [source], |row| {
+                Ok((row.get::<_, Kind>(0)?, row.get::<_, String>(1)?))
+            })
+            .optional()?;
+        // It was removed while its games were on their way.
+        let Some((kind, name)) = owner else { return Ok(Imported::default()) };
+        let you = (kind != Kind::Database).then_some(name);
+
+        let mut done = Imported::default();
+        let mut batch = Vec::with_capacity(BATCH);
+        let mut failed = None;
+        let mut write = |batch: &mut Vec<Record>| -> Result<usize, Error> {
+            let change = connection.transaction()?;
+            let added = add(&change, source, you.as_deref(), batch)?;
+            change.commit()?;
+            batch.clear();
+            Ok(added)
+        };
+        chess::read_records(pgn, |record| {
+            done.read += 1;
+            // Games that ended before they began say nothing.
+            if record.moves.len() > 1 {
+                batch.push(record);
+            }
+            if batch.len() == BATCH {
+                match write(&mut batch) {
+                    Ok(added) => done.added += added,
+                    Err(error) => {
+                        failed = Some(error);
+                        return ControlFlow::Break(());
+                    }
+                }
+            }
+            if done.read.is_multiple_of(100) {
+                on_progress(done.read)
+            } else {
+                ControlFlow::Continue(())
+            }
+        })?;
+        if let Some(error) = failed {
+            return Err(error);
+        }
+        done.added += write(&mut batch)?;
+        Ok(done)
+    }
+
+    pub fn game(&self, id: i64) -> Result<StoredGame, Error> {
+        let sql = "SELECT white, black, white_elo, black_elo, event, played, result, opening, link,
+                   fen, moves, saved FROM games WHERE id = ?";
+        let game = self.connect()?.query_row(sql, [id], |row| {
+            Ok(StoredGame { pgn: to_pgn(row)?, saved: row.get("saved")? })
+        });
+        game.optional()?.ok_or(Error::NoSuchGame)
+    }
+
+    /// Remembers the file a game was saved to, so it opens with your notes next time.
+    pub fn set_saved(&self, id: i64, name: &str) -> Result<(), Error> {
+        self.connect()?.execute("UPDATE games SET saved = ? WHERE id = ?", params![name, id])?;
+        Ok(())
+    }
+
+    pub fn rename_saved(&self, old: &str, new: &str) -> Result<(), Error> {
+        self.connect()?.execute("UPDATE games SET saved = ? WHERE saved = ?", [new, old])?;
+        Ok(())
+    }
+}
+
+fn version(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.query_row("PRAGMA user_version", [], |row| row.get(0))
+}
+
+fn add(
+    change: &Transaction<'_>,
+    source: i64,
+    you: Option<&str>,
+    batch: &[Record],
+) -> Result<usize, Error> {
+    let mut insert = change.prepare_cached(
+        "INSERT OR IGNORE INTO games (source, link, white, black, white_elo, black_elo, event,
+         played, result, speed, opening, family, you, fen, moves)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )?;
+    let mut positions = Vec::new();
+    let mut added = 0;
+    for record in batch {
+        let text = |name| record.tag(name).unwrap_or_default();
+        let elo = |name| record.tag(name).and_then(|elo| elo.parse::<u16>().ok());
+        let (white, black) = (text("White"), text("Black"));
+        let you = you.and_then(|you| {
+            let is_you = |name: &str| name.eq_ignore_ascii_case(you);
+            if is_you(white) { Some("white") } else { is_you(black).then_some("black") }
+        });
+        let opening = opening(record);
+        let new = insert.execute(params![
+            source,
+            link(record),
+            white,
+            black,
+            elo("WhiteElo"),
+            elo("BlackElo"),
+            text("Event"),
+            played(record),
+            record.tag("Result").unwrap_or("*"),
+            speed(record.tag("TimeControl")),
+            opening,
+            family(&opening),
+            you,
+            record.tag("FEN"),
+            record.moves.join(" "),
+        ])?;
+        if new == 0 {
+            continue;
+        }
+        added += 1;
+        let game = change.last_insert_rowid();
+        let next = record.moves.iter().map(String::as_str).chain([""]);
+        // A position that comes back counts once for each game.
+        let mut seen = HashSet::new();
+        for (ply, (&key, san)) in record.keys.iter().zip(next).enumerate() {
+            if seen.insert(key) {
+                positions.push((key, game, ply, san));
+            }
+        }
+    }
+    // In the order of the table, which is many times faster.
+    positions.sort_unstable();
+    let mut insert = change.prepare_cached("INSERT INTO positions VALUES (?, ?, ?, ?)")?;
+    for (key, game, ply, san) in positions {
+        insert.execute(params![key, game, ply, san])?;
+    }
+    Ok(added)
+}
+
+/// The address of the game. Without one, the same game can be added twice.
+fn link(record: &Record) -> Option<&str> {
+    let tags = ["Link", "GameURL", "Site"].into_iter().filter_map(|name| record.tag(name));
+    tags.into_iter().find(|link| link.starts_with("https://") && link.matches('/').count() > 2)
+}
+
+/// `2026-12-24 11:41:27`. Unknown days become the first, and unknown times midnight.
+fn played(record: &Record) -> String {
+    let date = record.tag("UTCDate").or(record.tag("Date")).unwrap_or_default();
+    let mut parts = date.split('.');
+    let mut part = |length: usize| {
+        let part = parts.next().unwrap_or_default();
+        (part.len() == length && part.bytes().all(|b| b.is_ascii_digit())).then_some(part)
+    };
+    let Some(year) = part(4) else { return String::new() };
+    let (month, day) = (part(2).unwrap_or("01"), part(2).unwrap_or("01"));
+    format!("{year}-{month}-{day} {}", record.tag("UTCTime").unwrap_or("00:00:00"))
+}
+
+/// From `600+5`, the way Lichess names speeds.
+fn speed(time_control: Option<&str>) -> &'static str {
+    let Some(control) = time_control else { return "" };
+    if control.contains('/') {
+        return "correspondence";
+    }
+    let (base, increment) = control.split_once('+').unwrap_or((control, "0"));
+    let (Ok(base), Ok(increment)) = (base.parse::<u32>(), increment.parse::<u32>()) else {
+        return "";
+    };
+    match base.saturating_add(increment.saturating_mul(40)) {
+        0..180 => "bullet",
+        180..480 => "blitz",
+        480..1500 => "rapid",
+        _ => "classical",
+    }
+}
+
+fn opening(record: &Record) -> String {
+    if let Some(name) = record.tag("Opening") {
+        return name.to_owned();
+    }
+    // Chess.com only has it in an address: `.../openings/Sicilian-Defense-2.Nf3`.
+    let address = record.tag("ECOUrl").and_then(|url| url.rsplit('/').next()).unwrap_or_default();
+    let words = address.split('-').take_while(|word| !word.contains(|c: char| c.is_ascii_digit()));
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// The part of the name that both sites share: `Sicilian Defense`.
+fn family(opening: &str) -> String {
+    const LAST_WORDS: [&str; 7] =
+        ["Defense", "Opening", "Game", "Gambit", "Attack", "System", "Countergambit"];
+    let name = opening.split([':', ',']).next().unwrap_or_default();
+    let mut words = Vec::new();
+    for word in name.split_whitespace() {
+        words.push(word);
+        if LAST_WORDS.contains(&word) {
+            break;
+        }
+    }
+    words.join(" ").replace('\'', "")
+}
+
+fn to_pgn(row: &Row<'_>) -> rusqlite::Result<String> {
+    let mut pgn = String::new();
+    let mut tag = |name: &str, value: String| {
+        if !value.is_empty() {
+            let value = value.replace('\\', "\\\\").replace('"', "\\\"");
+            pgn.push_str(&format!("[{name} \"{value}\"]\n"));
+        }
+    };
+    let text = |name| row.get::<_, Option<String>>(name).map(Option::unwrap_or_default);
+    let number = |name| {
+        let elo = row.get::<_, Option<u16>>(name)?;
+        Ok::<_, rusqlite::Error>(elo.map(|elo| elo.to_string()).unwrap_or_default())
+    };
+    tag("Event", text("event")?);
+    tag("Site", text("link")?);
+    tag("Date", text("played")?.get(..10).unwrap_or_default().replace('-', "."));
+    tag("White", text("white")?);
+    tag("Black", text("black")?);
+    tag("Result", text("result")?);
+    tag("WhiteElo", number("white_elo")?);
+    tag("BlackElo", number("black_elo")?);
+    tag("Opening", text("opening")?);
+    tag("FEN", text("fen")?);
+    Ok(format!("{pgn}\n{} {}\n", text("moves")?, text("result")?))
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub const TWO_GAMES: &str = "\
+[Event \"Rated blitz game\"]
+[Site \"https://lichess.org/aaaaaaaa\"]
+[White \"Ann\"]
+[Black \"bob\"]
+[Result \"1-0\"]
+[UTCDate \"2026.12.24\"]
+[UTCTime \"11:41:27\"]
+[WhiteElo \"1500\"]
+[BlackElo \"1600\"]
+[TimeControl \"180+2\"]
+[Opening \"Sicilian Defense: Old Sicilian\"]
+
+1. e4 c5 2. Nf3 Nc6 1-0
+
+[Event \"Live Chess\"]
+[Link \"https://www.chess.com/game/live/1\"]
+[White \"Bob\"]
+[Black \"Cy \\\"C\\\"\"]
+[Result \"1/2-1/2\"]
+[UTCDate \"2026.12.25\"]
+[UTCTime \"08:00:00\"]
+[WhiteElo \"1610\"]
+[BlackElo \"1400\"]
+[TimeControl \"600\"]
+[ECOUrl \"https://www.chess.com/openings/Sicilian-Defense-Open-2...Nc6-3.d4\"]
+
+1. Nf3 c5 2. e4 Nc6 3. d4 1/2-1/2
+";
+
+    /// Bob's account with two games, and an empty database.
+    pub fn games() -> (tempfile::TempDir, Games, i64) {
+        let folder = tempfile::tempdir().unwrap();
+        let games = Games::new(folder.path().join("data/games.db"));
+        let bob = games.add_source(Kind::Lichess, "bob").unwrap();
+        let go_on = |_| ControlFlow::Continue(());
+        let done = games.import(bob, TWO_GAMES.as_bytes(), go_on).unwrap();
+        assert_eq!(done, Imported { added: 2, read: 2 });
+        (folder, games, bob)
+    }
+
+    #[test]
+    fn importing_again_adds_nothing() {
+        let (_folder, games, bob) = games();
+        let go_on = |_| ControlFlow::Continue(());
+        let again = games.import(bob, TWO_GAMES.as_bytes(), go_on).unwrap();
+        assert_eq!(again, Imported { added: 0, read: 2 });
+        assert_eq!(games.newest(bob).unwrap(), Some(1_798_185_600));
+        assert!(matches!(games.add_source(Kind::Lichess, "BOB"), Err(Error::Known)));
+    }
+
+    #[test]
+    fn a_stored_game_can_be_opened() {
+        let (_folder, games, _) = games();
+        let stored = games.game(2).unwrap();
+        let read = chess::read_games(&stored.pgn, 1).unwrap().remove(0);
+        assert_eq!(read.game().header("Black"), Some("Cy \"C\""));
+        assert_eq!(read.game().header("Date"), Some("2026.12.25"));
+        assert_eq!(read.game().nodes().count(), 6);
+        games.set_saved(2, "Mine").unwrap();
+        games.rename_saved("Mine", "Folder/Mine").unwrap();
+        assert_eq!(games.game(2).unwrap().saved.as_deref(), Some("Folder/Mine"));
+        assert!(matches!(games.game(9), Err(Error::NoSuchGame)));
+    }
+
+    #[test]
+    fn removing_a_source_removes_its_games() {
+        let (_folder, games, bob) = games();
+        games.remove_source(bob).unwrap();
+        assert_eq!(games.sources().unwrap(), []);
+        let count = |table: &str| {
+            let sql = format!("SELECT count(*) FROM {table}");
+            games.connect().unwrap().query_row(&sql, [], |row| row.get::<_, i64>(0)).unwrap()
+        };
+        assert_eq!((count("games"), count("positions")), (0, 0));
+    }
+
+    #[test]
+    fn names_speeds_and_openings_like_the_sites() {
+        for (control, name) in [
+            ("60", "bullet"),
+            ("180+2", "blitz"),
+            ("600", "rapid"),
+            ("1800+20", "classical"),
+            ("1/86400", "correspondence"),
+            ("?", ""),
+        ] {
+            assert_eq!(speed(Some(control)), name, "{control}");
+        }
+        assert_eq!(family("Queen's Pawn Game: London System"), "Queens Pawn Game");
+        assert_eq!(family("Sicilian Defense Open Najdorf Variation"), "Sicilian Defense");
+        assert_eq!(family("Ruy Lopez"), "Ruy Lopez");
+    }
+}

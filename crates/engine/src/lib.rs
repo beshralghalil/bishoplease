@@ -1,11 +1,13 @@
 //! Installs UCI chess engines and runs them as child processes.
 
+mod analyst;
 mod bot;
 mod catalog;
 mod options;
 mod session;
 mod uci;
 
+pub use analyst::Analyst;
 pub use bot::{Bot, Strength};
 pub use catalog::{InstallError, Offer, install, offers};
 pub use options::{EngineOption, OptionKind, automatic};

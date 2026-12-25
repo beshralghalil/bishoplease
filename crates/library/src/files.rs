@@ -12,7 +12,8 @@ use crate::Error;
 /// Leaves room for a number, the ending and long letters in a 255 byte file name.
 const NAME_LENGTH: usize = 60;
 
-/// A folder with one PGN file per game, so other apps can open them too.
+/// A folder with one PGN file per game, so other apps can open them too. Games can be in
+/// folders one level deep. Their names then look like `Openings/My game`.
 #[derive(Debug, Clone)]
 pub struct Library {
     folder: PathBuf,
@@ -22,6 +23,8 @@ pub struct Library {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Entry {
     pub name: String,
+    /// Empty for games outside any folder.
+    pub folder: String,
     pub white: String,
     pub black: String,
     pub result: String,
@@ -41,14 +44,52 @@ impl Library {
 
     /// Newest first. Files that cannot be read are left out.
     pub fn list(&self) -> Result<Vec<Entry>, Error> {
-        let files = match fs::read_dir(&self.folder) {
-            Ok(files) => files,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error.into()),
-        };
-        let mut entries: Vec<_> = files.filter_map(|file| read_entry(&file.ok()?.path())).collect();
+        let mut entries = Vec::new();
+        for folder in [String::new()].into_iter().chain(self.folders()?) {
+            for path in files(&self.folder.join(&folder))? {
+                entries.extend(read_entry(&path, &folder));
+            }
+        }
         entries.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.name.cmp(&b.name)));
         Ok(entries)
+    }
+
+    pub fn folders(&self) -> Result<Vec<String>, Error> {
+        let folders = files(&self.folder)?.into_iter().filter(|path| path.is_dir());
+        let names = folders.filter_map(|path| Some(path.file_name()?.to_str()?.to_owned()));
+        let mut names: Vec<_> = names.filter(|name| !name.starts_with('.')).collect();
+        names.sort_by_key(|name| name.to_lowercase());
+        Ok(names)
+    }
+
+    /// Returns the name it got, which may differ in signs that files cannot have.
+    pub fn add_folder(&self, title: &str) -> Result<String, Error> {
+        let name = clean(title);
+        if name.is_empty() {
+            return Err(Error::Name(title.to_owned()));
+        }
+        fs::create_dir_all(self.folder.join(&name))?;
+        Ok(name)
+    }
+
+    /// Only an empty one, so no game is lost.
+    pub fn delete_folder(&self, name: &str) -> Result<(), Error> {
+        let folder = self.folder.join(part(name)?);
+        if !files(&folder)?.is_empty() {
+            return Err(Error::FolderInUse);
+        }
+        Ok(fs::remove_dir(folder)?)
+    }
+
+    /// Returns the new name. An empty folder means outside any folder.
+    pub fn move_to(&self, name: &str, folder: &str) -> Result<String, Error> {
+        let (old, title) = split(name);
+        if old == folder {
+            return Ok(name.to_owned());
+        }
+        let new = self.free_name(folder, title)?;
+        fs::rename(self.path(name)?, self.path(&new)?)?;
+        Ok(new)
     }
 
     pub fn open(&self, name: &str) -> Result<Document, Error> {
@@ -64,25 +105,27 @@ impl Library {
     /// Replaces the file in one step, so a crash cannot leave half a game.
     pub fn save(&self, name: &str, document: &Document) -> Result<(), Error> {
         let path = self.path(name)?;
-        fs::create_dir_all(&self.folder)?;
-        let new = self.folder.join(format!(".{name}.new"));
+        let (folder, title) = split(name);
+        fs::create_dir_all(self.folder.join(folder))?;
+        let new = self.folder.join(folder).join(format!(".{title}.new"));
         fs::write(&new, document.to_pgn())?;
         Ok(fs::rename(new, path)?)
     }
 
     /// Saves under a name no other game has, and returns it.
     pub fn create(&self, title: &str, document: &Document) -> Result<String, Error> {
-        let name = self.free_name(title)?;
+        let name = self.free_name("", title)?;
         self.save(&name, document)?;
         Ok(name)
     }
 
     /// Returns the new name, which gets a number if another game has it.
     pub fn rename(&self, name: &str, title: &str) -> Result<String, Error> {
-        if clean(title) == name {
+        let (folder, old) = split(name);
+        if clean(title) == old {
             return Ok(name.to_owned());
         }
-        let new = self.free_name(title)?;
+        let new = self.free_name(folder, title)?;
         fs::rename(self.path(name)?, self.path(&new)?)?;
         Ok(new)
     }
@@ -91,10 +134,13 @@ impl Library {
         Ok(fs::remove_file(self.path(name)?)?)
     }
 
-    fn free_name(&self, title: &str) -> Result<String, Error> {
-        let title = clean(title);
+    fn free_name(&self, folder: &str, title: &str) -> Result<String, Error> {
+        let mut title = clean(title);
         if title.is_empty() {
             return Err(Error::Name(title));
+        }
+        if !folder.is_empty() {
+            title = format!("{folder}/{title}");
         }
         let mut name = title.clone();
         let mut number = 2;
@@ -107,14 +153,37 @@ impl Library {
 
     /// Refuses names that point outside the folder.
     fn path(&self, name: &str) -> Result<PathBuf, Error> {
-        let mut parts = Path::new(name).components();
-        match (parts.next(), parts.next()) {
-            (Some(Component::Normal(only)), None) if only == name => {
-                Ok(self.folder.join(format!("{name}.pgn")))
-            }
-            _ => Err(Error::Name(name.to_owned())),
+        let (folder, title) = split(name);
+        if name.starts_with('/') {
+            return Err(Error::Name(name.to_owned()));
         }
+        let folder = if folder.is_empty() { folder } else { part(folder)? };
+        Ok(self.folder.join(folder).join(format!("{}.pgn", part(title)?)))
     }
+}
+
+/// The folder and the title in a name.
+fn split(name: &str) -> (&str, &str) {
+    name.split_once('/').unwrap_or(("", name))
+}
+
+/// Refuses everything but a plain name for one file or folder.
+fn part(name: &str) -> Result<&str, Error> {
+    let mut parts = Path::new(name).components();
+    match (parts.next(), parts.next()) {
+        (Some(Component::Normal(only)), None) if only == name && !name.starts_with('.') => Ok(name),
+        _ => Err(Error::Name(name.to_owned())),
+    }
+}
+
+/// What a folder holds. A missing folder is empty.
+fn files(folder: &Path) -> Result<Vec<PathBuf>, Error> {
+    let files = match fs::read_dir(folder) {
+        Ok(files) => files,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    Ok(files.filter_map(|file| Some(file.ok()?.path())).collect())
 }
 
 /// Turns a title into a name every system accepts.
@@ -135,14 +204,15 @@ fn clean(title: &str) -> String {
     name
 }
 
-fn read_entry(path: &Path) -> Option<Entry> {
+fn read_entry(path: &Path, folder: &str) -> Option<Entry> {
     if path.extension()? != "pgn" {
         return None;
     }
-    let name = path.file_stem()?.to_str()?.to_owned();
-    if name.starts_with('.') {
+    let title = path.file_stem()?.to_str()?;
+    if title.starts_with('.') {
         return None;
     }
+    let name = if folder.is_empty() { title.to_owned() } else { format!("{folder}/{title}") };
     let modified = fs::metadata(path).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     let text = String::from_utf8_lossy(&fs::read(path).ok()?).into_owned();
     let tags = text.lines().take_while(|line| line.starts_with('[') || line.trim().is_empty());
@@ -153,6 +223,7 @@ fn read_entry(path: &Path) -> Option<Entry> {
     };
     Some(Entry {
         name,
+        folder: folder.to_owned(),
         white: tag("White"),
         black: tag("Black"),
         result: tag("Result"),
@@ -211,9 +282,30 @@ mod tests {
     }
 
     #[test]
+    fn sorts_games_into_folders() {
+        let (_folder, library) = library();
+        let game = Document::default();
+        library.create("Game", &game).unwrap();
+        assert_eq!(library.add_folder("Open: ings").unwrap(), "Open ings");
+        assert_eq!(library.move_to("Game", "Open ings").unwrap(), "Open ings/Game");
+        library.create("Game", &game).unwrap();
+        assert_eq!(library.move_to("Game", "Open ings").unwrap(), "Open ings/Game 2");
+        assert_eq!(library.rename("Open ings/Game 2", "Best").unwrap(), "Open ings/Best");
+        assert_eq!(library.list().unwrap()[0].folder, "Open ings");
+        assert!(matches!(library.delete_folder("Open ings"), Err(Error::FolderInUse)));
+
+        assert_eq!(library.move_to("Open ings/Best", "").unwrap(), "Best");
+        library.delete("Open ings/Game").unwrap();
+        library.delete_folder("Open ings").unwrap();
+        assert_eq!(library.folders().unwrap(), Vec::<String>::new());
+        assert!(library.delete_folder("..").is_err());
+        assert!(library.move_to("Best", "../out").is_err());
+    }
+
+    #[test]
     fn refuses_names_outside_the_folder() {
         let (_folder, library) = library();
-        for name in ["../secret", "/etc/passwd", "a/b", "..", ""] {
+        for name in ["../secret", "/etc/passwd", "a/b/c", "a/..", "a/", "/a", "..", ".a/b", ""] {
             assert!(matches!(library.open(name), Err(Error::Name(_))), "{name}");
         }
     }

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use shakmaty::{
     CastlingMode, Chess, EnPassantMode, KnownOutcome, Move, Position as _, fen::Fen, san::SanPlus,
-    uci::UciMove,
+    uci::UciMove, zobrist::Zobrist64,
 };
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -48,10 +48,27 @@ pub enum Score {
     Mate(i32),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// What an engine said about a position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Eval {
     pub score: Score,
     pub depth: u32,
+    /// How it expects the game to go on, as UCI and as people write it.
+    pub moves: Vec<String>,
+    pub san: Vec<String>,
+}
+
+impl Eval {
+    /// Long enough to show why a move fails.
+    const LINE_LENGTH: usize = 10;
+
+    /// Drops the moves from the first one that is not legal.
+    pub fn new(position: &Position, score: Score, depth: u32, mut moves: Vec<String>) -> Self {
+        moves.truncate(Self::LINE_LENGTH);
+        let san = position.to_san(&moves);
+        moves.truncate(san.len());
+        Self { score, depth, moves, san }
+    }
 }
 
 impl Position {
@@ -63,6 +80,12 @@ impl Position {
 
     pub fn fen(&self) -> String {
         Fen::from_position(&self.0, EnPassantMode::Legal).to_string()
+    }
+
+    /// The same number for the same position, however it was reached.
+    pub fn key(&self) -> i64 {
+        let Zobrist64(hash) = self.0.zobrist_hash(EnPassantMode::Legal);
+        hash.cast_signed()
     }
 
     pub fn is_white_to_move(&self) -> bool {
@@ -142,7 +165,7 @@ impl Position {
     }
 
     /// Why the game is over, from the rules that need only this position.
-    pub(crate) fn ending(&self) -> Option<&'static str> {
+    pub fn ending(&self) -> Option<&'static str> {
         match self.0.outcome().known() {
             Some(KnownOutcome::Decisive { winner }) => {
                 Some(winner.fold_wb("whiteMates", "blackMates"))
@@ -152,6 +175,20 @@ impl Position {
             None if self.0.halfmoves() >= 100 => Some("fiftyMoves"),
             None => None,
         }
+    }
+
+    /// Plays a line and says where each move leads. Stops at the first one that is not legal.
+    pub fn line(&self, moves: &[String]) -> Vec<Played> {
+        let mut position = self.clone();
+        let mut line = Vec::with_capacity(moves.len());
+        for text in moves {
+            let parsed = text.parse::<UciMove>().ok().and_then(|uci| uci.to_move(&position.0).ok());
+            let Some(legal) = parsed else { break };
+            let (played, next) = position.apply(legal);
+            line.push(played);
+            position = next;
+        }
+        line
     }
 
     pub(crate) fn replies(&self) -> Vec<Played> {

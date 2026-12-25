@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 chess.workspace = true
 engine.workspace = true
+games.workspace = true
 library.workspace = true
 serde.workspace = true
 serde_json = "1"

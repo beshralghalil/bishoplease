@@ -1,0 +1,113 @@
+//! Downloads. Every request the app makes starts here, and none says who you are.
+
+use std::{
+    fs::File,
+    io::{self, Read, Write},
+    path::Path,
+    time::Duration,
+};
+
+use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("The download failed. Check your connection and try again. ({0})")]
+    Download(Box<ureq::Error>),
+    #[error("Nothing was found at this address.")]
+    NotFound,
+    #[error("The website asks for a short break. Try again in a minute.")]
+    TooMany,
+    #[error("The download is damaged or was changed, so it was not used. Try again.")]
+    Checksum,
+    #[error("The download could not be saved: {0}.")]
+    Io(#[from] io::Error),
+}
+
+impl From<ureq::Error> for Error {
+    fn from(error: ureq::Error) -> Self {
+        match error {
+            ureq::Error::StatusCode(404 | 410) => Self::NotFound,
+            ureq::Error::StatusCode(429) => Self::TooMany,
+            error => Self::Download(Box::new(error)),
+        }
+    }
+}
+
+/// `accept` is a media type. Some sites pick the format by it.
+fn get(url: &str, accept: &str) -> Result<ureq::Body, Error> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .user_agent("bishoplease")
+        .build()
+        .into();
+    Ok(agent.get(url).header("Accept", accept).call()?.into_body())
+}
+
+pub fn text(url: &str, accept: &str) -> Result<String, Error> {
+    Ok(get(url, accept)?.read_to_string()?)
+}
+
+pub fn json<T: DeserializeOwned>(url: &str) -> Result<T, Error> {
+    Ok(get(url, "application/json")?.read_json()?)
+}
+
+/// For answers too long to keep in memory.
+pub fn stream(url: &str, accept: &str) -> Result<impl Read + 'static, Error> {
+    Ok(get(url, accept)?.into_reader())
+}
+
+/// Saves a file and checks it. `on_progress` gets the share that is done, from 0 to 1.
+pub fn download(
+    url: &str,
+    sha256: &str,
+    target: &Path,
+    on_progress: impl FnMut(f64),
+) -> Result<(), Error> {
+    let body = get(url, "*/*")?;
+    let size = body.content_length().unwrap_or(0);
+    save_checked(body.into_reader(), size, sha256, target, on_progress)
+}
+
+fn save_checked(
+    mut body: impl Read,
+    size: u64,
+    sha256: &str,
+    target: &Path,
+    mut on_progress: impl FnMut(f64),
+) -> Result<(), Error> {
+    let mut file = File::create(target)?;
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 256 * 1024];
+    let mut done = 0;
+    loop {
+        let read = body.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        file.write_all(&buffer[..read])?;
+        hash.update(&buffer[..read]);
+        done += read as u64;
+        on_progress(done as f64 / size.max(done) as f64);
+    }
+    let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    if found == sha256 { Ok(()) } else { Err(Error::Checksum) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_a_changed_download() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("file");
+        let right = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+        let mut last = 0.0;
+        save_checked(&b"hello"[..], 5, right, &target, |done| last = done).unwrap();
+        assert_eq!(last, 1.0);
+        let changed = save_checked(&b"hellO"[..], 5, right, &target, |_| {});
+        assert!(matches!(changed, Err(Error::Checksum)));
+    }
+}

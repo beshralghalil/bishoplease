@@ -154,18 +154,24 @@ fn translate(app: &AppHandle, update: Update) -> AnalysisUpdate {
     if let Some(best) = lines.first()
         && depth > 0
     {
-        app.state::<Workspace>().record(&fen, Eval { score: best.score, depth });
+        let eval = Eval::new(&position, best.score, depth, best.moves.clone());
+        app.state::<Workspace>().record(&fen, eval);
     }
     AnalysisUpdate::Lines { fen, depth, nps, lines }
 }
 
-fn translate_line(position: &Position, line: Line) -> AnalysisLine {
-    let white = position.is_white_to_move();
-    let sign = if white { 1 } else { -1 };
-    let score = match line.score {
+/// Engines speak for the side to move. The app always speaks for White.
+pub fn translate_score(position: &Position, score: engine::Score) -> Score {
+    let sign = if position.is_white_to_move() { 1 } else { -1 };
+    match score {
         engine::Score::Centipawns(value) => Score::Centipawns(sign * value),
         engine::Score::Mate(moves) => Score::Mate(sign * moves),
-    };
+    }
+}
+
+fn translate_line(position: &Position, line: Line) -> AnalysisLine {
+    let white = position.is_white_to_move();
+    let score = translate_score(position, line.score);
     let chances = line.chances.map(
         |[win, draw, loss]| {
             if white { [win, draw, loss] } else { [loss, draw, win] }

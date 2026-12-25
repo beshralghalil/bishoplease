@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, io::Cursor, ops::ControlFlow};
+use std::{collections::HashMap, fmt::Write as _, io::Cursor, ops::ControlFlow};
 
 use pgn_reader::{Nag, Outcome, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 
@@ -22,7 +22,9 @@ struct Builder;
 
 struct Movetext {
     game: Game,
-    evals: Vec<(String, Eval)>,
+    evals: Vec<(String, Score, u32)>,
+    /// Lines come after their score, for the same position.
+    lines: Vec<(String, Vec<String>)>,
     at: NodeId,
     position: Position,
     /// Where to return to after each open variation.
@@ -80,9 +82,13 @@ impl Movetext {
             }
             "name" => value.trim().clone_into(&mut node.name),
             "eval" => {
-                if let Some(eval) = read_eval(value) {
-                    self.evals.push((node.played.fen.clone(), eval));
+                if let Some((score, depth)) = read_eval(value) {
+                    self.evals.push((node.played.fen.clone(), score, depth));
                 }
+            }
+            "line" => {
+                let moves = value.split(',').map(|text| text.trim().to_owned()).collect();
+                self.lines.push((node.played.fen.clone(), moves));
             }
             _ => {
                 let _ = write!(node.other, "[%{command}] ");
@@ -135,6 +141,7 @@ impl Visitor for Builder {
         ControlFlow::Continue(Movetext {
             game,
             evals: Vec::new(),
+            lines: Vec::new(),
             at: ROOT,
             position,
             outer: Vec::new(),
@@ -173,8 +180,11 @@ impl Visitor for Builder {
 
     fn end_game(&mut self, text: Movetext) -> Self::Output {
         let mut document = Document::new(text.game);
-        for (fen, eval) in text.evals {
-            document.set_eval(&fen, eval);
+        let mut lines: HashMap<_, _> = text.lines.into_iter().collect();
+        for (fen, score, depth) in text.evals {
+            let Ok(position) = Position::from_fen(&fen) else { continue };
+            let moves = lines.remove(&fen).unwrap_or_default();
+            document.set_eval(&fen, Eval::new(&position, score, depth, moves));
         }
         Ok(document)
     }
@@ -194,7 +204,7 @@ fn read_shape(text: &str) -> Option<Shape> {
 }
 
 /// `0.35`, `#-3`, both with an optional `,depth`.
-fn read_eval(text: &str) -> Option<Eval> {
+fn read_eval(text: &str) -> Option<(Score, u32)> {
     let (score, depth) = text.trim().split_once(',').unwrap_or((text.trim(), "0"));
     let score = match score.strip_prefix('#') {
         Some(mate) => Score::Mate(mate.parse().ok()?),
@@ -203,7 +213,7 @@ fn read_eval(text: &str) -> Option<Eval> {
             Score::Centipawns((pawns * 100.0).round() as i32)
         }
     };
-    Some(Eval { score, depth: depth.trim().parse().unwrap_or(0) })
+    Some((score, depth.trim().parse().unwrap_or(0)))
 }
 
 enum Task {
@@ -293,13 +303,16 @@ impl Document {
     fn write_comment(&self, pgn: &mut String, id: NodeId) {
         let Ok(node) = self.game().node(id) else { return };
         let mut parts = Vec::new();
-        if let Some(Eval { score, depth }) = self.eval(&node.played.fen) {
-            parts.push(match score {
+        if let Some(Eval { score, depth, moves, .. }) = self.eval(&node.played.fen) {
+            parts.push(match *score {
                 Score::Centipawns(value) => {
                     format!("[%eval {:.2},{depth}]", f64::from(value) / 100.0)
                 }
                 Score::Mate(value) => format!("[%eval #{value},{depth}]"),
             });
+            if !moves.is_empty() {
+                parts.push(format!("[%line {}]", moves.join(",")));
+            }
         }
         for (command, is_arrow) in [("csl", false), ("cal", true)] {
             let shapes = node.annotation.shapes.iter().filter(|s| s.to.is_some() == is_arrow);
@@ -340,7 +353,7 @@ mod tests {
 [Result "1-0"]
 [TimeControl "180"]
 
-{ Start } 1. e4 $1 { [%eval 0.30,20] [%csl Rd4] [%cal Ge2e4,Yd2d4] [%clk 0:03:00] Best } 1... e5 ( 1... c5 { [%name Sicilian] } 2. Nf3 ( 2. c3 d5 ) 2... d6 ) ( 1... e6 ) 2. Nf3 1-0
+{ Start } 1. e4 $1 { [%eval 0.30,20] [%line e7e5,g1f3] [%csl Rd4] [%cal Ge2e4,Yd2d4] [%clk 0:03:00] Best } 1... e5 ( 1... c5 { [%name Sicilian] } 2. Nf3 ( 2. c3 d5 ) 2... d6 ) ( 1... e6 ) 2. Nf3 1-0
 "#;
 
     fn read(pgn: &str) -> Document {
@@ -359,8 +372,9 @@ mod tests {
         assert_eq!(e4.annotation.comment, "Best");
         assert_eq!(e4.annotation.symbols, [1]);
         assert_eq!(e4.annotation.shapes.len(), 3);
-        let eval = Eval { score: Score::Centipawns(30), depth: 20 };
-        assert_eq!(document.eval(&e4.played.fen), Some(eval));
+        let eval = document.eval(&e4.played.fen).unwrap();
+        assert_eq!((eval.score, eval.depth), (Score::Centipawns(30), 20));
+        assert_eq!(eval.san, ["e5", "Nf3"]);
     }
 
     #[test]

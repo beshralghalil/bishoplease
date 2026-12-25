@@ -63,7 +63,7 @@ pub struct GameView<'a> {
 pub struct NodeView<'a> {
     #[serde(flatten)]
     pub node: &'a Node,
-    pub eval: Option<Eval>,
+    pub eval: Option<&'a Eval>,
     pub twin: Option<NodeId>,
 }
 
@@ -91,15 +91,15 @@ impl Document {
         }
     }
 
-    pub fn eval(&self, fen: &str) -> Option<Eval> {
-        self.evals.get(position_key(fen)).copied()
+    pub fn eval(&self, fen: &str) -> Option<&Eval> {
+        self.evals.get(position_key(fen))
     }
 
     /// Keeps the deepest result for each position.
     pub fn set_eval(&mut self, fen: &str, eval: Eval) {
-        let known = self.evals.entry(position_key(fen).to_owned()).or_insert(eval);
-        if eval.depth >= known.depth {
-            *known = eval;
+        let key = position_key(fen);
+        if self.evals.get(key).is_none_or(|known| eval.depth >= known.depth) {
+            self.evals.insert(key.to_owned(), eval);
         }
     }
 
@@ -213,9 +213,10 @@ mod tests {
     fn a_shallow_result_does_not_replace_a_deep_one() {
         let mut document = Document::default();
         let fen = Position::default().fen();
-        let deep = Eval { score: Score::Centipawns(30), depth: 30 };
-        document.set_eval(&fen, deep);
-        document.set_eval(&fen, Eval { score: Score::Centipawns(-90), depth: 4 });
-        assert_eq!(document.eval(&fen), Some(deep));
+        let eval =
+            |score, depth| Eval::new(&Position::default(), Score::Centipawns(score), depth, vec![]);
+        document.set_eval(&fen, eval(30, 30));
+        document.set_eval(&fen, eval(-90, 4));
+        assert_eq!(document.eval(&fen), Some(&eval(30, 30)));
     }
 }
