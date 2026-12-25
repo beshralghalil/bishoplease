@@ -1,4 +1,4 @@
-//! The engine you play against. Separate from the one that analyses.
+//! Who you play against: an engine, separate from the one that analyses, or a model of people.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -6,18 +6,24 @@ use chess::Position;
 use engine::{Bot, Strength};
 use tauri::{AppHandle, State};
 
-use crate::{engines, error::Error};
+use crate::{engines, error::Error, people::People};
+
+enum Player {
+    Engine(Bot),
+    /// Plays like people with this rating.
+    Person(u16),
+}
 
 #[derive(Default)]
-pub struct Opponent(Mutex<Option<Bot>>);
+pub struct Opponent(Mutex<Option<Player>>);
 
 impl Opponent {
-    fn bot(&self) -> MutexGuard<'_, Option<Bot>> {
+    fn player(&self) -> MutexGuard<'_, Option<Player>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn leave(&self) {
-        *self.bot() = None;
+        *self.player() = None;
     }
 }
 
@@ -30,19 +36,40 @@ pub fn start_bot(
 ) -> Result<(), Error> {
     let entry = engines::find(&app, Some(engine))?;
     let bot = Bot::start(engines::launch(&entry), strength)?;
-    *opponent.bot() = Some(bot);
+    *opponent.player() = Some(Player::Engine(bot));
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn start_person(
+    app: AppHandle,
+    opponent: State<'_, Opponent>,
+    people: State<'_, People>,
+    rating: u16,
+) -> Result<(), Error> {
+    // Loaded now, so the first move does not wait for it.
+    people.model(&app)?;
+    *opponent.player() = Some(Player::Person(rating));
     Ok(())
 }
 
 /// The bot's move as UCI. `None` when the game is over.
 #[tauri::command(async)]
 pub fn bot_move(
+    app: AppHandle,
     opponent: State<'_, Opponent>,
+    people: State<'_, People>,
     fen: &str,
     milliseconds: u32,
 ) -> Result<Option<String>, Error> {
-    let fen = Position::from_fen(fen)?.fen();
-    Ok(opponent.bot().as_ref().ok_or(Error::NoEngine)?.choose(fen, milliseconds)?)
+    let position = Position::from_fen(fen)?;
+    match opponent.player().as_ref().ok_or(Error::NoEngine)? {
+        Player::Engine(bot) => Ok(bot.choose(position.fen(), milliseconds)?),
+        Player::Person(rating) => {
+            let guesses = people.model(&app)?.guess(&position, *rating)?;
+            Ok(human::pick(&guesses, engine::random()).map(|guess| guess.uci.clone()))
+        }
+    }
 }
 
 #[tauri::command(async)]

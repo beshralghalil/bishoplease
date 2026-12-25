@@ -29,6 +29,8 @@ pub struct Entry {
     pub black: String,
     pub result: String,
     pub date: String,
+    /// The side it is a repertoire for, or empty.
+    pub repertoire: String,
     /// Seconds since 1970.
     pub modified: u64,
 }
@@ -228,6 +230,7 @@ fn read_entry(path: &Path, folder: &str) -> Option<Entry> {
         black: tag("Black"),
         result: tag("Result"),
         date: tag("Date"),
+        repertoire: tag("Repertoire"),
         modified: modified.as_secs(),
     })
 }

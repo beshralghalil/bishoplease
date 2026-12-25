@@ -191,7 +191,8 @@ impl Position {
         line
     }
 
-    pub(crate) fn replies(&self) -> Vec<Played> {
+    /// Every legal move.
+    pub fn replies(&self) -> Vec<Played> {
         self.0.legal_moves().into_iter().map(|legal| self.apply(legal).0).collect()
     }
 

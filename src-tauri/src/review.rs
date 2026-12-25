@@ -14,60 +14,101 @@ const TIME: std::ops::RangeInclusive<u32> = 50..=60_000;
 #[derive(Default)]
 pub struct Judge(Mutex<Option<Analyst>>);
 
+/// One for what you are waiting for, and one that works in the background.
+#[derive(Default)]
+pub struct Judges {
+    front: Judge,
+    back: Judge,
+}
+
+impl Judges {
+    pub fn leave(&self) {
+        self.front.leave();
+        self.back.leave();
+    }
+
+    fn pick(&self, background: bool) -> &Judge {
+        if background { &self.back } else { &self.front }
+    }
+}
+
 impl Judge {
     fn analyst(&self) -> MutexGuard<'_, Option<Analyst>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn leave(&self) {
+    fn leave(&self) {
         *self.analyst() = None;
+    }
+
+    /// `None` after checkmate, which needs no judge. The background gets one thread, so the
+    /// computer stays free for you.
+    fn ask(
+        &self,
+        app: &AppHandle,
+        position: &Position,
+        milliseconds: u32,
+        background: bool,
+    ) -> Result<Option<Eval>, Error> {
+        match position.ending() {
+            Some("whiteMates" | "blackMates") => return Ok(None),
+            Some(_) => return Ok(Some(Eval::new(position, Score::Centipawns(0), 0, Vec::new()))),
+            None => {}
+        }
+        let mut analyst = self.analyst();
+        if analyst.is_none() {
+            let mut config = engines::launch(&engines::find(app, None)?);
+            let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
+            config.options.retain(|(name, _)| !is_extra(name));
+            *analyst = Some(Analyst::start(&config)?);
+        }
+        let limit = Limit::Milliseconds(milliseconds.clamp(*TIME.start(), *TIME.end()));
+        let search = Search { fen: position.fen(), limit };
+        let answer = analyst.as_ref().ok_or(Error::NoEngine)?.ask(search);
+        if answer.is_err() {
+            // It stopped. The next question starts a new one.
+            *analyst = None;
+        }
+        let (lines, _) = answer?;
+        Ok(lines.into_iter().next().map(|best| {
+            let score = engines::translate_score(position, best.score);
+            Eval::new(position, score, best.depth, best.moves)
+        }))
     }
 }
 
-/// Judges a position of the open game. `None` after checkmate, which needs no judge.
+/// Judges a position of the open game and keeps the answer with it.
 #[tauri::command(async)]
 pub fn evaluate(
     app: AppHandle,
-    judge: State<'_, Judge>,
+    judges: State<'_, Judges>,
     workspace: State<'_, Workspace>,
     fen: &str,
     milliseconds: u32,
 ) -> Result<Option<Eval>, Error> {
+    let eval = judges.front.ask(&app, &Position::from_fen(fen)?, milliseconds, false)?;
+    if let Some(eval) = &eval {
+        workspace.record(fen, eval.clone());
+    }
+    Ok(eval)
+}
+
+/// Judges any position.
+#[tauri::command(async)]
+pub fn judge_position(
+    app: AppHandle,
+    judges: State<'_, Judges>,
+    fen: &str,
+    milliseconds: u32,
+    background: bool,
+) -> Result<Option<Eval>, Error> {
     let position = Position::from_fen(fen)?;
-    match position.ending() {
-        Some("whiteMates" | "blackMates") => return Ok(None),
-        Some(_) => {
-            let draw = Eval::new(&position, Score::Centipawns(0), 0, Vec::new());
-            workspace.record(fen, draw.clone());
-            return Ok(Some(draw));
-        }
-        None => {}
-    }
-    let mut judge = judge.analyst();
-    if judge.is_none() {
-        let mut config = engines::launch(&engines::find(&app, None)?);
-        config.options.retain(|(name, _)| name != "MultiPV");
-        *judge = Some(Analyst::start(&config)?);
-    }
-    let analyst = judge.as_ref().ok_or(Error::NoEngine)?;
-    let time = milliseconds.clamp(*TIME.start(), *TIME.end());
-    let limit = Limit::Milliseconds(time);
-    let answer = analyst.ask(Search { fen: position.fen(), limit });
-    if answer.is_err() {
-        // It stopped. The next question starts a new one.
-        *judge = None;
-    }
-    let (lines, _) = answer?;
-    let Some(best) = lines.into_iter().next() else { return Ok(None) };
-    let score = engines::translate_score(&position, best.score);
-    let eval = Eval::new(&position, score, best.depth, best.moves);
-    workspace.record(fen, eval.clone());
-    Ok(Some(eval))
+    judges.pick(background).ask(&app, &position, milliseconds, background)
 }
 
 #[tauri::command(async)]
-pub fn stop_judge(judge: State<'_, Judge>) {
-    judge.leave();
+pub fn stop_judge(judges: State<'_, Judges>, background: bool) {
+    judges.pick(background).leave();
 }
 
 /// The positions along a line, to show it on the board.

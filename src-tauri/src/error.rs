@@ -12,10 +12,16 @@ pub enum Error {
     Library(#[from] library::Error),
     #[error(transparent)]
     Games(#[from] games::Error),
+    #[error(transparent)]
+    Human(#[from] human::Error),
+    #[error(transparent)]
+    Training(#[from] training::Error),
     #[error("No engine is running. Install one in Settings, under Engines.")]
     NoEngine,
     #[error("This engine is no longer installed.")]
     UnknownEngine,
+    #[error("This repertoire no longer exists.")]
+    NoRepertoire,
     #[error("The file could not be read or saved: {0}.")]
     Io(#[from] std::io::Error),
     #[error("The settings could not be saved: {0}.")]

@@ -8,7 +8,7 @@ mod session;
 mod uci;
 
 pub use analyst::Analyst;
-pub use bot::{Bot, Strength};
+pub use bot::{Bot, Strength, random};
 pub use catalog::{InstallError, Offer, install, offers};
 pub use options::{EngineOption, OptionKind, automatic};
 pub use session::{Engine, EngineConfig, Error, Identity, Update};

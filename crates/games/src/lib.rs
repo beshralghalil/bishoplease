@@ -3,6 +3,7 @@
 mod databases;
 mod endgame;
 mod profile;
+mod reviews;
 mod search;
 mod sites;
 mod store;
@@ -10,6 +11,7 @@ mod store;
 pub use databases::{Offer, offers};
 pub use endgame::{Endgame, Verdict, endgame};
 pub use profile::{Period, Profile};
+pub use reviews::{OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
 pub use search::{Found, Next, Outcome, Page, Query, Scope};
 pub use sites::Site;
 pub use store::{Games, Imported, Kind, Source, StoredGame};

@@ -90,8 +90,8 @@ fn value(line: &Line) -> i32 {
     }
 }
 
-/// The standard library seeds its hasher at random, which is random enough here.
-fn random() -> f64 {
+/// From 0 to 1. The standard library seeds its hasher at random, which is random enough here.
+pub fn random() -> f64 {
     RandomState::new().build_hasher().finish() as f64 / u64::MAX as f64
 }
 

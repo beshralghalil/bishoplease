@@ -12,8 +12,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
+use training::Side;
 
-use crate::{collection, config::Configuration, error::Error};
+use crate::{coach, collection, config::Configuration, error::Error};
 
 #[derive(Default)]
 struct Open {
@@ -231,6 +232,35 @@ pub fn view_node(workspace: State<'_, Workspace>, node: NodeId) -> Result<NodeSt
     let game = open.document.game();
     let position = Position::from_fen(&game.node(node)?.played.fen)?;
     Ok(NodeState { position: position.view(), ending: game.ending(node)? })
+}
+
+/// Any position, also when it is not in the open game.
+#[tauri::command]
+pub fn look_at(fen: &str) -> Result<NodeState, Error> {
+    let position = Position::from_fen(fen)?;
+    Ok(NodeState { position: position.view(), ending: position.ending() })
+}
+
+/// Starts a repertoire, empty or from the moves you play most.
+#[tauri::command(async)]
+pub fn new_repertoire(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    side: Side,
+    from_games: bool,
+) -> Result<Response, Error> {
+    let mut game = if from_games {
+        let games = collection::games(&app)?.own_games(side.name())?;
+        training::from_habits(side, &games)?
+    } else {
+        Game::default()
+    };
+    let title = if side == Side::White { "White repertoire" } else { "Black repertoire" };
+    game.set_header("Event", title);
+    game.set_header(coach::TAG, side.name());
+    let mut open = workspace.open();
+    open.replace(&app, Open { document: Document::new(game), ..Open::default() })?;
+    open.changed(&app, ROOT)
 }
 
 #[tauri::command(async)]

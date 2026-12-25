@@ -18,7 +18,9 @@ use crate::Error;
 /// Games written in one step. More is faster but needs more memory.
 const BATCH: usize = 5_000;
 
-const SCHEMA: &str = "
+/// Each one brings the file from one version to the next. Only ever add to the end.
+const STEPS: [&str; 2] = [
+    "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -54,8 +56,27 @@ const SCHEMA: &str = "
         san TEXT NOT NULL,
         PRIMARY KEY (key, game, ply)
     ) WITHOUT ROWID;
-    PRAGMA user_version = 1;
-";
+    ",
+    "
+    CREATE TABLE reviews (
+        game INTEGER PRIMARY KEY REFERENCES games ON DELETE CASCADE,
+        accuracy REAL,
+        opening INTEGER NOT NULL,
+        middlegame INTEGER NOT NULL,
+        endgame INTEGER NOT NULL
+    );
+    CREATE TABLE slips (
+        game INTEGER NOT NULL REFERENCES reviews ON DELETE CASCADE,
+        fen TEXT NOT NULL,
+        key INTEGER NOT NULL,
+        san TEXT NOT NULL,
+        best TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        reason TEXT NOT NULL
+    );
+    CREATE INDEX slips_game ON slips (game);
+    ",
+];
 
 /// Where games come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,12 +157,13 @@ impl Games {
         connection.pragma_update(None, "foreign_keys", true)?;
         connection.pragma_update(None, "cache_size", -64_000)?;
         // Checked again inside, because two connections may get here together.
-        if version(&connection)? == 0 {
+        if version(&connection)? < STEPS.len() {
             let change =
                 connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            if version(&change)? == 0 {
-                change.execute_batch(SCHEMA)?;
+            for step in STEPS.iter().skip(version(&change)?) {
+                change.execute_batch(step)?;
             }
+            change.pragma_update(None, "user_version", STEPS.len())?;
             change.commit()?;
         }
         Ok(connection)
@@ -275,7 +297,7 @@ impl Games {
     }
 }
 
-fn version(connection: &Connection) -> rusqlite::Result<i64> {
+fn version(connection: &Connection) -> rusqlite::Result<usize> {
     connection.query_row("PRAGMA user_version", [], |row| row.get(0))
 }
 
@@ -482,6 +504,15 @@ pub(crate) mod tests {
         assert_eq!(again, Imported { added: 0, read: 2 });
         assert_eq!(games.newest(bob).unwrap(), Some(1_798_185_600));
         assert!(matches!(games.add_source(Kind::Lichess, "BOB"), Err(Error::Known)));
+    }
+
+    #[test]
+    fn an_older_file_is_brought_up_to_date() {
+        let (_folder, games, _) = games();
+        let old = "DROP TABLE slips; DROP TABLE reviews; PRAGMA user_version = 1;";
+        games.connect().unwrap().execute_batch(old).unwrap();
+        assert_eq!(games.patterns().unwrap().waiting, 2);
+        assert_eq!(games.sources().unwrap()[0].games, 2);
     }
 
     #[test]

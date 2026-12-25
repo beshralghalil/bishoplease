@@ -11,7 +11,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::error::Error;
+use crate::{coach, error::Error};
 
 /// Held while accounts are read, because two rounds at once would only be slower.
 #[derive(Default)]
@@ -41,10 +41,11 @@ pub fn link_account(app: AppHandle, kind: Kind, name: &str) -> Result<(), Error>
     Ok(())
 }
 
-/// Forgets an account or a database, with its games. Your saved copies stay.
+/// Forgets an account or a database, with its games and your mistakes in them. Your saved copies stay.
 #[tauri::command(async)]
 pub fn remove_source(app: AppHandle, id: i64) -> Result<(), Error> {
-    Ok(games(&app)?.remove_source(id)?)
+    games(&app)?.remove_source(id)?;
+    Ok(coach::store(&app)?.forget(id)?)
 }
 
 /// Adds new games from every account. Returns nothing if it is already running.
