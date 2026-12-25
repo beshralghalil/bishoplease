@@ -103,9 +103,14 @@ pub struct Judged {
 }
 
 impl Judged {
-    pub fn eval(self) -> Result<Eval, Error> {
-        let Self { fen, score, depth, moves, second } = self;
-        Ok(Eval { second, ..Eval::new(&Position::from_fen(&fen)?, score, depth, moves) })
+    pub(crate) fn new(position: &Position, eval: &Eval) -> Self {
+        let Eval { score, depth, moves, second, .. } = eval.clone();
+        Self { fen: position.fen(), score, depth, moves, second }
+    }
+
+    pub(crate) fn eval(self, position: &Position) -> Eval {
+        let Self { score, depth, moves, second, .. } = self;
+        Eval { second, ..Eval::new(position, score, depth, moves) }
     }
 }
 
@@ -117,8 +122,6 @@ pub struct Review {
     pub middlegame: u32,
     pub endgame: u32,
     pub slips: Vec<Slip>,
-    #[serde(default)]
-    pub evals: Vec<Judged>,
 }
 
 /// What your mistakes have in common.
@@ -202,14 +205,8 @@ impl Games {
             if next.line.len() > MIN_MOVES {
                 return Ok(Some(next));
             }
-            let nothing = Review {
-                accuracy: None,
-                opening: 0,
-                middlegame: 0,
-                endgame: 0,
-                slips: vec![],
-                evals: vec![],
-            };
+            let nothing =
+                Review { accuracy: None, opening: 0, middlegame: 0, endgame: 0, slips: vec![] };
             self.keep_review(next.id, &nothing)?;
         }
     }
@@ -219,16 +216,9 @@ impl Games {
         let mut connection = self.connect()?;
         let change = connection.transaction()?;
         let kept = change.execute(
-            "INSERT OR REPLACE INTO reviews (game, accuracy, opening, middlegame, endgame, evals)
-             SELECT id, ?, ?, ?, ?, ? FROM games WHERE id = ?",
-            params![
-                review.accuracy,
-                review.opening,
-                review.middlegame,
-                review.endgame,
-                serde_json::to_string(&review.evals).unwrap_or_default(),
-                game
-            ],
+            "INSERT OR REPLACE INTO reviews (game, accuracy, opening, middlegame, endgame)
+             SELECT id, ?, ?, ?, ? FROM games WHERE id = ?",
+            params![review.accuracy, review.opening, review.middlegame, review.endgame, game],
         )?;
         if kept == 0 {
             return Ok(false);
@@ -242,6 +232,22 @@ impl Games {
         }
         change.commit()?;
         Ok(true)
+    }
+
+    /// Before there was a cache, they were kept with the reviews.
+    pub(crate) fn old_evals(&self) -> Result<Vec<Judged>, Error> {
+        let connection = self.connect()?;
+        let mut evals = connection.prepare("SELECT evals FROM reviews WHERE evals IS NOT NULL")?;
+        let evals = evals.query_map([], |row| row.get::<_, String>(0))?;
+        let evals = evals.collect::<Result<Vec<_>, _>>()?;
+        let read = |text: &String| serde_json::from_str::<Vec<Judged>>(text).unwrap_or_default();
+        Ok(evals.iter().flat_map(read).collect())
+    }
+
+    pub(crate) fn forget_old_evals(&self) -> Result<(), Error> {
+        let sql = "UPDATE reviews SET evals = NULL WHERE evals IS NOT NULL";
+        self.connect()?.execute(sql, [])?;
+        Ok(())
     }
 
     pub fn patterns(&self) -> Result<Patterns, Error> {
@@ -321,7 +327,7 @@ mod tests {
     use std::ops::ControlFlow;
 
     use super::*;
-    use crate::{Kind, store::tests::games};
+    use crate::{Cache, Kind, store::tests::games};
 
     /// Ann's account with the same long game three times, and a short one.
     fn long_games() -> (tempfile::TempDir, Games, i64) {
@@ -353,14 +359,7 @@ mod tests {
     }
 
     fn review(slips: Vec<Slip>) -> Review {
-        Review {
-            accuracy: Some(80.0),
-            opening: 10,
-            middlegame: 2,
-            endgame: 0,
-            slips,
-            evals: vec![judged()],
-        }
+        Review { accuracy: Some(80.0), opening: 10, middlegame: 2, endgame: 0, slips }
     }
 
     #[test]
@@ -378,11 +377,22 @@ mod tests {
             assert!(games.keep_review(id, &review(vec![])).unwrap());
         }
         assert!(games.next_review(None).unwrap().is_none());
-        let stored = games.game(first.id).unwrap().evals.remove(0);
-        assert_eq!(stored, judged());
-        assert_eq!(stored.eval().unwrap().san, ["e4"]);
         assert_eq!(games.patterns().unwrap().games, 3);
         assert!(!games.keep_review(99, &review(vec![])).unwrap());
+    }
+
+    #[test]
+    fn old_evals_move_to_the_cache() {
+        let (folder, games, _) = long_games();
+        let id = games.next_review(None).unwrap().unwrap().id;
+        games.keep_review(id, &review(vec![])).unwrap();
+        let old = serde_json::to_string(&[judged()]).unwrap();
+        games.connect().unwrap().execute("UPDATE reviews SET evals = ?", [old]).unwrap();
+        let cache = Cache::new(folder.path().join("evals.db"));
+        cache.adopt(&games).unwrap();
+        let found = cache.find_all(&[Position::default()]).unwrap().remove(0);
+        assert_eq!(found.unwrap().san, ["e4"]);
+        assert_eq!(games.old_evals().unwrap(), []);
     }
 
     #[test]

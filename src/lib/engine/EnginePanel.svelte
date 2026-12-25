@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Ending } from '../api';
+  import type { Color, Ending } from '../api';
   import ScoreChip from '../map/ScoreChip.svelte';
-  import { moveNumber, showSan, turnOf } from '../moves/notation';
+  import { moveNumber, turnOf } from '../moves/notation';
+  import San from '../moves/San.svelte';
   import { describeEnding } from '../play/endings';
   import { settings } from '../settings/settings.svelte';
   import type { Analysis } from './analysis.svelte';
@@ -23,16 +24,16 @@
   const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
 
   /** Adds move numbers, starting from the analysed position. */
-  function numbered(fen: string, san: string[]): string[] {
+  function numbered(fen: string, line: string[]): { label: string; san: string; color: Color }[] {
     const last = moveNumber(fen);
     let number = last.color === 'black' ? last.number + 1 : last.number;
     let isWhite = turnOf(fen) === 'white';
-    return san.map((move, index) => {
-      const text = showSan(move, settings.values.notation === 'symbols');
+    return line.map((san, index) => {
+      const color = isWhite ? 'white' : 'black';
       const label = isWhite ? `${number}. ` : index === 0 ? `${number}… ` : '';
       if (!isWhite) number += 1;
       isWhite = !isWhite;
-      return label + text;
+      return { label, san, color };
     });
   }
 
@@ -96,14 +97,14 @@
             <ScoreChip score={line.score} />
           {/if}
           <span class="line">
-            {#each numbered(thinking?.fen ?? '', line.san) as text, step (step)}
+            {#each numbered(thinking?.fen ?? '', line.san) as { label, san, color }, step (step)}
               <button
                 type="button"
                 tabindex={step === 0 ? 0 : -1}
                 disabled={isThreat}
                 onclick={() => onplay(line.moves.slice(0, step + 1))}
               >
-                {text}
+                {label}<San {san} {color} />
               </button>
             {/each}
           </span>

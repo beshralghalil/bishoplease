@@ -7,6 +7,7 @@
   import { puzzles } from '../train/puzzles.svelte';
   import { themeNames } from '../train/themes';
   import { Lookup } from '../ui/lookup.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
 
   const desk = getDesk();
   const SHOWN = 3;
@@ -55,16 +56,13 @@
   {:else if totals.answer}
     <p>300,000 puzzles from real games. They work offline.</p>
     <div class="row">
-      <button
-        type="button"
-        class="primary"
-        disabled={puzzles.progress !== undefined}
-        onclick={() => puzzles.install()}
-      >
-        {puzzles.progress === undefined
-          ? 'Get the puzzles (30 MB)'
-          : `Downloading ${puzzles.progress}%`}
-      </button>
+      {#if puzzles.task}
+        <TaskBar task={puzzles.task} />
+      {:else}
+        <button type="button" class="primary" onclick={() => puzzles.install()}>
+          Get the puzzles (30 MB)
+        </button>
+      {/if}
     </div>
   {/if}
 </section>

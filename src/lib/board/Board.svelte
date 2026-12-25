@@ -192,15 +192,19 @@
     border-radius: 4px;
   }
 
-  /* On the corner of the square, but inside the board at its edges. */
+  /* On the corner of the square, next to the piece and not over it. */
   .label {
     --badge: 100%;
     position: absolute;
     z-index: 10;
-    width: 5.2%;
+    width: 4.6%;
+    aspect-ratio: 1;
     pointer-events: none;
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
-    translate: -72% -28%;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1.5px #ffffff,
+      0 2px 5px rgb(0 0 0 / 45%);
+    translate: -50% -50%;
   }
 
   .cancel,

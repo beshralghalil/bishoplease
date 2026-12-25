@@ -196,6 +196,8 @@
   }
 
   .content {
+    /* Or hidden text inside it makes the whole window scroll. */
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;

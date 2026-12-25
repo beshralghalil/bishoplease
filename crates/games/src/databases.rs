@@ -4,6 +4,7 @@ use std::{
     fs::File,
     io::{self, Read},
     ops::ControlFlow,
+    path::Path,
 };
 
 use serde::Serialize;
@@ -174,8 +175,22 @@ impl Games {
         }
     }
 
-    /// Adds a file of any size as a database. A failed import leaves nothing behind.
-    pub fn add_database(
+    /// Adds a PGN file of any size. `on_progress` gets the share that is done.
+    pub fn add_file(
+        &self,
+        path: &Path,
+        mut on_progress: impl FnMut(f64),
+    ) -> Result<Imported, Error> {
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        let (inner, done) = (File::open(path)?, Cell::new(0));
+        let size = inner.metadata()?.len().max(1);
+        self.add_database(&name, Metered { inner, done: &done }, |_| {
+            on_progress((done.get() as f64 / size as f64).min(1.0));
+        })
+    }
+
+    /// Adds games of any number as a database. A failed import leaves nothing behind.
+    fn add_database(
         &self,
         name: &str,
         pgn: impl io::Read,
@@ -232,7 +247,10 @@ mod tests {
         let games = Games::new(folder.path().join("games.db"));
         assert!(games.add_database("Empty", &b"hello"[..], |_| {}).is_err());
         assert_eq!(games.sources().unwrap(), []);
-        assert_eq!(games.add_database("Two", TWO_GAMES.as_bytes(), |_| {}).unwrap().added, 2);
+        let file = folder.path().join("Two.pgn");
+        std::fs::write(&file, TWO_GAMES).unwrap();
+        assert_eq!(games.add_file(&file, |_| {}).unwrap().added, 2);
+        assert_eq!(games.sources().unwrap()[0].name, "Two");
     }
 
     #[test]

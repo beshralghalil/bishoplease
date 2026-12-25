@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::{Error, Games};
 
 const PAGE: usize = 100;
+const ANYWHERE: &str =
+    "instr(lower(concat_ws(char(10), white, black, opening, event, played)), ?) > 0";
 
 /// Whose games to look at.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -45,6 +47,8 @@ pub struct Query {
     pub scope: Scope,
     /// Only this account or database, whatever the scope is.
     pub source: Option<i64>,
+    /// Somewhere in the players, the opening, the event or the day. Every word must be there.
+    pub text: String,
     pub player: String,
     pub event: String,
     pub opening: String,
@@ -72,6 +76,8 @@ pub struct Found {
     pub speed: String,
     pub opening: String,
     pub you: Option<String>,
+    /// Of you, if the game was reviewed.
+    pub accuracy: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -105,6 +111,9 @@ impl Games {
             add("source = ?", Box::new(source));
         }
         let contains = |text: &str| Box::new(text.trim().to_lowercase());
+        for word in query.text.split_whitespace() {
+            add(ANYWHERE, contains(word));
+        }
         if !query.player.trim().is_empty() {
             add("instr(lower(white || char(10) || black), ?) > 0", contains(&query.player));
         }
@@ -134,7 +143,8 @@ impl Games {
         let count = format!("SELECT count(*) FROM games WHERE {filter}");
         let total = connection.query_row(&count, params_from_iter(&values), |row| row.get(0))?;
         let page = format!(
-            "SELECT * FROM games WHERE {filter} ORDER BY played DESC, id DESC
+            "SELECT *, (SELECT accuracy FROM reviews WHERE game = id) AS accuracy
+             FROM games WHERE {filter} ORDER BY played DESC, id DESC
              LIMIT {PAGE} OFFSET {}",
             query.skip
         );
@@ -185,6 +195,7 @@ fn found(row: &Row<'_>) -> rusqlite::Result<Found> {
         speed: row.get("speed")?,
         opening: row.get("opening")?,
         you: row.get("you")?,
+        accuracy: row.get("accuracy")?,
     })
 }
 
@@ -200,6 +211,8 @@ mod tests {
         let any = Query::default;
         assert_eq!(count(any()), 2);
         assert_eq!(count(Query { player: " ANN".into(), ..any() }), 1);
+        assert_eq!(count(Query { text: "sicilian ANN".into(), ..any() }), 1);
+        assert_eq!(count(Query { text: "sicilian nobody".into(), ..any() }), 0);
         assert_eq!(count(Query { event: "blitz".into(), ..any() }), 1);
         assert_eq!(count(Query { opening: "sicilian".into(), ..any() }), 2);
         assert_eq!(count(Query { min_rating: Some(1500), ..any() }), 1);

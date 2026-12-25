@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
+  import type { Task } from '../ui/tasks.svelte';
 
   interface Props {
     title: string;
     about?: string;
-    /** Percent of a download that is running. */
-    progress?: number;
+    /** The download, while it is running. */
+    task?: Task;
     /** Buttons, or what state it is in. */
     children: Snippet;
   }
 
-  let { title, about, progress, children }: Props = $props();
+  let { title, about, task, children }: Props = $props();
 </script>
 
 <li>
@@ -18,9 +20,8 @@
     <b>{title}</b>
     {#if about}<p class="muted">{about}</p>{/if}
   </div>
-  {#if progress !== undefined}
-    <progress max="100" value={progress} aria-label="Downloading {title}"></progress>
-    <span class="numbers">{progress}%</span>
+  {#if task}
+    <div class="bar"><TaskBar {task} /></div>
   {:else}
     {@render children()}
   {/if}
@@ -45,8 +46,7 @@
     font-size: 0.875rem;
   }
 
-  progress {
-    width: 140px;
-    accent-color: var(--accent);
+  .bar {
+    flex: 0 1 260px;
   }
 </style>

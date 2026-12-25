@@ -49,7 +49,14 @@
         setting.area === area &&
         matches(query, area, setting.label, 'help' in setting ? setting.help : undefined),
     );
+  let cached = $state<number>();
+  const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
+  void measure();
+  const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
   const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
+
+  const megabytes = (bytes = 0) =>
+    `${(bytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`;
 
   async function resetAll() {
     settings.reset(DEFINITIONS.map(({ key }) => key));
@@ -90,11 +97,27 @@
         {#if name === ENGINES}
           {#if query}<h3>{name}</h3>{/if}
           <EngineSettings {analysis} {query} onmore={onengines} />
-        {:else if definitions.length || (name === 'General' && isFolderShown)}
+        {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
           {#if query}<h3>{name}</h3>{/if}
           {#each definitions as definition (definition.key)}
             <SettingField {definition} />
           {/each}
+          {#if name === 'Your games' && isCacheShown}
+            <Field
+              id="clear-reviews"
+              label="Space used by reviews"
+              help="{megabytes(cached)}. Your games and mistakes stay when you clear it."
+            >
+              <button
+                type="button"
+                id="clear-reviews"
+                disabled={!cached}
+                onclick={() => notices.attempt(api.clearCache).then(measure)}
+              >
+                Clear
+              </button>
+            </Field>
+          {/if}
           {#if name === 'General' && isFolderShown}
             <Field
               id="games-folder"

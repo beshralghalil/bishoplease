@@ -1,6 +1,6 @@
 use std::ops::ControlFlow;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Error, Games, Imported, Kind, Source};
 
@@ -15,11 +15,26 @@ pub enum Site {
     ChessCom,
 }
 
+/// How far the reading of an account is.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Reading {
+    pub games: usize,
+    /// The share that is done, from 0 to 1, if the site says how much there is.
+    pub done: Option<f64>,
+}
+
 #[derive(Deserialize)]
 struct Player {
     username: String,
+    /// Only Lichess has it.
+    count: Option<Count>,
     #[serde(default)]
     disabled: bool,
+}
+
+#[derive(Deserialize)]
+struct Count {
+    all: usize,
 }
 
 impl Site {
@@ -53,13 +68,12 @@ impl Site {
     }
 
     /// Adds the games played since last time, or the newest `first` games the first time.
-    /// `on_progress` gets the number of games so far and can stop it.
     pub fn sync(
         self,
         games: &Games,
         source: &Source,
         first: usize,
-        on_progress: impl FnMut(usize) -> ControlFlow<()>,
+        on_progress: impl FnMut(Reading),
     ) -> Result<usize, Error> {
         // Without a finished first time, start over. Known games are left out anyway.
         let since = if source.synced.is_some() { games.newest(source.id)? } else { None };
@@ -77,17 +91,28 @@ fn lichess(
     source: &Source,
     since: Option<i64>,
     first: usize,
-    on_progress: impl FnMut(usize) -> ControlFlow<()>,
+    mut on_progress: impl FnMut(Reading),
 ) -> Result<usize, Error> {
-    let range = match since {
-        Some(time) => format!("since={}", time * 1000),
-        None => format!("max={first}"),
+    let (range, expected) = match since {
+        Some(time) => (format!("since={}", time * 1000), None),
+        None => {
+            let player =
+                net::json::<Player>(&format!("https://lichess.org/api/user/{}", source.name));
+            let count = player.ok().and_then(|player| player.count);
+            (format!("max={first}"), count.map(|count| count.all.min(first)))
+        }
     };
     let url = format!(
         "https://lichess.org/api/games/user/{}?{range}&perfType={LICHESS_SPEEDS}&opening=true&clocks=true",
         source.name
     );
-    Ok(games.import(source.id, net::stream(&url, PGN)?, on_progress)?.added)
+    let done = games.import(source.id, net::stream(&url, PGN)?, |games| {
+        // Variants are counted but not read, so it can end early.
+        let done = expected.map(|expected| (games as f64 / expected.max(1) as f64).min(1.0));
+        on_progress(Reading { games, done });
+        ControlFlow::Continue(())
+    })?;
+    Ok(done.added)
 }
 
 /// Chess.com has one file for each month.
@@ -96,7 +121,7 @@ fn chess_com(
     source: &Source,
     since: Option<i64>,
     first: usize,
-    mut on_progress: impl FnMut(usize) -> ControlFlow<()>,
+    mut on_progress: impl FnMut(Reading),
 ) -> Result<usize, Error> {
     #[derive(Deserialize)]
     struct Archives {
@@ -106,32 +131,39 @@ fn chess_com(
     let Archives { archives } = net::json(&format!("{player}/games/archives"))?;
     let oldest = since.map(month);
 
+    let months: Vec<_> = archives
+        .iter()
+        .rev()
+        .filter_map(|archive| month_of(archive))
+        .take_while(|month| oldest.as_ref().is_none_or(|oldest| month >= oldest))
+        .collect();
+
     let mut total = Imported::default();
-    for archive in archives.iter().rev() {
-        let mut parts = archive.rsplit('/');
-        let (Some(month), Some(year)) = (parts.next(), parts.next()) else { continue };
-        let is_number = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
-        if !is_number(month) || !is_number(year) {
-            continue;
-        }
-        let name = format!("{year}/{month}");
-        if oldest.as_ref().is_some_and(|oldest| name < *oldest) {
-            break;
-        }
-        let pgn = net::stream(&format!("{player}/games/{name}/pgn"), PGN)?;
-        let mut stopped = false;
+    for (index, month) in months.iter().enumerate() {
+        let pgn = net::stream(&format!("{player}/games/{month}/pgn"), PGN)?;
+        let by_month = index as f64 / months.len() as f64;
         let done = games.import(source.id, pgn, |read| {
-            let flow = on_progress(total.read + read);
-            stopped = flow.is_break();
-            flow
+            let games = total.read + read;
+            // The first time it ends with the months or with enough games.
+            let by_games = if oldest.is_none() { games as f64 / first.max(1) as f64 } else { 0.0 };
+            on_progress(Reading { games, done: Some(by_month.max(by_games).min(1.0)) });
+            ControlFlow::Continue(())
         })?;
         total.read += done.read;
         total.added += done.added;
-        if stopped || (oldest.is_none() && total.read >= first) {
+        if oldest.is_none() && total.read >= first {
             break;
         }
     }
     Ok(total.added)
+}
+
+/// `2026/12` from the end of an address.
+fn month_of(archive: &str) -> Option<String> {
+    let mut parts = archive.rsplit('/');
+    let (month, year) = (parts.next()?, parts.next()?);
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    (is_number(month) && is_number(year)).then(|| format!("{year}/{month}"))
 }
 
 /// `2026/12` for seconds since 1970.
@@ -165,6 +197,12 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_month_from_an_address() {
+        assert_eq!(month_of("https://x/games/2026/12").as_deref(), Some("2026/12"));
+        assert_eq!(month_of("https://x/games/2026/../me"), None);
+    }
+
+    #[test]
     fn refuses_names_that_change_the_address() {
         for name in ["", "a/b", "a?b", "../x", "a b"] {
             assert!(matches!(Site::Lichess.find(name), Err(Error::NoSuchPlayer(_))), "{name}");
@@ -180,10 +218,13 @@ mod tests {
             let site = Site::of(kind).unwrap();
             let id = games.add_source(kind, &site.find(name).unwrap(), None).unwrap();
             let source = || games.sources().unwrap().into_iter().find(|s| s.id == id).unwrap();
-            let go_on = |_| ControlFlow::Continue(());
-            assert!(site.sync(&games, &source(), 20, go_on).unwrap() > 5, "{name}");
+            let last = std::cell::Cell::new(None);
+            let mut go_on = |reading: Reading| last.set(reading.done);
+            assert!(site.sync(&games, &source(), 20, &mut go_on).unwrap() > 5, "{name}");
+            let first = last.get();
             // The second time there is little or nothing new.
-            assert!(site.sync(&games, &source(), 20, go_on).unwrap() < 5, "{name}");
+            assert!(site.sync(&games, &source(), 20, &mut go_on).unwrap() < 5, "{name}");
+            assert_eq!(first, Some(1.0), "{name}");
         }
         assert!(games.profile(crate::Period::All, "").unwrap().total.won > 0);
         assert!(matches!(Site::ChessCom.find("a-b-c-d-e-f-0"), Err(Error::NoSuchPlayer(_))));

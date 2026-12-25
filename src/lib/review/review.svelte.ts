@@ -65,7 +65,7 @@ export class Review {
   }
 
   /** Judges every move of the game. Returns whether it got to the end. */
-  async run(): Promise<boolean> {
+  async run(isFresh = false): Promise<boolean> {
     const run = ++this.#run;
     const { session } = this.#study;
     const line = this.#line;
@@ -73,7 +73,7 @@ export class Review {
     this.progress = { done: 0, total: line.length };
     const isDone = await notices.attempt(async () => {
       for (const [index, node] of line.entries()) {
-        const found = await api.evaluate(node.fen, settings.values.reportTime);
+        const found = await api.evaluate(node.fen, settings.values.reportTime, isFresh);
         if (!isWanted()) return false;
         if (found) this.#study.recordEval(node.fen, found);
         this.progress = { done: index + 1, total: line.length };

@@ -2,6 +2,8 @@
   import * as api from '../api';
   import type { EngineOffer } from '../api';
   import { notices } from '../ui/notices.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
+  import { tasks } from '../ui/tasks.svelte';
   import type { Analysis } from './analysis.svelte';
 
   interface Props {
@@ -15,7 +17,7 @@
 
   let { analysis, onlyBest = false, isInstalledHidden = false, ondone }: Props = $props();
 
-  let installing = $state<{ id: string; done: number }>();
+  const installing = $derived(tasks.of('engine'));
 
   const isInstalled = (id: string) => analysis.list?.engines.some((engine) => engine.id === id);
   const offers = $derived(
@@ -25,12 +27,12 @@
   );
 
   async function install({ id, name }: EngineOffer) {
-    installing = { id, done: 0 };
-    const installed = await notices.attempt(async () => {
-      await api.installEngine(id, (done) => (installing = { id, done }));
-      return true;
-    });
-    installing = undefined;
+    const installed = await notices.attempt(() =>
+      tasks.run('engine', name, async (report) => {
+        await api.installEngine(id, report);
+        return true;
+      }),
+    );
     if (installed) await finish(`${name} is ready.`);
   }
 
@@ -49,14 +51,16 @@
 
 <ul>
   {#each offers as offer (offer.id)}
-    {const isBusy = $derived(installing?.id === offer.id)}
+    {const isBusy = $derived(installing?.title === offer.name)}
     <li>
       <div>
         <strong>{offer.name}</strong>
         <p class="muted">{offer.about} Licence: {offer.license}.</p>
       </div>
       {#if isBusy}
-        <progress value={installing?.done} aria-label="Installing {offer.name}"></progress>
+        <div class="bar">
+          {#if installing}<TaskBar task={installing} />{/if}
+        </div>
       {:else if isInstalled(offer.id)}
         <span class="muted">Installed</span>
       {:else}
@@ -96,13 +100,12 @@
     border-top: 1px solid var(--border);
   }
 
-  button,
-  progress {
+  button {
     flex: none;
   }
 
-  progress {
-    width: 120px;
+  .bar {
+    flex: 0 0 170px;
   }
 
   p {

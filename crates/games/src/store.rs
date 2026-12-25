@@ -13,10 +13,12 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, reviews::Judged};
+use crate::Error;
 
 /// Games written in one step. More is faster but needs more memory.
 const BATCH: usize = 5_000;
+/// Games between two reports of progress.
+const TOLD: usize = 20;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
 const STEPS: [&str; 3] = [
@@ -163,8 +165,6 @@ pub struct StoredGame {
     pub pgn: String,
     /// The file it was saved to when it was opened before.
     pub saved: Option<String>,
-    /// What the engine said when it reviewed the game.
-    pub evals: Vec<Judged>,
 }
 
 /// The database file. Opens a connection for each task, so a long import never blocks a search.
@@ -315,7 +315,7 @@ impl Games {
                     }
                 }
             }
-            if done.read.is_multiple_of(100) {
+            if done.read.is_multiple_of(TOLD) {
                 on_progress(done.read)
             } else {
                 ControlFlow::Continue(())
@@ -330,14 +330,10 @@ impl Games {
 
     pub fn game(&self, id: i64) -> Result<StoredGame, Error> {
         let sql = "SELECT white, black, white_elo, black_elo, event, played, result, opening, link,
-                   fen, moves, saved, control, clocks,
-                   (SELECT evals FROM reviews WHERE game = id) AS evals
+                   fen, moves, saved, control, clocks
                    FROM games WHERE id = ?";
         let game = self.connect()?.query_row(sql, [id], |row| {
-            let evals = row.get::<_, Option<String>>("evals")?;
-            let evals = evals.and_then(|evals| serde_json::from_str(&evals).ok());
-            let (pgn, saved) = (to_pgn(row)?, row.get("saved")?);
-            Ok(StoredGame { pgn, saved, evals: evals.unwrap_or_default() })
+            Ok(StoredGame { pgn: to_pgn(row)?, saved: row.get("saved")? })
         });
         game.optional()?.ok_or(Error::NoSuchGame)
     }

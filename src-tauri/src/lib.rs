@@ -18,7 +18,7 @@ use collection::Syncing;
 use config::Configuration;
 use engines::Engines;
 use people::People;
-use review::Judges;
+use review::{Judges, Keeping};
 use workspace::Workspace;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -34,6 +34,7 @@ pub fn run() {
         .manage(Engines::default())
         .manage(Opponent::default())
         .manage(Judges::default())
+        .manage(Keeping::default())
         .manage(People::default())
         .manage(Syncing::default())
         .setup(|app| {
@@ -89,6 +90,9 @@ pub fn run() {
             review::evaluate,
             review::judge_position,
             review::stop_judge,
+            review::limit_cache,
+            review::cache_size,
+            review::clear_cache,
             review::play_line,
             review::try_move,
             collection::list_sources,

@@ -172,7 +172,7 @@
       </GameList>
     {:else}
       <p class="muted">
-        {collection.syncing === undefined ? 'No lost games. Well played.' : 'Getting your games…'}
+        {collection.syncing ? 'Getting your games…' : 'No lost games. Well played.'}
       </p>
     {/if}
   </section>

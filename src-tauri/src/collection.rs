@@ -1,13 +1,10 @@
 //! Games in bulk: linked accounts and downloaded databases.
 
-use std::{
-    fs::File,
-    ops::ControlFlow,
-    sync::{Mutex, TryLockError},
-};
+use std::sync::{Mutex, TryLockError};
 
 use games::{
-    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Scope, Site, Source,
+    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Reading, Scope, Site,
+    Source,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
@@ -24,6 +21,14 @@ pub struct Synced {
     added: usize,
     /// One account can fail while the others work.
     problems: Vec<String>,
+}
+
+/// About one account.
+#[derive(Clone, Serialize)]
+pub struct Progress {
+    source: i64,
+    #[serde(flatten)]
+    reading: Reading,
 }
 
 pub fn games(app: &AppHandle) -> Result<Games, Error> {
@@ -90,7 +95,7 @@ pub fn sync_accounts(
     app: AppHandle,
     syncing: State<'_, Syncing>,
     first: usize,
-    on_progress: Channel<usize>,
+    on_progress: Channel<Progress>,
 ) -> Result<Option<Synced>, Error> {
     let _running = match syncing.0.try_lock() {
         Err(TryLockError::WouldBlock) => return Ok(None),
@@ -101,10 +106,11 @@ pub fn sync_accounts(
     let mut done = Synced::default();
     for source in games.sources()? {
         let Some(site) = Site::of(source.kind) else { continue };
-        let result = site.sync(&games, &source, first, |read| {
-            let _ = on_progress.send(read);
-            ControlFlow::Continue(())
-        });
+        let tell = |reading| {
+            let _ = on_progress.send(Progress { source: source.id, reading });
+        };
+        tell(Reading { games: 0, done: None });
+        let result = site.sync(&games, &source, first, tell);
         match result {
             Ok(added) => done.added += added,
             Err(error) => done.problems.push(format!("{}: {error}", source.name)),
@@ -125,27 +131,27 @@ pub fn install_database(
     id: &str,
     on_progress: Channel<f64>,
 ) -> Result<usize, Error> {
+    Ok(games(&app)?.install(id, by_percent(on_progress))?.added)
+}
+
+/// A large import has news thousands of times.
+fn by_percent(channel: Channel<f64>) -> impl FnMut(f64) {
     let mut last = 0.0;
-    let done = games(&app)?.install(id, |done| {
+    move |done| {
         if done - last >= 0.01 {
             last = done;
-            let _ = on_progress.send(done);
+            let _ = channel.send(done);
         }
-    })?;
-    Ok(done.added)
+    }
 }
 
 /// Lets the person pick a PGN file of any size and adds it as a database.
 #[tauri::command(async)]
-pub fn import_database(app: AppHandle, on_progress: Channel<usize>) -> Result<usize, Error> {
+pub fn import_database(app: AppHandle, on_progress: Channel<f64>) -> Result<usize, Error> {
     let picked = app.dialog().file().add_filter("Chess games", &["pgn"]).blocking_pick_file();
     let Some(picked) = picked else { return Ok(0) };
     let path = picked.into_path().map_err(|_| Error::File)?;
-    let name = path.file_stem().unwrap_or_default().to_string_lossy();
-    let done = games(&app)?.add_database(&name, File::open(&path)?, |read| {
-        let _ = on_progress.send(read);
-    })?;
-    Ok(done.added)
+    Ok(games(&app)?.add_file(&path, by_percent(on_progress))?.added)
 }
 
 #[tauri::command(async)]

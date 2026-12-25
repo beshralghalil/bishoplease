@@ -103,7 +103,7 @@
     </div>
   {:else if found.answer}
     <p class="muted">
-      {collection.syncing === undefined ? 'No games in this period.' : 'Getting your games…'}
+      {collection.syncing ? 'Getting your games…' : 'No games in this period.'}
     </p>
     <p><button type="button" onclick={() => desk.go('games')}>Go to your games</button></p>
   {/if}

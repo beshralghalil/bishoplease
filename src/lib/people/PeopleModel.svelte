@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TaskBar from '../ui/TaskBar.svelte';
   import { people } from './people.svelte';
 </script>
 
@@ -8,11 +9,13 @@
       The model of people is a small network that learned from millions of games. It plays like
       people of any rating, and knows what they would find.
     </p>
-    <button type="button" disabled={people.progress !== undefined} onclick={() => people.install()}>
-      {people.progress === undefined
-        ? 'Get the model of people (21 MB)'
-        : `Downloading ${people.progress}%`}
-    </button>
+    {#if people.task}
+      <TaskBar task={people.task} />
+    {:else}
+      <button type="button" onclick={() => people.install()}>
+        Get the model of people (21 MB)
+      </button>
+    {/if}
     <p class="muted">Maia-3 by the University of Toronto, AGPL-3.0. Works offline after that.</p>
   </div>
 {/if}

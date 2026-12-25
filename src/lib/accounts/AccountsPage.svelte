@@ -17,9 +17,7 @@
         disabled={collection.syncing !== undefined}
         onclick={() => collection.sync()}
       >
-        {collection.syncing === undefined
-          ? 'Get new games'
-          : `Getting games${collection.syncing ? `: ${collection.syncing.toLocaleString()}` : ''}…`}
+        {collection.syncing ? 'Getting games…' : 'Get new games'}
       </button>
     {/if}
   </header>

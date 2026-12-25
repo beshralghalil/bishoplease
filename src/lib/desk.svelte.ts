@@ -54,6 +54,9 @@ export class Desk {
     this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
 
+  /** The open game came from an account or a database. */
+  readonly isCollected = $derived(!this.study.name && this.study.nodes.size > 1);
+
   /** The first key move after the one you are at. */
   readonly nextMoment = $derived.by(() => {
     const { moves, moments } = this.review.report;
@@ -211,7 +214,7 @@ export class Desk {
     this.show('report');
     if (this.review.isComplete && !isNew) return true;
     if (!this.analysis.active) this.dialog = 'setup';
-    else if (!this.review.isEmpty) return this.review.run();
+    else if (!this.review.isEmpty) return this.review.run(isNew);
     return false;
   }
 

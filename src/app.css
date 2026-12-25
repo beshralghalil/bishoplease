@@ -27,6 +27,7 @@
   --on-white-side: #24221f;
   --black-side: #2b2926;
   --on-black-side: #ffffff;
+  --black-piece: light-dark(#2b2926, #9a958d);
   --even-side: light-dark(oklch(89% var(--tint) var(--hue)), oklch(42% var(--tint) var(--hue)));
 
   font:
@@ -54,6 +55,8 @@
 body {
   height: 100dvh;
   margin: 0;
+  /* Every page scrolls inside. */
+  overflow: clip;
 }
 
 h1,
@@ -178,6 +181,37 @@ button.link {
 
 .numbers {
   font-variant-numeric: tabular-nums;
+}
+
+progress {
+  height: 8px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border);
+  border: 0;
+  border-radius: 4px;
+}
+
+progress::-webkit-progress-bar {
+  background: none;
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 4px;
+  transition: inline-size 0.3s;
+}
+
+progress:indeterminate {
+  background: linear-gradient(90deg, transparent 0 50%, var(--accent) 50% 75%, transparent 75%) 0
+    0 / 200% 100% var(--border);
+  animation: pass 1.4s linear infinite;
+}
+
+@keyframes pass {
+  from {
+    background-position: 200% 0;
+  }
 }
 
 .visually-hidden {

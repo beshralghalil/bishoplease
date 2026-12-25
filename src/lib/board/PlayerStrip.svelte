@@ -2,6 +2,7 @@
   import type { Color } from '../api';
   import { formatTime } from '../play/clock';
   import { settings } from '../settings/settings.svelte';
+  import PieceIcon from './PieceIcon.svelte';
   import { captured } from './material';
 
   interface Props {
@@ -14,7 +15,7 @@
   let { name, side, fen, time }: Props = $props();
 
   const taken = $derived(captured(fen, side));
-  const enemy = $derived(side === 'white' ? 'b' : 'w');
+  const enemy = $derived(side === 'white' ? 'black' : 'white');
 </script>
 
 <div class="strip">
@@ -22,10 +23,9 @@
   {#if settings.values.captured}
     <span class="captured" role="img" aria-label="{taken.pieces.length} pieces captured">
       {#each taken.pieces as piece, index (index)}
-        <i
-          class={{ first: piece !== taken.pieces[index - 1] }}
-          style:background-image="var(--piece-{enemy}{piece.toUpperCase()})"
-        ></i>
+        <span class={{ first: piece !== taken.pieces[index - 1] }}>
+          <PieceIcon letter={piece.toUpperCase()} color={enemy} />
+        </span>
       {/each}
     </span>
     {#if taken.lead}<span class="muted numbers">+{taken.lead}</span>{/if}
@@ -57,15 +57,14 @@
     padding-left: 8px;
   }
 
-  i {
-    width: 20px;
-    height: 20px;
-    margin-left: -11px;
-    background-size: cover;
+  .captured span {
+    --piece-size: 20px;
+    display: flex;
+    margin-left: -8px;
   }
 
-  i.first {
-    margin-left: -4px;
+  .captured .first {
+    margin-left: 1px;
   }
 
   .clock {

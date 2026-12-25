@@ -1,18 +1,76 @@
 //! The engine that judges moves for game reports. Separate from the one that analyses, so
 //! looking around in a game does not disturb a report.
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{
+    Mutex, MutexGuard, PoisonError,
+    atomic::{AtomicBool, Ordering},
+};
 
 use chess::{Eval, Played, Position, Score};
 use engine::{Analyst, Limit, Search};
-use tauri::{AppHandle, State};
+use games::{Cache, Limits};
+use tauri::{AppHandle, Manager, State};
 
-use crate::{engines, error::Error, workspace::Workspace};
+use crate::{collection, engines, error::Error, workspace::Workspace};
 
 const TIME: std::ops::RangeInclusive<u32> = 50..=60_000;
 
 #[derive(Default)]
 pub struct Judge(Mutex<Option<Analyst>>);
+
+/// Whether answers are kept for the next time.
+pub struct Keeping(AtomicBool);
+
+impl Default for Keeping {
+    fn default() -> Self {
+        Self(AtomicBool::new(true))
+    }
+}
+
+/// `None` while nothing is kept.
+fn cache(app: &AppHandle) -> Result<Option<Cache>, Error> {
+    let is_on = app.state::<Keeping>().0.load(Ordering::Relaxed);
+    Ok(if is_on { Some(cache_file(app)?) } else { None })
+}
+
+fn cache_file(app: &AppHandle) -> Result<Cache, Error> {
+    Ok(Cache::new(app.path().app_data_dir()?.join("evals.db")))
+}
+
+/// What needs no engine: `Some(None)` after checkmate, and a draw.
+fn settled(position: &Position) -> Option<Option<Eval>> {
+    match position.ending()? {
+        "whiteMates" | "blackMates" => Some(None),
+        _ => Some(Some(Eval::new(position, Score::Centipawns(0), 0, Vec::new()))),
+    }
+}
+
+/// What is known about these positions without asking an engine.
+pub fn known(app: &AppHandle, positions: &[Position]) -> Result<Vec<Option<Eval>>, Error> {
+    let Some(cache) = cache(app)? else { return Ok(vec![None; positions.len()]) };
+    let found = cache.find_all(positions)?.into_iter().zip(positions);
+    Ok(found.map(|(eval, position)| eval.or_else(|| settled(position).flatten())).collect())
+}
+
+/// Sets how long and how much to keep, and drops the rest. No days means to keep nothing.
+#[tauri::command(async)]
+pub fn limit_cache(app: AppHandle, days: u32, megabytes: u32) -> Result<(), Error> {
+    app.state::<Keeping>().0.store(days > 0, Ordering::Relaxed);
+    let cache = cache_file(&app)?;
+    cache.adopt(&collection::games(&app)?)?;
+    Ok(cache.clean(Limits { days, megabytes })?)
+}
+
+/// In bytes.
+#[tauri::command(async)]
+pub fn cache_size(app: AppHandle) -> Result<u64, Error> {
+    Ok(cache_file(&app)?.size()?)
+}
+
+#[tauri::command(async)]
+pub fn clear_cache(app: AppHandle) -> Result<(), Error> {
+    Ok(cache_file(&app)?.clear()?)
+}
 
 /// One for what you are waiting for, and one that works in the background.
 #[derive(Default)]
@@ -41,30 +99,36 @@ impl Judge {
         *self.analyst() = None;
     }
 
-    /// `None` after checkmate, which needs no judge. The background gets one thread, so the
-    /// computer stays free for you.
+    /// `None` after checkmate. A fresh answer does not come from the cache. The background gets
+    /// one thread, so the computer stays free for you.
     fn ask(
         &self,
         app: &AppHandle,
         position: &Position,
         milliseconds: u32,
         background: bool,
+        fresh: bool,
     ) -> Result<Option<Eval>, Error> {
-        match position.ending() {
-            Some("whiteMates" | "blackMates") => return Ok(None),
-            Some(_) => return Ok(Some(Eval::new(position, Score::Centipawns(0), 0, Vec::new()))),
-            None => {}
+        if let Some(eval) = settled(position) {
+            return Ok(eval);
+        }
+        let milliseconds = milliseconds.clamp(*TIME.start(), *TIME.end());
+        let (engine, cache) = (engines::find(app, None)?, cache(app)?);
+        if let (Some(cache), false) = (&cache, fresh)
+            && let Some(eval) = cache.find(position, &engine.name, milliseconds)?
+        {
+            return Ok(Some(eval));
         }
         let mut analyst = self.analyst();
         if analyst.is_none() {
-            let mut config = engines::launch(&engines::find(app, None)?);
+            let mut config = engines::launch(&engine);
             let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
             config.options.retain(|(name, _)| !is_extra(name));
             // The second line tells whether there was only one good move.
             config.options.push(("MultiPV".into(), "2".into()));
             *analyst = Some(Analyst::start(&config)?);
         }
-        let limit = Limit::Milliseconds(milliseconds.clamp(*TIME.start(), *TIME.end()));
+        let limit = Limit::Milliseconds(milliseconds);
         let search = Search { fen: position.fen(), limit };
         let answer = analyst.as_ref().ok_or(Error::NoEngine)?.ask(search);
         if answer.is_err() {
@@ -75,10 +139,14 @@ impl Judge {
         let mut lines = lines.into_iter();
         let best = lines.next();
         let second = lines.next().map(|line| engines::translate_score(position, line.score));
-        Ok(best.map(|best| {
+        let eval = best.map(|best| {
             let score = engines::translate_score(position, best.score);
             Eval { second, ..Eval::new(position, score, best.depth, best.moves) }
-        }))
+        });
+        if let (Some(cache), Some(eval)) = (&cache, &eval) {
+            cache.keep(position, &engine.name, milliseconds, eval)?;
+        }
+        Ok(eval)
     }
 }
 
@@ -90,8 +158,10 @@ pub fn evaluate(
     workspace: State<'_, Workspace>,
     fen: &str,
     milliseconds: u32,
+    fresh: bool,
 ) -> Result<Option<Eval>, Error> {
-    let eval = judges.front.ask(&app, &Position::from_fen(fen)?, milliseconds, false)?;
+    let position = Position::from_fen(fen)?;
+    let eval = judges.front.ask(&app, &position, milliseconds, false, fresh)?;
     if let Some(eval) = &eval {
         workspace.record(fen, eval.clone());
     }
@@ -108,7 +178,7 @@ pub fn judge_position(
     background: bool,
 ) -> Result<Option<Eval>, Error> {
     let position = Position::from_fen(fen)?;
-    judges.pick(background).ask(&app, &position, milliseconds, background)
+    judges.pick(background).ask(&app, &position, milliseconds, background, false)
 }
 
 #[tauri::command(async)]

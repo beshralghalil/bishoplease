@@ -4,6 +4,7 @@
   import { collection, SITES } from '../games/collection.svelte';
   import { getDesk } from '../desk.svelte';
   import IconButton from '../ui/IconButton.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
   import LinkAccount from './LinkAccount.svelte';
 
   let { person }: { person: Person } = $props();
@@ -76,9 +77,7 @@
         <div class="account">
           <b>{name}</b>
           <span class="muted">{kind === 'database' ? '' : SITES[kind]}</span>
-          {#if !games && collection.syncing !== undefined}
-            <span class="muted">Getting games…</span>
-          {:else}
+          {#if games || !collection.syncing}
             <button
               type="button"
               class="link numbers"
@@ -99,6 +98,11 @@
             />
           {/if}
         </div>
+        {#if collection.syncing && collection.reading === id}
+          <TaskBar task={collection.syncing} />
+        {:else if collection.syncing && !games}
+          <p class="muted">Waiting for its turn…</p>
+        {/if}
         {#if ratings.length}
           <dl class="numbers">
             {#each ratings as { speed, rating } (speed)}

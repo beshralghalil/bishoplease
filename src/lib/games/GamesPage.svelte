@@ -3,6 +3,7 @@
   import type { SavedGame, Source } from '../api';
   import { getDesk } from '../desk.svelte';
   import IconButton from '../ui/IconButton.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
   import { notices } from '../ui/notices.svelte';
   import { collection, SITES } from './collection.svelte';
   import FoundGames from './FoundGames.svelte';
@@ -153,11 +154,7 @@
           />
         {/if}
       </h2>
-      {#if collection.syncing !== undefined}
-        <p class="muted" role="status">
-          Getting games{collection.syncing ? `: ${collection.syncing.toLocaleString()}` : ''}…
-        </p>
-      {/if}
+      {#if collection.syncing}<TaskBar task={collection.syncing} isTitled />{/if}
       {#each collection.problems as problem (problem)}<p class="problem">{problem}</p>{/each}
       <ul>{@render sourceList(collection.accounts, 'accounts')}</ul>
       <button type="button" class="link" onclick={() => desk.go('accounts')}>
@@ -166,12 +163,7 @@
 
       <h2>Databases</h2>
       <ul>{@render sourceList(collection.databases, 'databases')}</ul>
-      {#if collection.adding}
-        <p class="muted" role="status">
-          Adding {collection.adding.name}
-          {collection.adding.progress}
-        </p>
-      {/if}
+      {#if collection.adding}<TaskBar task={collection.adding} isTitled />{/if}
       <button type="button" class="link" onclick={() => desk.download('databases')}>
         Add a database
       </button>

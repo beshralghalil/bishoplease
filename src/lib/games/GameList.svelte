@@ -25,6 +25,11 @@
             {[game.opening, game.event, game.speed].filter(Boolean).slice(0, 2).join(', ')}
           </span>
         </span>
+        {#if game.accuracy !== null}
+          <span class="accuracy numbers" title="Your accuracy">
+            {Math.round(game.accuracy)}%<span class="visually-hidden"> accuracy</span>
+          </span>
+        {/if}
         <span class="muted day">{showDay(game.played)}</span>
       </button>
       {@render actions?.(game)}
@@ -41,6 +46,8 @@
   }
 
   li > button:first-child {
+    /* Holds the hidden text. */
+    position: relative;
     display: flex;
     flex: 1;
     gap: 12px;
@@ -84,6 +91,15 @@
 
   .muted {
     font-size: 0.875rem;
+  }
+
+  .accuracy {
+    flex: none;
+    padding: 1px 8px;
+    font-size: 0.875rem;
+    font-weight: 650;
+    background: var(--accent-soft);
+    border-radius: 999px;
   }
 
   .day {

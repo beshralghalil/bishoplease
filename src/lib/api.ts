@@ -176,17 +176,27 @@ export interface Person {
   active: boolean;
 }
 
+/** How far an account is. */
+export interface Reading {
+  source: number;
+  games: number;
+  /** From 0 to 1, if the site says how much there is. */
+  done: number | null;
+}
+
 export interface GameQuery {
   scope: Scope;
   source?: number;
-  player: string;
-  event: string;
-  opening: string;
+  /** Words to find anywhere: players, opening, event or day. */
+  text?: string;
+  player?: string;
+  event?: string;
+  opening?: string;
   minRating?: number;
   outcome?: 'white' | 'black' | 'draw' | 'won' | 'lost';
   /** Games that reached this position. */
   fen?: string;
-  skip: number;
+  skip?: number;
 }
 
 export type Scope = 'all' | 'accounts' | 'databases';
@@ -205,6 +215,8 @@ export interface FoundGame {
   speed: string;
   opening: string;
   you: Color | null;
+  /** Yours, if the game was reviewed. */
+  accuracy: number | null;
 }
 
 /** A move people played in a position, and how their games ended. */
@@ -383,19 +395,9 @@ export interface Slip {
   reason: Reason;
 }
 
-/** What the engine said about a position, as the database keeps it. */
-export interface Judged {
-  fen: string;
-  s: Score;
-  d: number;
-  m: string[];
-  n: Score | null;
-}
-
 export interface GameReview extends Record<Phase, number> {
   accuracy: number | undefined;
   slips: Slip[];
-  evals: Judged[];
 }
 
 /** Answers on one day. */
@@ -478,13 +480,19 @@ export const botMove = (fen: string, milliseconds: number) =>
   invoke<string | null>('bot_move', { fen, milliseconds });
 export const stopBot = () => invoke<void>('stop_bot');
 
-/** Judges a position of the open game. Nothing after checkmate. */
-export const evaluate = (fen: string, milliseconds: number) =>
-  invoke<Eval | null>('evaluate', { fen, milliseconds });
+/** Judges a position of the open game. Nothing after checkmate. Fresh ones ask the engine again. */
+export const evaluate = (fen: string, milliseconds: number, fresh = false) =>
+  invoke<Eval | null>('evaluate', { fen, milliseconds, fresh });
 /** Judges any position. In the background it uses little of the computer. */
 export const judgePosition = (fen: string, milliseconds: number, background: boolean) =>
   invoke<Eval | null>('judge_position', { fen, milliseconds, background });
 export const stopJudge = (background = false) => invoke<void>('stop_judge', { background });
+/** Drops engine answers that are older or do not fit. No days keeps nothing. */
+export const limitCache = (days: number, megabytes: number) =>
+  invoke<void>('limit_cache', { days, megabytes });
+/** In bytes. */
+export const cacheSize = () => invoke<number>('cache_size');
+export const clearCache = () => invoke<void>('clear_cache');
 export const playLine = (fen: string, moves: string[]) =>
   invoke<Played[]>('play_line', { fen, moves });
 
@@ -504,7 +512,7 @@ export const linkAccount = (person: number, kind: Source['kind'], name: string) 
   invoke<void>('link_account', { person, kind, name });
 export const removeSource = (id: number) => invoke<void>('remove_source', { id });
 /** Returns nothing if it was already running. */
-export const syncAccounts = (first: number, onProgress: (games: number) => void) =>
+export const syncAccounts = (first: number, onProgress: (reading: Reading) => void) =>
   invoke<{ added: number; problems: string[] } | null>('sync_accounts', {
     first,
     onProgress: new Channel(onProgress),
@@ -512,7 +520,7 @@ export const syncAccounts = (first: number, onProgress: (games: number) => void)
 export const databaseOffers = () => invoke<DatabaseOffer[]>('database_offers');
 export const installDatabase = (id: string, onProgress: (done: number) => void) =>
   invoke<number>('install_database', { id, onProgress: new Channel(onProgress) });
-export const importDatabase = (onProgress: (games: number) => void) =>
+export const importDatabase = (onProgress: (done: number) => void) =>
   invoke<number>('import_database', { onProgress: new Channel(onProgress) });
 export const searchGames = (query: GameQuery) =>
   invoke<{ total: number; games: FoundGame[] }>('search_games', { query });

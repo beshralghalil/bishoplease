@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from './api';
   import { getDesk } from './desk.svelte';
+  import GamePicker from './games/GamePicker.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import Icon from './ui/Icon.svelte';
@@ -45,8 +46,11 @@
       onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
     />
   {:else}
-    <span class="name muted">New analysis</span>
+    <span class="name muted">
+      {desk.isCollected ? `${desk.nameOf('white')} – ${desk.nameOf('black')}` : 'New analysis'}
+    </span>
   {/if}
+  {#if !game.isOpen}<GamePicker />{/if}
   <IconButton
     icon="undo"
     label="Undo"

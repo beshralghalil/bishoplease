@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Color } from '../api';
+  import PieceIcon from '../board/PieceIcon.svelte';
   import { settings } from '../settings/settings.svelte';
   import { splitSan } from './notation';
 
@@ -11,7 +12,7 @@
   <span class="visually-hidden">{san}</span>
   <span class="san" aria-hidden="true">
     {#each splitSan(san) as { text, piece }, index (index)}
-      {#if piece}<i class={color}>{piece}</i>{:else}{text}{/if}
+      {#if piece}<PieceIcon letter={text} {color} />{:else}{text}{/if}
     {/each}
   </span>
 {:else}
@@ -21,23 +22,5 @@
 <style>
   .san {
     white-space: nowrap;
-  }
-
-  i {
-    margin-right: 0.06em;
-    font-size: 1.2em;
-    font-style: normal;
-    line-height: 1;
-    -webkit-text-stroke: 0.055em currentColor;
-    paint-order: stroke fill;
-  }
-
-  /* White is light and Black is dark, whatever the background is. */
-  .white {
-    -webkit-text-fill-color: var(--white-side);
-  }
-
-  .black {
-    -webkit-text-fill-color: var(--black-side);
   }
 </style>

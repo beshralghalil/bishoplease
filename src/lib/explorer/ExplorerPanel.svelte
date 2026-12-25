@@ -3,7 +3,8 @@
   import type { Color, ExplorerMove, MoveNode, Scope } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
-  import { readPieces, showSan } from '../moves/notation';
+  import { readPieces, turnOf } from '../moves/notation';
+  import San from '../moves/San.svelte';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import ShareBar from '../ui/ShareBar.svelte';
@@ -62,7 +63,7 @@
         {#each found.answer as move (move.san)}
           <li>
             <button type="button" onclick={() => study.type(move.san)}>
-              <b>{showSan(move.san, settings.values.notation === 'symbols')}</b>
+              <b><San san={move.san} color={turnOf(node.fen)} /></b>
               <span class="numbers count">{count(move).toLocaleString()}</span>
               <ShareBar
                 parts={[move.white, move.draws, move.black]}

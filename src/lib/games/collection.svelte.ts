@@ -2,6 +2,7 @@ import * as api from '../api';
 import type { Color, Person, Source } from '../api';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
+import { tasks, type Report } from '../ui/tasks.svelte';
 
 export const SITES = { lichess: 'Lichess', chessCom: 'Chess.com' } as const;
 
@@ -12,12 +13,13 @@ class Collection {
   isLoaded = $state(false);
   /** Goes up when there are other games to show. */
   version = $state(0);
-  /** Games read so far, while accounts are being read. */
-  syncing = $state<number>();
+  readonly syncing = $derived(tasks.of('games'));
   /** What went wrong in the last round. */
   problems = $state.raw<string[]>([]);
+  /** The account that is being read now. */
+  reading = $state<number>();
   /** A database on its way in. */
-  adding = $state.raw<{ name: string; progress: string }>();
+  readonly adding = $derived(tasks.of('database'));
 
   readonly accounts = $derived(this.sources.filter(({ kind }) => kind !== 'database'));
   /** The one the statistics and the training are about. */
@@ -39,11 +41,16 @@ class Collection {
 
   /** Rounds that start by themselves do not interrupt with errors. */
   async sync(isQuiet = false) {
-    if (!this.accounts.length || this.syncing !== undefined) return;
-    this.syncing = 0;
+    if (!this.accounts.length || this.syncing) return;
     const { syncFirst } = settings.values;
     try {
-      const result = await api.syncAccounts(syncFirst, (games) => (this.syncing = games));
+      const result = await tasks.run('games', 'New games', (report) =>
+        api.syncAccounts(syncFirst, ({ source, games, done }) => {
+          this.reading = source;
+          const name = this.accounts.find(({ id }) => id === source)?.name ?? '';
+          report(done ?? undefined, `${name}: ${games.toLocaleString()} games`);
+        }),
+      );
       this.problems = result?.problems ?? [];
       const added = result?.added ?? 0;
       if (added) notices.tell(added === 1 ? 'Added 1 new game.' : `Added ${added} new games.`);
@@ -52,7 +59,7 @@ class Collection {
       this.problems = [String(error)];
     }
     if (!isQuiet && this.problems.length) notices.fail(this.problems.join(' '));
-    this.syncing = undefined;
+    this.reading = undefined;
     await this.refresh();
   }
 
@@ -91,24 +98,15 @@ class Collection {
   remove = (id: number) => this.change(() => api.removeSource(id));
 
   async install(id: string, title: string) {
-    await this.#add(title, (show) =>
-      api.installDatabase(id, (done) => show(`${Math.round(done * 100)}%`)),
-    );
+    await this.#add(title, (report) => api.installDatabase(id, report));
   }
 
   async importFile() {
-    await this.#add('Your PGN file', (show) =>
-      api.importDatabase((games) => show(`${games.toLocaleString()} games`)),
-    );
+    await this.#add('Your PGN file', api.importDatabase);
   }
 
-  async #add(name: string, run: (show: (progress: string) => void) => Promise<number>) {
-    if (this.adding) return;
-    this.adding = { name, progress: '' };
-    const added = await notices.attempt(() =>
-      run((progress) => (this.adding = { name, progress })),
-    );
-    this.adding = undefined;
+  async #add(name: string, run: (report: Report) => Promise<number>) {
+    const added = await notices.attempt(() => tasks.run('database', name, run));
     if (added) notices.tell(`Added ${added.toLocaleString()} games.`);
     await this.refresh();
   }

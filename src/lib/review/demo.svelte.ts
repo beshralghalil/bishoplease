@@ -1,6 +1,7 @@
 import * as api from '../api';
 import type { MoveNode, Played } from '../api';
 import { playSound } from '../board/sound';
+import { moveNumber } from '../moves/notation';
 import { notices } from '../ui/notices.svelte';
 
 const STEP = 1000;
@@ -17,7 +18,9 @@ export class Demo {
 
   readonly isOn = $derived(this.#from !== undefined);
   readonly from = $derived(this.#from);
-  readonly moves = $derived(this.#steps.map(({ san }) => san));
+  readonly moves = $derived(
+    this.#steps.map(({ san, fen }) => ({ san, color: moveNumber(fen).color })),
+  );
   readonly at = $derived(this.#at);
   /** What the board shows. */
   readonly node = $derived<MoveNode | undefined>(

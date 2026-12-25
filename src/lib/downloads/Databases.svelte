@@ -41,12 +41,6 @@
 
 <section>
   <h2>Installed</h2>
-  {#if collection.adding}
-    <p role="status">
-      Adding {collection.adding.name}: {collection.adding.progress || 'starting'}. You can do
-      something else.
-    </p>
-  {/if}
   <ul>
     {#each collection.databases as { id, name, games } (id)}
       <Row title={name} about="{games.toLocaleString()} games">
@@ -96,7 +90,9 @@
                 <small class="muted numbers">
                   {offer.games ? `${offer.games.toLocaleString()} games` : ''}
                 </small>
-                {#if isInstalled(offer)}
+                {#if collection.adding?.title === titleOf(offer)}
+                  <span class="on">Adding…</span>
+                {:else if isInstalled(offer)}
                   <b class="on">Added</b>
                 {:else}
                   <button

@@ -55,12 +55,6 @@ export function reviewOf(
     middlegame: 0,
     endgame: 0,
     slips: [],
-    evals: line.flatMap((node) => {
-      const found = evalOf(node);
-      if (!found) return [];
-      const { score: s, depth: d, moves: m, second: n } = found;
-      return [{ fen: node.fen, s, d, m, n }];
-    }),
   };
   const mistakes: Mistake[] = [];
   for (const [index, { node, color, verdict }] of report.moves.entries()) {

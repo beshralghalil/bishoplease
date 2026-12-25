@@ -23,7 +23,6 @@
   aria-label={isSilent ? undefined : name}
 >
   {#if !isSilent}<title>{name}</title>{/if}
-  <circle cx="10" cy="10" r="10" />
   {#if SHAPES[label]}
     <path d={SHAPES[label]} />
   {:else}
@@ -37,10 +36,9 @@
     flex: none;
     width: var(--badge, 1.15em);
     height: var(--badge, 1.15em);
-  }
-
-  circle {
-    fill: var(--quality);
+    /* Not a circle in the drawing: WebKit leaves the last colour around the new symbol. */
+    background: var(--quality);
+    border-radius: 50%;
   }
 
   path,

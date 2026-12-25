@@ -13,7 +13,8 @@
   import { LAYOUTS, readLayout, writeLayout, type PanelId } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
-  import { showSan, speakPosition, speakSan } from './moves/notation';
+  import { speakPosition, speakSan } from './moves/notation';
+  import San from './moves/San.svelte';
   import Notes from './moves/Notes.svelte';
   import GamePanel from './play/GamePanel.svelte';
   import ReplayPanel from './review/ReplayPanel.svelte';
@@ -143,9 +144,9 @@
             <IconButton icon="forward" label="Forward" onclick={() => demo.step(1)} />
             <p class="line">
               <b>{demo.title}:</b>
-              {#each demo.moves as san, index (index)}
+              {#each demo.moves as { san, color }, index (index)}
                 <span class={{ now: index === demo.at - 1, ahead: index >= demo.at }}>
-                  {showSan(san, values.notation === 'symbols')}
+                  <San {san} {color} />
                 </span>{' '}
               {/each}
             </p>

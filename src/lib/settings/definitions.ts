@@ -562,6 +562,33 @@ export const DEFINITIONS = [
     step: 100,
     unit: ' ms',
   },
+  {
+    key: 'keepReviews',
+    area: 'Your games',
+    label: 'Keep reviews',
+    help: 'After you last opened the game. A kept review opens at once.',
+    kind: 'choice',
+    value: '365',
+    options: [
+      option('0', 'Never'),
+      option('30', '30 days'),
+      option('90', '90 days'),
+      option('365', 'A year'),
+      option('36500', 'Always'),
+    ],
+  },
+  {
+    key: 'keepReviewsSize',
+    area: 'Your games',
+    label: 'Most space for reviews',
+    help: 'About 25 MB for 1,000 games. The ones you have not used for longest go first.',
+    kind: 'range',
+    value: 250,
+    min: 50,
+    max: 2000,
+    step: 50,
+    unit: ' MB',
+  },
 
   {
     key: 'startPage',

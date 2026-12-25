@@ -6,7 +6,6 @@ use std::{
 };
 
 use chess::{Document, Edit, Eval, Game, GameView, NodeId, Position, PositionView, ROOT};
-use games::Games;
 use library::{Entry, Library};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
@@ -14,7 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use training::Side;
 
-use crate::{coach, collection, config::Configuration, error::Error};
+use crate::{coach, collection, config::Configuration, error::Error, review};
 
 #[derive(Default)]
 struct Open {
@@ -165,12 +164,12 @@ pub fn open_collected(
 ) -> Result<Response, Error> {
     let mut open = workspace.open();
     open.save(&app)?;
-    let new = find_collected(&collection::games(&app)?, &config.library(&app)?, id)?;
+    let new = find_collected(&app, &config.library(&app)?, id)?;
     open.replace(&app, new)
 }
 
-fn find_collected(games: &Games, library: &Library, id: i64) -> Result<Open, Error> {
-    let stored = games.game(id)?;
+fn find_collected(app: &AppHandle, library: &Library, id: i64) -> Result<Open, Error> {
+    let stored = collection::games(app)?.game(id)?;
     let copy = stored.saved.and_then(|name| Some((library.open(&name).ok()?, name)));
     let (mut document, name) = match copy {
         Some((document, name)) => (document, Some(name)),
@@ -179,22 +178,31 @@ fn find_collected(games: &Games, library: &Library, id: i64) -> Result<Open, Err
             (game.ok_or(chess::Error::NoGame)?, None)
         }
     };
-    // The review was made in the background, so the report is ready.
-    for judged in stored.evals {
-        let fen = judged.fen.clone();
-        document.set_eval(&fen, judged.eval()?);
+    // Reviewed before, so the report is ready.
+    let fens: Vec<_> = document.game().nodes().map(|node| node.played.fen.clone()).collect();
+    let positions =
+        fens.iter().map(|fen| Position::from_fen(fen)).collect::<Result<Vec<_>, _>>()?;
+    for (fen, eval) in fens.iter().zip(review::known(app, &positions)?) {
+        if let Some(eval) = eval {
+            document.set_eval(fen, eval);
+        }
     }
     Ok(Open { document, name, origin: Some(id), ..Open::default() })
 }
 
-/// Saves the open game now, even if nothing but its evaluations changed.
+/// Saves the open game now, even if nothing but its evaluations changed. A game from the database
+/// needs no copy for that, because the cache has them.
 #[tauri::command(async)]
 pub fn keep_game(
     app: AppHandle,
     workspace: State<'_, Workspace>,
     at: NodeId,
 ) -> Result<Response, Error> {
-    workspace.open().changed(&app, at)
+    let mut open = workspace.open();
+    if open.name.is_none() && open.origin.is_some() {
+        return open.view(at, None);
+    }
+    open.changed(&app, at)
 }
 
 #[tauri::command(async)]

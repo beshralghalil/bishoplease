@@ -1,4 +1,4 @@
-import type { Color, FoundGame } from '../api';
+import type { Color, FoundGame, SavedGame } from '../api';
 
 /** `Won`, `Lost` or `Draw` for your own games, otherwise the score. */
 export function outcomeOf(result: string, you: Color | null): string {
@@ -21,3 +21,35 @@ export const withRating = (name: string, rating: number | null) =>
 
 export const titleOf = ({ white, black, whiteElo, blackElo }: FoundGame) =>
   `${withRating(white, whiteElo)} – ${withRating(black, blackElo)}`;
+
+/** Every word is somewhere in the name or the players. */
+export function matchesGame({ name, white, black, date }: SavedGame, text: string): boolean {
+  const all = `${name} ${white} ${black} ${date}`.toLowerCase();
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => all.includes(word));
+}
+
+export interface Trend {
+  source: number;
+  speed: string;
+  /** After each game, the oldest first. */
+  ratings: number[];
+}
+
+/** Your rating at every speed you play, the most played first. `games`: the newest first. */
+export function ratingTrends(games: FoundGame[]): Trend[] {
+  const trends = new Map<string, Trend>();
+  for (const { source, speed, you, whiteElo, blackElo } of games.toReversed()) {
+    const rating = you === 'white' ? whiteElo : blackElo;
+    if (!you || !speed || !rating) continue;
+    const key = `${source} ${speed}`;
+    const trend = trends.get(key) ?? { source, speed, ratings: [] };
+    trends.set(key, trend);
+    trend.ratings.push(rating);
+  }
+  return [...trends.values()]
+    .filter(({ ratings }) => ratings.length > 1)
+    .sort((a, b) => b.ratings.length - a.ratings.length);
+}

@@ -1,8 +1,8 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Endgame, EndgameVerdict } from '../api';
-  import { showSan, turnOf } from '../moves/notation';
-  import { settings } from '../settings/settings.svelte';
+  import { turnOf } from '../moves/notation';
+  import San from '../moves/San.svelte';
   import { Lookup } from '../ui/lookup.svelte';
 
   let { fen, onplay }: { fen: string; onplay: (san: string) => void } = $props();
@@ -34,7 +34,7 @@
     {#each found.answer.moves as { san, verdict, mate } (san)}
       <li>
         <button type="button" onclick={() => onplay(san)}>
-          <b>{showSan(san, settings.values.notation === 'symbols')}</b>
+          <b><San {san} color={turnOf(fen)} /></b>
           <span class={verdict}>{NAMES[verdict]}{mateIn(mate)}</span>
         </button>
       </li>

@@ -37,7 +37,13 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Labels and accuracy** are worked out in `src/lib/review/judge.ts` from the evaluations Rust stores. Nothing else decides what a blunder is.
 
+**Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size.
+
 **A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
+
+**Slow work** (downloads, imports, syncing) reports to `src/lib/ui/tasks.svelte.ts`, and `TaskBar.svelte` shows it wherever it matters.
+
+**A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte` from the chosen piece set, not with chess characters.
 
 **Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. A new kind needs a `Kind` and a place in `session.rs`.
 

@@ -3,6 +3,7 @@
   import { getDesk } from './desk.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey, type Command } from './settings/shortcuts';
+  import { tasks, type Task } from './ui/tasks.svelte';
   import Icon, { type IconName } from './ui/Icon.svelte';
 
   const desk = getDesk();
@@ -12,6 +13,8 @@
     label: string;
     command: Command;
     isHere: boolean;
+    /** Shown as a small bar. */
+    task?: Task;
     go: () => void;
   }
 
@@ -64,12 +67,13 @@
       label: 'Downloads',
       command: 'keyDownloads',
       isHere: desk.page === 'downloads',
+      task: tasks.list[0],
       go: () => desk.go('downloads'),
     },
   ]);
 </script>
 
-{#snippet item({ icon, label, command, isHere, go }: Place)}
+{#snippet item({ icon, label, command, isHere, task, go }: Place)}
   <button
     type="button"
     class="quiet"
@@ -78,6 +82,7 @@
     onclick={go}
   >
     <Icon name={icon} />{label}
+    {#if task}<progress value={task.done} aria-label={task.title}></progress>{/if}
   </button>
 {/snippet}
 
@@ -136,6 +141,11 @@
     padding: 8px 2px;
     font-size: 0.78rem;
     color: var(--muted);
+  }
+
+  progress {
+    width: 80%;
+    height: 4px;
   }
 
   button :global(svg) {

@@ -22,6 +22,7 @@
   import { reviewer } from './lib/train/reviewer.svelte';
   import TrainPage from './lib/train/TrainPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
+  import { notices } from './lib/ui/notices.svelte';
 
   const desk = setDesk(new Desk());
   const { study, analysis } = desk;
@@ -29,10 +30,23 @@
 
   /** Games to review by itself. All of them could take days. */
   const RECENT = 30;
+  /** So sliding through the sizes does not delete anything on the way. */
+  const LIMIT_DELAY = 1000;
 
   let isReady = $state(false);
 
   $effect(() => applyTheme(settings.values));
+
+  // Also when the app opens, to drop what got too old.
+  $effect(() => {
+    const { keepReviews, keepReviewsSize } = settings.values;
+    if (!isReady) return;
+    const timer = setTimeout(
+      () => notices.attempt(() => api.limitCache(Number(keepReviews), keepReviewsSize)),
+      LIMIT_DELAY,
+    );
+    return () => clearTimeout(timer);
+  });
 
   // Accounts are read when the app opens, and again as often as you like.
   $effect(() => {
@@ -45,7 +59,7 @@
   // New games are reviewed as soon as they are here.
   $effect(() => {
     const { own, syncing } = collection;
-    if (settings.values.reviewAuto === 'off' || !own.length || syncing !== undefined) return;
+    if (settings.values.reviewAuto === 'off' || !own.length || syncing) return;
     const newest = settings.values.reviewAuto === 'recent' ? RECENT : undefined;
     if (analysis.active) void untrack(() => reviewer.start(newest, true));
   });

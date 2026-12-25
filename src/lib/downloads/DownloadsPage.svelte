@@ -4,6 +4,8 @@
   import { people } from '../people/people.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
+  import { tasks } from '../ui/tasks.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Databases from './Databases.svelte';
   import Engines from './Engines.svelte';
@@ -22,6 +24,11 @@
 
 <main class="page">
   <h1>Downloads</h1>
+  {#if tasks.list.length}
+    <section class="panel running" aria-label="Running now">
+      {#each tasks.list as task (task.id)}<TaskBar {task} isTitled />{/each}
+    </section>
+  {/if}
   <div class="tabs">
     <Tabs label="Kind" tabs={TABS} controls="downloads" bind:value={desk.downloadsTab} />
   </div>
@@ -37,7 +44,7 @@
           about={count
             ? `${count.toLocaleString()} puzzles, ready to use offline.`
             : '300,000 puzzles from real games, sorted by theme and rating (CC0). 30 MB.'}
-          progress={puzzles.progress}
+          task={puzzles.task}
         >
           {#if count}
             <b class="on">Installed</b>
@@ -52,7 +59,7 @@
         <Row
           title="Maia-3, a model of people"
           about="Learned from millions of games what people of each rating play. For bots that play like people, and to see how many would find a move. By the University of Toronto (AGPL-3.0). 21 MB."
-          progress={people.progress}
+          task={people.task}
         >
           {#if people.isInstalled}
             <b class="on">Installed</b>
@@ -68,6 +75,13 @@
 <style>
   .tabs {
     max-width: 620px;
+  }
+
+  .running {
+    display: grid;
+    gap: 14px;
+    max-width: 860px;
+    padding: 14px 18px;
   }
 
   .content {

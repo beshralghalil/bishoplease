@@ -1,5 +1,6 @@
 //! Games in bulk: from your accounts and from downloaded databases. Kept in one SQLite file.
 
+mod cache;
 mod databases;
 mod endgame;
 mod people;
@@ -9,13 +10,14 @@ mod search;
 mod sites;
 mod store;
 
+pub use cache::{Cache, Limits};
 pub use databases::{Collection, Offer, offers};
 pub use endgame::{Endgame, Verdict, endgame};
 pub use people::Person;
 pub use profile::{Period, Profile};
 pub use reviews::{Judged, OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
 pub use search::{Found, Next, Outcome, Page, Query, Scope};
-pub use sites::Site;
+pub use sites::{Reading, Site};
 pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
 
 #[derive(Debug, thiserror::Error)]
@@ -36,6 +38,8 @@ pub enum Error {
     Unavailable,
     #[error("This game is no longer in the database.")]
     NoSuchGame,
+    #[error("An engine answer could not be kept: {0}.")]
+    Json(#[from] serde_json::Error),
     #[error(transparent)]
     Chess(#[from] chess::Error),
 }

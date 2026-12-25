@@ -40,6 +40,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [ ] An engine that explores the map with moves people really play
 - [ ] Compare two lines side by side
+- [ ] Opening courses: famous openings with their variations, main lines and plans, downloaded and then practised
 - [ ] Explanations in plain language
 
 ## Later
