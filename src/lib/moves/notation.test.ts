@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { moveNumber, showSan, speakPosition, speakSan, toggleSymbol } from './notation';
+
+it('numbers a move from the position after it', () => {
+  const after = (fields: string) => moveNumber(`8/8/8/8/8/8/8/8 ${fields}`);
+  expect(after('b - - 0 12')).toEqual({ number: 12, color: 'white' });
+  expect(after('w - - 0 13')).toEqual({ number: 12, color: 'black' });
+});
+
+it('shows piece symbols only when asked', () => {
+  expect(showSan('Nxe8=Q+', true)).toBe('♘xe8=♕+');
+  expect(showSan('Nxe8=Q+', false)).toBe('Nxe8=Q+');
+});
+
+it.each([
+  ['e4', 'pawn e4'],
+  ['Nxf7+', 'knight takes f7, check'],
+  ['Rad1', 'rook a d1'],
+  ['bxa8=Q#', 'pawn b takes a8 becomes queen, checkmate'],
+  ['O-O-O+', 'castles queenside, check'],
+])('says %s as "%s"', (san, words) => {
+  expect(speakSan(san)).toBe(words);
+});
+
+it('reads the whole position out', () => {
+  expect(speakPosition('4k3/pp6/8/8/8/8/8/R3K3 b - - 0 1')).toBe(
+    'White: king e1, rook a1. Black: king e8, pawns a7 b7. Black to move.',
+  );
+});
+
+describe('toggleSymbol', () => {
+  it('keeps one symbol per group', () => {
+    expect(toggleSymbol([1, 16], 4)).toEqual([4, 16]);
+    expect(toggleSymbol([4, 16], 4)).toEqual([16]);
+    expect(toggleSymbol([140], 10)).toEqual([10, 140]);
+  });
+});

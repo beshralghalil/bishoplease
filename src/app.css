@@ -1,20 +1,27 @@
 :root {
-  color-scheme: light dark;
-  --background: light-dark(#f7f5f2, #1b1a18);
-  --surface: light-dark(#ffffff, #262421);
-  --border: light-dark(#d9d4cc, #3b3833);
-  --link: light-dark(#b9b2a7, #5a554d);
-  --text: light-dark(#23211e, #e8e4dd);
-  --muted: light-dark(#6b655c, #a19a8f);
-  --accent: light-dark(#8a5a1f, #e0a458);
-  --good-for-white: light-dark(#3f8f4f, #6fbf7f);
-  --good-for-black: light-dark(#b5443a, #e07a70);
+  --background: light-dark(#ebe8f0, #1a1426);
+  --surface: light-dark(#f9f7fb, #241c34);
+  --raised: light-dark(#ffffff, #2f2643);
+  --border: light-dark(#d2ccdd, #40355a);
+  --text: light-dark(#221a33, #f3ecdf);
+  --muted: light-dark(#615874, #aca2be);
+  --accent: light-dark(var(--accent-base), color-mix(in oklab, var(--accent-base), white 52%));
+  --on-accent: light-dark(#ffffff, #1a1426);
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  --danger: light-dark(#a3312a, #f09a90);
+  --side-line: light-dark(#d9482a, #ff6b4a);
+  /* Scores: the colour of the side that is better, like the pieces. */
+  --white-side: #ffffff;
+  --black-side: #2b2140;
+  --even-side: light-dark(#e2dde9, #453a5e);
 
   font:
-    14px/1.4 system-ui,
+    0.9375rem/1.45 'Atkinson Hyperlegible Next Variable',
+    system-ui,
     sans-serif;
   color: var(--text);
   background: var(--background);
+  accent-color: var(--accent);
 }
 
 * {
@@ -24,4 +31,114 @@
 body {
   height: 100dvh;
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+input[type='text'],
+input[type='search'],
+textarea {
+  padding: 6px 12px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+button,
+select,
+input[type='checkbox'],
+input[type='range'],
+input[type='color'] {
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+button.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.quiet {
+  padding: 6px;
+  background: none;
+  border-color: transparent;
+}
+
+button.quiet:hover:not(:disabled),
+button.quiet[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.numbers {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

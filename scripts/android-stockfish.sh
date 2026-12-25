@@ -1,0 +1,19 @@
+#!/bin/sh
+# Puts Stockfish 19 into the Android app. On desktop the app installs engines itself.
+set -eu
+cd "$(dirname "$0")/.."
+
+name=stockfish-android-arm64-universal
+sha256=ebb24051aa4a222b4daaf049b882ecf1163d370c128fe02316602643f4d5e426
+# Android only runs programs named like a library.
+target=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+curl -fL -sS -o "$work/sf.tar.gz" \
+  "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/$name.tar.gz"
+echo "$sha256  $work/sf.tar.gz" | sha256sum -c --quiet
+tar xzf "$work/sf.tar.gz" -C "$work" "stockfish/$name"
+mkdir -p "$(dirname "$target")"
+install -m 755 "$work/stockfish/$name" "$target"
+echo "Installed $target"

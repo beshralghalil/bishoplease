@@ -1,82 +1,162 @@
 import { SvelteMap } from 'svelte/reactivity';
 import * as api from './api';
-import type { Color, EngineUpdate, Line, MoveNode, Position, Score } from './api';
+import type { Annotation, Edit, GameView, MoveNode, NodeState, Score } from './api';
+import { playSound } from './board/sound';
+import { branchOf, countMoves, nextAlternative, pathTo, type Nodes } from './map/lines';
+import { settings } from './settings/settings.svelte';
+import { notices } from './ui/notices.svelte';
 
-/** One analysis: its moves, where you are in it, and what the engine says. */
+/** Positions are the same when only the move counters differ. */
+const positionKey = (fen: string) => fen.split(' ', 4).join(' ');
+
+/** The open game: its moves, where you are in it, and every way to change it. */
 export class Study {
-  nodes = $state.raw<MoveNode[]>([]);
+  name = $state<string | null>(null);
+  headers = $state.raw<Record<string, string>>({});
+  nodes = $state.raw<Nodes>(new Map());
   currentId = $state(0);
-  position = $state.raw<Position>();
-  lines = $state.raw<Line[]>([]);
-  error = $state<string>();
-  readonly scores = new SvelteMap<number, { score: Score; turn: Color }>();
+  canUndo = $state(false);
+  canRedo = $state(false);
+  #loaded = $state.raw<{ id: number; state: NodeState }>();
+  /** Newer than the scores that came with the moves. */
+  readonly #scores = new SvelteMap<string, Score>();
+  /** Edits run one after the other, in the order they were made. */
+  #queue: Promise<unknown> = Promise.resolve();
 
-  readonly #byId = $derived(new Map(this.nodes.map((node) => [node.id, node])));
-  readonly current = $derived(this.#byId.get(this.currentId));
+  readonly current = $derived(this.nodes.get(this.currentId));
+  /** Empty for a moment after each step, until Rust has listed the legal moves. */
+  readonly position = $derived(
+    this.#loaded?.id === this.currentId && this.#loaded.state.fen === this.current?.fen
+      ? this.#loaded.state
+      : undefined,
+  );
+  readonly path = $derived(new Set(pathTo(this.nodes, this.currentId)));
+  readonly branch = $derived(branchOf(this.nodes, this.currentId));
 
-  async open(nodes: MoveNode[]) {
-    this.nodes = nodes;
-    this.scores.clear();
-    await this.select(0);
+  scoreOf(node: MoveNode): Score | undefined {
+    return this.#scores.get(positionKey(node.fen)) ?? node.eval?.score;
   }
 
-  async startEngine() {
-    await this.#attempt(async () => {
-      await api.startEngine((update) => this.#onEngine(update));
-      this.error = undefined;
-      if (this.position) await api.analyse(this.position.fen);
-    });
+  recordScore(fen: string, score: Score) {
+    this.#scores.set(positionKey(fen), score);
   }
 
-  async select(id: number) {
-    const node = this.#byId.get(id);
+  /** Opens another game. Returns whether it worked. */
+  async open(load: () => Promise<GameView>): Promise<boolean> {
+    const view = await this.#run(load);
+    if (!view) return false;
+    this.#scores.clear();
+    this.#loaded = undefined;
+    this.#show(view);
+    await this.select(view.show, false);
+    return true;
+  }
+
+  async edit(edits: Edit[], follow = true): Promise<boolean> {
+    const view = await this.#run(() => api.editGame(this.currentId, edits));
+    if (view) await this.#apply(view, follow);
+    return view !== undefined;
+  }
+
+  async undo() {
+    const view = await this.#run(() => api.undoEdit(this.currentId));
+    if (view) await this.#apply(view, true);
+  }
+
+  async redo() {
+    const view = await this.#run(() => api.redoEdit(this.currentId));
+    if (view) await this.#apply(view, true);
+  }
+
+  play = (...moves: string[]) => this.edit([{ kind: 'play', node: this.#goesOnFrom(), moves }]);
+
+  type = (text: string) => this.edit([{ kind: 'type', node: this.#goesOnFrom(), text }]);
+
+  async delete(id: number) {
+    const count = countMoves(this.nodes, id);
+    if (await this.edit([{ kind: 'delete', node: id }])) {
+      const text = count === 1 ? 'Deleted 1 move.' : `Deleted ${count} moves.`;
+      notices.tell(text, { label: 'Undo', run: () => void this.undo() });
+    }
+  }
+
+  promote = (id: number) => this.edit([{ kind: 'promote', node: id }], false);
+
+  rename = (id: number, name: string) => this.edit([{ kind: 'rename', node: id, name }], false);
+
+  annotate(id: number, change: Partial<Annotation>) {
+    const node = this.nodes.get(id);
+    if (!node) return;
+    const { comment, symbols, shapes } = { ...node, ...change };
+    const annotation = { comment, symbols, shapes };
+    return this.edit([{ kind: 'annotate', node: id, annotation }], false);
+  }
+
+  async select(id: number, sound = this.nodes.get(id)?.parent === this.currentId) {
+    const node = this.nodes.get(id);
     if (!node) return;
     this.currentId = id;
-    await this.#attempt(async () => {
-      const position = await api.viewPosition(node.fen);
-      if (this.currentId !== id) return;
-      this.position = position;
-      this.lines = [];
-      await api.analyse(position.fen);
-    });
+    if (sound) playSound(node.san);
+    const state = await notices.attempt(() => api.viewNode(id));
+    if (state && this.currentId === id) this.#loaded = { id, state };
   }
 
-  async play(from: string, to: string) {
-    const parent = this.current;
-    if (!parent) return;
-    await this.#attempt(async () => {
-      const played = await api.playMove(parent.fen, from, to);
-      const known = this.nodes.find((n) => n.parent === parent.id && n.uci === played.uci);
-      const node = known ?? { ...played, id: this.nodes.length, parent: parent.id };
-      if (!known) this.nodes = [...this.nodes, node];
-      await this.select(node.id);
-    });
+  back() {
+    if (this.current?.parent != null) void this.select(this.current.parent);
   }
 
-  async back() {
-    if (this.current?.parent != null) await this.select(this.current.parent);
+  forward() {
+    const next = this.nodes.get(this.#goesOnFrom())?.children[0];
+    if (next !== undefined) void this.select(next, true);
   }
 
-  async forward() {
-    const next = this.nodes.find((node) => node.parent === this.currentId);
-    if (next) await this.select(next.id);
+  toStart() {
+    void this.select(0);
   }
 
-  #onEngine(update: EngineUpdate) {
-    if (update.kind === 'exited') {
-      this.error = 'The engine stopped unexpectedly.';
-    } else if (this.position && update.fen === this.position.fen) {
-      this.lines = update.lines;
-      const best = update.lines[0];
-      if (best) this.scores.set(this.currentId, { score: best.score, turn: this.position.turn });
+  toEnd() {
+    let last = this.current;
+    while (last?.children[0] !== undefined) last = this.nodes.get(last.children[0]);
+    if (last) void this.select(last.id);
+  }
+
+  toAlternative(step: 1 | -1) {
+    const id = nextAlternative(this.nodes, this.currentId, step);
+    if (id !== undefined) void this.select(id);
+  }
+
+  /** Puts the board back after a move that did not count. */
+  refresh() {
+    if (this.#loaded) this.#loaded = { ...this.#loaded, state: { ...this.#loaded.state } };
+  }
+
+  /** A line that ends where another one goes on continues there. */
+  #goesOnFrom(): number {
+    const node = this.current;
+    const joins = settings.values.joinLines && node?.twin != null && !node.children.length;
+    return joins ? node.twin! : this.currentId;
+  }
+
+  #run<T>(action: () => Promise<T>): Promise<T | undefined> {
+    const result = this.#queue.then(() => notices.attempt(action));
+    this.#queue = result;
+    return result;
+  }
+
+  async #apply(view: GameView, follow: boolean) {
+    const from = this.currentId;
+    this.#show(view);
+    if (follow || !this.nodes.has(from)) {
+      await this.select(view.show, this.nodes.get(view.show)?.parent === from);
     }
   }
 
-  async #attempt(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (error) {
-      this.error = String(error);
-    }
+  #show({ name, game, saveError }: GameView) {
+    this.name = name;
+    this.headers = game.headers;
+    this.nodes = new Map(game.nodes.map((node) => [node.id, node]));
+    this.canUndo = game.canUndo;
+    this.canRedo = game.canRedo;
+    if (saveError) notices.fail(`Your last change is not saved. ${saveError}`);
   }
 }

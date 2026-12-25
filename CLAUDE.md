@@ -1,4 +1,4 @@
-# En Passant
+# Bishop, Please
 
 Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed plan with feature IDs: `notes/ROADMAP.md`, and why: `notes/FEATURES.md` (both local, never commit `notes/`).
 
@@ -9,7 +9,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `scripts/stockfish.sh` | Installs Stockfish for development |
 | `pnpm tauri dev` | Runs the app |
 | `pnpm check` | Formatting, types, lints and all tests. Run before calling work done |
-| `EN_PASSANT_BENCH=1 target/release/en-passant` | Measures smoothness after `pnpm tauri build --no-bundle` |
+| `BISHOPLEASE_BENCH=1 target/release/bishoplease` | Measures smoothness after `pnpm tauri build --no-bundle` |
 
 ## Where code goes
 

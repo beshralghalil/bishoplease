@@ -66,7 +66,7 @@ impl Configuration {
     pub fn library(&self, app: &AppHandle) -> Result<Library, Error> {
         let folder = match self.get().games_folder {
             Some(folder) => folder,
-            None => app.path().document_dir().or(app.path().app_data_dir())?.join("En Passant"),
+            None => app.path().document_dir().or(app.path().app_data_dir())?.join("Bishop, Please"),
         };
         Ok(Library::new(folder))
     }
@@ -113,7 +113,8 @@ mod tests {
 
     #[test]
     fn keeps_a_damaged_file_aside() {
-        let folder = std::env::temp_dir().join(format!("en-passant-config-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("bishoplease-config-{}", std::process::id()));
         let path = folder.join("config.json");
         let config = Config { last_game: Some("Game".into()), ..Config::default() };
         write(&path, &config).unwrap();

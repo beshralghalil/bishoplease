@@ -108,11 +108,12 @@ impl Position {
             first.make_ascii_uppercase();
         }
         // As typed first: `bxc3` is a pawn move, `Bxc3` a bishop move.
-        [text, &castling, &capital]
-            .into_iter()
-            .find_map(|text| self.play_san(text))
-            .map_or_else(|| self.play_uci(&text.to_ascii_lowercase()), Ok)
-            .map_err(|_| Error::IllegalMove(text.to_owned()))
+        self.play_san(text)
+            .or_else(|| self.play_san(&castling))
+            // Before the capital: `b8c6` is a move by square, not bishop 8 to c6.
+            .or_else(|| self.play_uci(&text.to_ascii_lowercase()).ok())
+            .or_else(|| self.play_san(&capital))
+            .ok_or_else(|| Error::IllegalMove(text.to_owned()))
     }
 
     fn play_san(&self, text: &str) -> Option<Played> {
@@ -233,5 +234,12 @@ mod tests {
     fn nobody_can_pass_in_check() {
         assert!(Position::default().pass().is_some());
         assert!(at("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1").pass().is_none());
+    }
+
+    #[test]
+    fn a_move_by_square_is_never_read_as_a_bishop_move() {
+        let position = Position::from_fen("bn2k3/8/8/8/8/8/8/4K3 b - - 0 1").unwrap();
+        assert_eq!(position.play_text("b8c6").unwrap().san, "Nc6");
+        assert_eq!(position.play_text("bc6").unwrap().san, "Bc6");
     }
 }

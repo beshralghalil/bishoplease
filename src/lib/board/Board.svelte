@@ -1,47 +1,184 @@
 <script lang="ts">
   import { Chessground } from '@lichess-org/chessground';
-  import type { Dests, Key } from '@lichess-org/chessground/types';
   import '@lichess-org/chessground/assets/chessground.base.css';
-  import '@lichess-org/chessground/assets/chessground.brown.css';
-  import '@lichess-org/chessground/assets/chessground.cburnett.css';
-  import type { Position } from '../api';
+  import type { DrawShape } from '@lichess-org/chessground/draw';
+  import type { Dests, Key } from '@lichess-org/chessground/types';
+  import type { Color, MoveNode, NodeState, Shape } from '../api';
+  import { turnOf } from '../moves/notation';
+  import { settings } from '../settings/settings.svelte';
+  import './board.css';
 
   interface Props {
-    position: Position;
-    lastMove?: string;
-    onmove: (from: string, to: string) => void;
+    node: MoveNode;
+    /** Missing until the legal moves are known. */
+    position: NodeState | undefined;
+    orientation: Color;
+    /** Whose pieces can be moved. */
+    movable: Color | undefined;
+    /** Drawn by the engine. The person cannot erase them. */
+    arrows: Shape[];
+    onmove: (uci: string) => void;
+    ondraw: (shapes: Shape[]) => void;
   }
 
-  let { position, lastMove, onmove }: Props = $props();
+  let { node, position, orientation, movable, arrows, onmove, ondraw }: Props = $props();
+
+  let promotion = $state.raw<{ move: string; file: number; color: Color }>();
+
+  const PROMOTIONS = [
+    { letter: 'q', name: 'Queen' },
+    { letter: 'n', name: 'Knight' },
+    { letter: 'r', name: 'Rook' },
+    { letter: 'b', name: 'Bishop' },
+  ];
+
+  const toDrawn = ({ color, from, to }: Shape): DrawShape => ({
+    orig: from as Key,
+    dest: (to ?? undefined) as Key | undefined,
+    brush: color,
+  });
+  const fromDrawn = ({ orig, dest, brush }: DrawShape): Shape => ({
+    color: brush ?? 'green',
+    from: orig,
+    to: dest ?? null,
+  });
+
+  let putBack = () => {};
+
+  function choose(letter?: string) {
+    if (letter && promotion) onmove(promotion.move + letter);
+    else putBack();
+    promotion = undefined;
+  }
 
   function chessground(element: HTMLElement) {
     const ground = Chessground(element, {
-      movable: { free: false, events: { after: (from, to) => onmove(from, to) } },
       premovable: { enabled: false },
+      movable: {
+        free: false,
+        events: {
+          after: (from, to) => {
+            const isPawn = ground.state.pieces.get(to)?.role === 'pawn';
+            if (isPawn && /[18]$/.test(to) && !settings.values.autoQueen) {
+              const file = 'abcdefgh'.indexOf(to.charAt(0));
+              const color = to.endsWith('8') ? 'white' : 'black';
+              promotion = { move: from + to, file, color };
+            } else {
+              onmove(from + to);
+            }
+          },
+        },
+      },
+      drawable: { onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
     });
 
-    $effect(() => {
+    const show = () => {
       ground.set({
-        fen: position.fen,
-        turnColor: position.turn,
-        check: position.check,
-        lastMove: lastMove ? ([lastMove.slice(0, 2), lastMove.slice(2, 4)] as Key[]) : [],
+        fen: node.fen,
+        turnColor: turnOf(node.fen),
+        check: position?.check ?? false,
+        lastMove: [node.uci.slice(0, 2), node.uci.slice(2, 4)].filter(Boolean) as Key[],
         movable: {
-          color: position.turn,
-          dests: new Map(Object.entries(position.destinations)) as Dests,
+          color: position && movable,
+          dests: new Map(Object.entries(position?.destinations ?? {})) as Dests,
         },
+        // Setting a position also clears the drawing, so both go together.
+        drawable: { shapes: node.shapes.map(toDrawn) },
       });
+    };
+    putBack = show;
+
+    $effect(() => {
+      const { values } = settings;
+      ground.set({
+        orientation,
+        coordinates: values.coordinates,
+        highlight: { lastMove: values.lastMove },
+        animation: { enabled: values.animation > 0, duration: values.animation },
+        movable: { showDests: values.legalDots },
+        draggable: { enabled: values.moveBy !== 'click' },
+        selectable: { enabled: values.moveBy !== 'drag' },
+      });
+      ground.redrawAll();
     });
+    $effect(show);
+    $effect(() => ground.setAutoShapes(arrows.map(toDrawn)));
 
     return () => ground.destroy();
   }
 </script>
 
-<div class="board" {@attach chessground}></div>
+<svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
+
+<div class="frame">
+  <div class="board" {@attach chessground}></div>
+  {#if promotion}
+    {const { file, color } = $derived(promotion)}
+    <button type="button" class="cancel" aria-label="Cancel promotion" onclick={() => choose()}
+    ></button>
+    <div
+      class={['promotion', { bottom: color !== orientation }]}
+      style:left="{(orientation === 'white' ? file : 7 - file) * 12.5}%"
+      role="group"
+      aria-label="Promote to"
+    >
+      {#each PROMOTIONS as { letter, name } (letter)}
+        <button
+          type="button"
+          aria-label={name}
+          title={name}
+          style:background-image="var(--piece-{color.charAt(0)}{letter.toUpperCase()})"
+          onclick={() => choose(letter)}
+        ></button>
+      {/each}
+    </div>
+  {/if}
+</div>
 
 <style>
-  .board {
+  .frame {
+    position: relative;
     width: 100%;
     aspect-ratio: 1;
+  }
+
+  .board {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  .cancel,
+  .promotion {
+    position: absolute;
+    z-index: 20;
+  }
+
+  .cancel {
+    inset: 0;
+    background: rgb(20 12 36 / 40%);
+    border: 0;
+  }
+
+  .promotion {
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    width: 12.5%;
+  }
+
+  .promotion.bottom {
+    top: auto;
+    bottom: 0;
+    flex-direction: column-reverse;
+  }
+
+  .promotion button {
+    aspect-ratio: 1;
+    padding: 0;
+    background-color: var(--raised);
+    background-size: cover;
+    border-radius: 4px;
   }
 </style>

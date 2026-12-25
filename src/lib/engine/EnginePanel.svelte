@@ -1,0 +1,182 @@
+<script lang="ts">
+  import type { Ending } from '../api';
+  import ScoreChip from '../map/ScoreChip.svelte';
+  import { moveNumber, showSan, turnOf } from '../moves/notation';
+  import { describeEnding } from '../play/endings';
+  import { settings } from '../settings/settings.svelte';
+  import type { Analysis } from './analysis.svelte';
+
+  interface Props {
+    analysis: Analysis;
+    ending: Ending | null | undefined;
+    onplay: (moves: string[]) => void;
+    onsetup: () => void;
+  }
+
+  let { analysis, ending, onplay, onsetup }: Props = $props();
+
+  const isOn = $derived(settings.values.engineOn);
+  const isThreat = $derived(settings.values.threat);
+  const thinking = $derived(analysis.thinking);
+
+  /** Adds move numbers, starting from the analysed position. */
+  function numbered(fen: string, san: string[]): string[] {
+    const last = moveNumber(fen);
+    let number = last.color === 'black' ? last.number + 1 : last.number;
+    let isWhite = turnOf(fen) === 'white';
+    return san.map((move, index) => {
+      const text = showSan(move, settings.values.notation === 'symbols');
+      const label = isWhite ? `${number}. ` : index === 0 ? `${number}… ` : '';
+      if (!isWhite) number += 1;
+      isWhite = !isWhite;
+      return label + text;
+    });
+  }
+
+  function toggle() {
+    const isStopped = !analysis.isRunning;
+    settings.set('engineOn', isStopped || !isOn);
+    if (isStopped) void analysis.start();
+  }
+</script>
+
+<section class="panel" aria-label="Engine">
+  <header>
+    <h2>{analysis.active?.name ?? 'Engine'}</h2>
+    {#if analysis.active}
+      <button
+        type="button"
+        class="quiet"
+        aria-pressed={isThreat}
+        title="What the other side would do now (T)"
+        onclick={() => settings.set('threat', !isThreat)}
+      >
+        Threat
+      </button>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={isOn && analysis.isRunning}
+          onchange={toggle}
+        />
+        On
+      </label>
+    {/if}
+  </header>
+
+  {#if !analysis.active}
+    <p>No engine yet. <button type="button" onclick={onsetup}>Install one</button></p>
+  {:else if ending}
+    <p>{describeEnding(ending)}</p>
+  {:else if !isOn || !analysis.isRunning}
+    <p class="muted">The engine is off.</p>
+  {:else}
+    <p class="muted numbers">
+      {#if thinking}
+        {isThreat ? 'Threat, depth' : 'Depth'}
+        {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
+            thinking.nps / 1_000_000
+          ).toFixed(1)} million positions per second{/if}
+      {:else}
+        Thinking…
+      {/if}
+    </p>
+    <ol>
+      {#each thinking?.lines ?? [] as line, index (index)}
+        <li>
+          {#if settings.values.evalStyle === 'chances' && line.chances}
+            <span class="chances numbers" title="White wins, draw, Black wins">
+              {line.chances.map((share) => Math.round(share / 10)).join('/')}
+            </span>
+          {:else}
+            <ScoreChip score={line.score} />
+          {/if}
+          <span class="line">
+            {#each numbered(thinking?.fen ?? '', line.san) as text, step (step)}
+              <button
+                type="button"
+                tabindex={step === 0 ? 0 : -1}
+                disabled={isThreat}
+                onclick={() => onplay(line.moves.slice(0, step + 1))}
+              >
+                {text}
+              </button>
+            {/each}
+          </span>
+        </li>
+      {/each}
+    </ol>
+  {/if}
+</section>
+
+<style>
+  section {
+    padding: 10px 16px 12px;
+  }
+
+  header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  h2 {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  header button {
+    padding: 2px 10px;
+  }
+
+  p {
+    padding-block: 2px 6px;
+    font-size: 0.875rem;
+  }
+
+  ol {
+    /* Room for three lines, so the page does not jump while the engine starts. */
+    min-height: 90px;
+  }
+
+  li {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    height: 30px;
+  }
+
+  .chances {
+    flex: none;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .line button {
+    padding: 1px 3px;
+    background: none;
+    border: 0;
+    opacity: 1;
+  }
+
+  .line button:hover:not(:disabled) {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+</style>

@@ -1,0 +1,81 @@
+import * as api from '../api';
+import type { AnalysisUpdate, EngineList, Score, Thinking } from '../api';
+import { notices } from '../ui/notices.svelte';
+
+/** The installed engines, and what the active one says about a position. */
+export class Analysis {
+  list = $state.raw<EngineList>();
+  isRunning = $state(false);
+  /** The position being analysed. Not the one on the board while showing a threat. */
+  target = $state<string>();
+  #latest = $state.raw<Thinking>();
+  #finished = $state<string>();
+  #wanted = '';
+  #starting: Promise<void> = Promise.resolve();
+  readonly #onScore: (fen: string, score: Score) => void;
+
+  readonly thinking = $derived(this.#latest?.fen === this.target ? this.#latest : undefined);
+  // Short searches can end before `analyse` has returned, so compare here, not on arrival.
+  readonly isFinished = $derived(this.#finished !== undefined && this.#finished === this.target);
+  readonly active = $derived(this.list?.engines.find(({ id }) => id === this.list?.active));
+
+  constructor(onScore: (fen: string, score: Score) => void) {
+    this.#onScore = onScore;
+  }
+
+  /**
+   * Reads the list of engines and starts the active one, if there is one.
+   * One start at a time, so the newest settings always win.
+   */
+  start(): Promise<void> {
+    this.#starting = this.#starting.then(() => this.#restart());
+    return this.#starting;
+  }
+
+  async #restart() {
+    this.isRunning = false;
+    this.#forget();
+    this.list = await notices.attempt(api.listEngines);
+    if (!this.active) return;
+    await notices.attempt(async () => {
+      await api.startEngine((update) => this.#hear(update));
+      this.isRunning = true;
+    });
+  }
+
+  async look(fen: string, threat: boolean) {
+    const wanted = `${fen} ${threat}`;
+    if (wanted === this.#wanted) return;
+    this.#wanted = wanted;
+    this.#finished = undefined;
+    const target = await notices.attempt(() => api.analyse(fen, threat));
+    if (this.#wanted === wanted) this.target = target;
+  }
+
+  stop() {
+    if (!this.#wanted) return;
+    this.#forget();
+    void notices.attempt(api.stopAnalysis);
+  }
+
+  #forget() {
+    this.#wanted = '';
+    this.target = undefined;
+    this.#latest = undefined;
+    this.#finished = undefined;
+  }
+
+  #hear(update: AnalysisUpdate) {
+    if (update.kind === 'exited') {
+      this.isRunning = false;
+      this.#forget();
+      notices.fail('The engine stopped unexpectedly. Turn it on again in the Engine panel.');
+    } else if (update.kind === 'finished') {
+      this.#finished = update.fen;
+    } else {
+      this.#latest = update;
+      const best = update.lines[0];
+      if (best && update.depth > 0) this.#onScore(update.fen, best.score);
+    }
+  }
+}

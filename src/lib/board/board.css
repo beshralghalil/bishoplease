@@ -1,0 +1,114 @@
+/* The board library builds its own elements, so these rules cannot be scoped. */
+.squares,
+cg-board {
+  background: conic-gradient(
+      var(--board-dark) 25%,
+      var(--board-light) 0 50%,
+      var(--board-dark) 0 75%,
+      var(--board-light) 0
+    )
+    0 0 / 25% 25%;
+}
+
+cg-board square.last-move {
+  background: rgb(214 190 60 / 45%);
+}
+
+cg-board square.selected {
+  background: rgb(120 80 190 / 50%);
+}
+
+cg-board square.move-dest {
+  background: radial-gradient(rgb(50 30 90 / 45%) 20%, transparent 21%);
+}
+
+cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0 78%, rgb(50 30 90 / 40%) 79%);
+}
+
+cg-board square.move-dest:hover {
+  background: rgb(50 30 90 / 25%);
+}
+
+cg-board square.check {
+  background: radial-gradient(rgb(230 40 20 / 90%), rgb(200 30 10 / 60%) 45%, transparent 75%);
+}
+
+cg-container coords {
+  font:
+    600 0.6875rem 'Atkinson Hyperlegible Next Variable',
+    sans-serif;
+  opacity: 1;
+}
+
+.cg-wrap coords.ranks {
+  top: 0;
+  left: 2px;
+  width: auto;
+}
+
+.cg-wrap coords.ranks coord {
+  transform: none;
+}
+
+.cg-wrap coords.files {
+  bottom: 1px;
+  left: 0;
+  height: auto;
+  text-align: right;
+  text-transform: none;
+}
+
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  padding-right: 3px;
+}
+
+/* a1 is dark, so odd files and even ranks start on dark squares. */
+.cg-wrap coords.files.black coord:nth-child(odd),
+.cg-wrap coords.files:not(.black) coord:nth-child(odd),
+.cg-wrap coords.ranks.black coord:nth-child(odd),
+.cg-wrap coords.ranks:not(.black) coord:nth-child(odd) {
+  color: var(--board-light);
+}
+
+.cg-wrap coords coord:nth-child(even) {
+  color: var(--board-dark);
+}
+
+piece.white.king {
+  background-image: var(--piece-wK);
+}
+piece.white.queen {
+  background-image: var(--piece-wQ);
+}
+piece.white.rook {
+  background-image: var(--piece-wR);
+}
+piece.white.bishop {
+  background-image: var(--piece-wB);
+}
+piece.white.knight {
+  background-image: var(--piece-wN);
+}
+piece.white.pawn {
+  background-image: var(--piece-wP);
+}
+piece.black.king {
+  background-image: var(--piece-bK);
+}
+piece.black.queen {
+  background-image: var(--piece-bQ);
+}
+piece.black.rook {
+  background-image: var(--piece-bR);
+}
+piece.black.bishop {
+  background-image: var(--piece-bB);
+}
+piece.black.knight {
+  background-image: var(--piece-bN);
+}
+piece.black.pawn {
+  background-image: var(--piece-bP);
+}

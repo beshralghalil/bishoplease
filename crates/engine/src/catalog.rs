@@ -234,7 +234,7 @@ fn fetch(build: Build, target: &Path, on_progress: impl FnMut(f64)) -> Result<()
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
-        .user_agent("en-passant")
+        .user_agent("bishoplease")
         .build()
         .into();
     let response = agent.get(build.url).call().map_err(Box::new)?;

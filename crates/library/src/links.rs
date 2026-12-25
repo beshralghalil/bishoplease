@@ -67,7 +67,7 @@ impl Link {
 fn fetch(url: &str, accept: &str) -> Result<String, Error> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
-        .user_agent("en-passant")
+        .user_agent("bishoplease")
         .build()
         .into();
     let request = agent.get(url).header("Accept", accept);

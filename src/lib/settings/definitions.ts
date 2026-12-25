@@ -1,0 +1,365 @@
+/** Every setting the app has. The settings screen is built from this list. */
+
+interface Base {
+  key: string;
+  area: string;
+  label: string;
+  help?: string;
+  /** Hidden unless another setting has this value. */
+  onlyIf?: { key: string; value: string };
+}
+export type Definition = Base &
+  (
+    | { kind: 'toggle'; value: boolean }
+    | { kind: 'choice'; value: string; options: readonly { value: string; label: string }[] }
+    | {
+        kind: 'range';
+        value: number;
+        min: number;
+        max: number;
+        step: number;
+        unit: string;
+      }
+    | { kind: 'color'; value: string }
+  );
+
+const option = <const T extends string>(value: T, label: string) => ({ value, label });
+
+export const DEFINITIONS = [
+  {
+    key: 'boardTheme',
+    area: 'Board',
+    label: 'Colours',
+    kind: 'choice',
+    value: 'plum',
+    options: [
+      option('plum', 'Plum'),
+      option('baize', 'Baize'),
+      option('wood', 'Wood'),
+      option('blue', 'Blue'),
+      option('slate', 'Slate'),
+      option('custom', 'My own'),
+    ],
+  },
+  {
+    key: 'boardLight',
+    area: 'Board',
+    label: 'My light squares',
+    kind: 'color',
+    value: '#eeeed2',
+    onlyIf: { key: 'boardTheme', value: 'custom' },
+  },
+  {
+    key: 'boardDark',
+    area: 'Board',
+    label: 'My dark squares',
+    kind: 'color',
+    value: '#769656',
+    onlyIf: { key: 'boardTheme', value: 'custom' },
+  },
+  {
+    key: 'boardSize',
+    area: 'Board',
+    label: 'Size',
+    kind: 'range',
+    value: 100,
+    min: 50,
+    max: 100,
+    step: 5,
+    unit: '%',
+  },
+  { key: 'coordinates', area: 'Board', label: 'Coordinates', kind: 'toggle', value: true },
+  {
+    key: 'bottom',
+    area: 'Board',
+    label: 'Side at the bottom',
+    help: 'In bot games you are always at the bottom.',
+    kind: 'choice',
+    value: 'white',
+    options: [option('white', 'White'), option('black', 'Black')],
+  },
+  { key: 'legalDots', area: 'Board', label: 'Show legal moves', kind: 'toggle', value: true },
+  {
+    key: 'lastMove',
+    area: 'Board',
+    label: 'Highlight the last move',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'moveBy',
+    area: 'Board',
+    label: 'Move pieces by',
+    kind: 'choice',
+    value: 'both',
+    options: [
+      option('both', 'Dragging or clicking'),
+      option('drag', 'Dragging'),
+      option('click', 'Clicking'),
+    ],
+  },
+  {
+    key: 'autoQueen',
+    area: 'Board',
+    label: 'Always promote to a queen',
+    kind: 'toggle',
+    value: false,
+  },
+  {
+    key: 'animation',
+    area: 'Board',
+    label: 'Animation',
+    kind: 'range',
+    value: 200,
+    min: 0,
+    max: 500,
+    step: 50,
+    unit: ' ms',
+  },
+  {
+    key: 'sideLineCue',
+    area: 'Board',
+    label: 'Mark the board in side lines',
+    help: 'So you notice when you have left the real game.',
+    kind: 'toggle',
+    value: true,
+  },
+
+  {
+    key: 'pieceSet',
+    area: 'Pieces',
+    label: 'Piece set',
+    kind: 'choice',
+    value: 'cburnett',
+    options: [
+      option('cburnett', 'Classic'),
+      option('merida', 'Merida'),
+      option('chessnut', 'Chessnut'),
+      option('fantasy', 'Fantasy'),
+      option('celtic', 'Celtic'),
+      option('spatial', 'Spatial'),
+      option('rhosgfx', 'Rounded'),
+    ],
+  },
+  { key: 'captured', area: 'Pieces', label: 'Show captured pieces', kind: 'toggle', value: true },
+  {
+    key: 'notation',
+    area: 'Pieces',
+    label: 'Pieces in the move list',
+    kind: 'choice',
+    value: 'letters',
+    options: [option('letters', 'Letters (Nf3)'), option('symbols', 'Symbols (♘f3)')],
+  },
+
+  {
+    key: 'engineOn',
+    area: 'Analysis',
+    label: 'Analyse the open position',
+    kind: 'toggle',
+    value: true,
+  },
+  { key: 'evalBar', area: 'Analysis', label: 'Evaluation bar', kind: 'toggle', value: true },
+  {
+    key: 'evalStyle',
+    area: 'Analysis',
+    label: 'Show evaluations as',
+    kind: 'choice',
+    value: 'score',
+    options: [option('score', 'Score'), option('chances', 'Win, draw and loss chances')],
+  },
+  {
+    key: 'engineArrows',
+    area: 'Analysis',
+    label: 'Arrow for the best move',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'threat',
+    area: 'Analysis',
+    label: 'Show the threat',
+    help: 'Analyses what the other side would do if it could move now.',
+    kind: 'toggle',
+    value: false,
+  },
+
+  {
+    key: 'mapOpen',
+    area: 'Analysis map',
+    label: 'Open branches',
+    kind: 'choice',
+    value: 'current',
+    options: [option('current', 'Only the one I am in'), option('all', 'All of them')],
+  },
+  {
+    key: 'mapSpacing',
+    area: 'Analysis map',
+    label: 'Spacing',
+    kind: 'choice',
+    value: 'normal',
+    options: [option('tight', 'Tight'), option('normal', 'Normal'), option('wide', 'Wide')],
+  },
+  { key: 'mapScores', area: 'Analysis map', label: 'Show scores', kind: 'toggle', value: true },
+  { key: 'mapComments', area: 'Analysis map', label: 'Show comments', kind: 'toggle', value: true },
+  {
+    key: 'mapPreview',
+    area: 'Analysis map',
+    label: 'Small board when pointing at a move',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'branchColours',
+    area: 'Analysis map',
+    label: 'Colour branches by who is better',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'joinLines',
+    area: 'Analysis map',
+    label: 'Join lines that reach the same position',
+    kind: 'toggle',
+    value: true,
+  },
+  {
+    key: 'mapFollow',
+    area: 'Analysis map',
+    label: 'Follow the current move',
+    kind: 'toggle',
+    value: true,
+  },
+
+  {
+    key: 'botStrength',
+    area: 'Bot games',
+    label: 'Strength',
+    kind: 'choice',
+    value: 'beginner1',
+    options: [
+      option('beginner0', 'New to chess'),
+      option('beginner1', 'Beginner'),
+      option('beginner2', 'Casual'),
+      option('beginner3', 'Improving'),
+      option('elo', 'Choose a rating'),
+      option('full', 'Full strength'),
+    ],
+  },
+  {
+    key: 'botElo',
+    area: 'Bot games',
+    label: 'Rating',
+    onlyIf: { key: 'botStrength', value: 'elo' },
+    kind: 'range',
+    value: 1500,
+    min: 1320,
+    max: 3190,
+    step: 10,
+    unit: '',
+  },
+  {
+    key: 'botColor',
+    area: 'Bot games',
+    label: 'You play',
+    kind: 'choice',
+    value: 'white',
+    options: [option('white', 'White'), option('black', 'Black'), option('random', 'Either')],
+  },
+  {
+    key: 'botClock',
+    area: 'Bot games',
+    label: 'Clock',
+    kind: 'choice',
+    value: 'none',
+    options: [
+      option('none', 'No clock'),
+      option('3+2', '3 minutes + 2 seconds'),
+      option('5+3', '5 minutes + 3 seconds'),
+      option('10+5', '10 minutes + 5 seconds'),
+      option('15+10', '15 minutes + 10 seconds'),
+      option('30+20', '30 minutes + 20 seconds'),
+    ],
+  },
+  { key: 'takebacks', area: 'Bot games', label: 'Allow takebacks', kind: 'toggle', value: true },
+  {
+    key: 'botEvalBar',
+    area: 'Bot games',
+    label: 'Evaluation bar during the game',
+    kind: 'toggle',
+    value: false,
+  },
+
+  {
+    key: 'appearance',
+    area: 'General',
+    label: 'Appearance',
+    kind: 'choice',
+    value: 'auto',
+    options: [option('auto', 'Same as system'), option('light', 'Light'), option('dark', 'Dark')],
+  },
+  { key: 'accent', area: 'General', label: 'Accent colour', kind: 'color', value: '#5a3f94' },
+  {
+    key: 'textSize',
+    area: 'General',
+    label: 'Text size',
+    kind: 'range',
+    value: 100,
+    min: 80,
+    max: 150,
+    step: 5,
+    unit: '%',
+  },
+  { key: 'sounds', area: 'General', label: 'Move sounds', kind: 'toggle', value: true },
+] as const satisfies readonly Definition[];
+
+type Entry = (typeof DEFINITIONS)[number];
+export type Key = Entry['key'];
+type ValueOf<T> = T extends { kind: 'choice'; options: readonly { value: infer V }[] }
+  ? V
+  : T extends { kind: 'toggle' }
+    ? boolean
+    : T extends { kind: 'range' }
+      ? number
+      : string;
+export type Values = { [K in Key]: ValueOf<Extract<Entry, { key: K }>> };
+
+export const DEFAULTS = Object.fromEntries(
+  DEFINITIONS.map(({ key, value }) => [key, value]),
+) as Values;
+
+/** Keeps the saved values that still make sense. The rest go back to the default. */
+export function readValues(saved: unknown): Partial<Values> {
+  if (typeof saved !== 'object' || saved === null) return {};
+  const values = new Map(Object.entries(saved));
+  const valid = DEFINITIONS.filter((definition: Definition) => {
+    const value = values.get(definition.key);
+    if (typeof value !== typeof definition.value) return false;
+    switch (definition.kind) {
+      case 'choice':
+        return definition.options.some((option) => option.value === value);
+      case 'range':
+        return value >= definition.min && value <= definition.max;
+      case 'color':
+        return /^#[0-9a-f]{6}$/i.test(value);
+      case 'toggle':
+        return true;
+    }
+  });
+  return Object.fromEntries(valid.map(({ key }) => [key, values.get(key)]));
+}
+
+/** The settings that matter with these values. */
+export function relevant(values: Values): (typeof DEFINITIONS)[number][] {
+  return DEFINITIONS.filter(({ onlyIf }: Definition) => {
+    return !onlyIf || values[onlyIf.key as Key] === onlyIf.value;
+  });
+}
+
+/** Whether every word of a search is in the text. */
+export function matches(query: string, ...texts: (string | undefined)[]): boolean {
+  const text = texts.join(' ').toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}

@@ -1,0 +1,53 @@
+<script lang="ts">
+  import IconButton from './IconButton.svelte';
+  import { notices } from './notices.svelte';
+
+  const notice = $derived(notices.current);
+
+  function act() {
+    notice?.action?.run();
+    notices.dismiss();
+  }
+
+  // Modal dialogs cover everything that is not in the top layer.
+  function raise(element: HTMLElement) {
+    element.showPopover();
+  }
+</script>
+
+{#if notice}
+  {#key notice}
+    <div
+      class={['notice', { error: notice.isError }]}
+      role={notice.isError ? 'alert' : 'status'}
+      popover="manual"
+      {@attach raise}
+    >
+      <p>{notice.text}</p>
+      {#if notice.action}
+        <button type="button" onclick={act}>{notice.action.label}</button>
+      {/if}
+      <IconButton icon="close" label="Dismiss" onclick={() => notices.dismiss()} />
+    </div>
+  {/key}
+{/if}
+
+<style>
+  .notice {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    max-width: min(560px, calc(100vw - 32px));
+    margin: auto auto 20px;
+    padding: 8px 8px 8px 16px;
+    color: var(--text);
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgb(20 12 36 / 25%);
+  }
+
+  .error {
+    border-color: var(--danger);
+  }
+</style>

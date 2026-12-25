@@ -297,7 +297,7 @@ pub fn add_bundled(app: &AppHandle) -> Result<(), Error> {
     let program = maps
         .lines()
         .filter_map(|line| line.find('/').map(|start| PathBuf::from(&line[start..])))
-        .find(|path| path.ends_with("liben_passant.so"))
+        .find(|path| path.ends_with("libbishoplease_lib.so"))
         .map(|path| path.with_file_name("libstockfish.so"))
         .ok_or(Error::NoEngine)?;
     add(app, "stockfish".into(), program)

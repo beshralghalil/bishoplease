@@ -1,11 +1,11 @@
-//! Phase 0 measurements. `EN_PASSANT_BENCH=1` runs them, prints the result and quits.
+//! Phase 0 measurements. `BISHOPLEASE_BENCH=1` runs them, prints the result and quits.
 //! Phones have no such variables, so there it is set while building.
 
 use tauri::AppHandle;
 
 #[tauri::command]
 pub fn bench_enabled() -> bool {
-    option_env!("EN_PASSANT_BENCH").is_some() || std::env::var_os("EN_PASSANT_BENCH").is_some()
+    option_env!("BISHOPLEASE_BENCH").is_some() || std::env::var_os("BISHOPLEASE_BENCH").is_some()
 }
 
 #[tauri::command]

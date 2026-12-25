@@ -23,3 +23,7 @@ expect_used = "warn"
 [profile.release]
 lto = "thin"
 strip = true
+
+# Checking a large download is ten times slower without this.
+[profile.dev.package."*"]
+opt-level = 2

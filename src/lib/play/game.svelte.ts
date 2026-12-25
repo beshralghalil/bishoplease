@@ -1,0 +1,182 @@
+import * as api from '../api';
+import type { Color, Edit, InstalledEngine, Strength } from '../api';
+import { turnOf } from '../moves/notation';
+import type { Values } from '../settings/definitions';
+import { settings } from '../settings/settings.svelte';
+import type { Study } from '../study.svelte';
+import { notices } from '../ui/notices.svelte';
+import { Clock, thinkingTime } from './clock';
+import { ENDINGS, RESULTS, type Winner } from './endings';
+
+const TICK = 100;
+/** An instant reply feels like a glitch. */
+const SHORTEST_THINK = 400;
+
+const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
+
+export function chosenStrength({ botStrength, botElo }: Values): Strength {
+  if (botStrength === 'full') return { kind: 'full' };
+  if (botStrength === 'elo') return { kind: 'elo', value: botElo };
+  return { kind: 'beginner', value: Number(botStrength.at(-1)) };
+}
+
+/** A game against an engine. The moves live in the study, like any other game. */
+export class BotGame {
+  /** Also true after the end, until you leave. */
+  isOpen = $state(false);
+  you = $state<Color>('white');
+  opponent = $state('');
+  isThinking = $state(false);
+  outcome = $state<string>();
+  time = $state.raw<Record<Color, number>>();
+  readonly #study: Study;
+  #clock: Clock | undefined;
+  #timer: ReturnType<typeof setInterval> | undefined;
+  /** Changes whenever an answer the bot is working on no longer matters. */
+  #turn = 0;
+  #tip = $state(0);
+
+  readonly isPlaying = $derived(this.isOpen && this.outcome === undefined);
+
+  constructor(study: Study) {
+    this.#study = study;
+  }
+
+  /** Which pieces you may move now. */
+  get movable(): Color | undefined {
+    const atTip = this.#study.currentId === this.#tip;
+    return this.isPlaying && atTip && !this.isThinking ? this.you : undefined;
+  }
+
+  async start(engine: InstalledEngine) {
+    this.leave();
+    const { values } = settings;
+    const strength = chosenStrength(values);
+    const started = await notices.attempt(async () => {
+      await api.startBot(engine.id, strength);
+      return true;
+    });
+    if (!started || !(await this.#study.open(api.newGame))) return;
+
+    const random = Math.random() < 0.5 ? 'white' : 'black';
+    this.you = values.botColor === 'random' ? random : values.botColor;
+    this.opponent = strength.kind === 'elo' ? `${engine.name} (${strength.value})` : engine.name;
+    this.outcome = undefined;
+    this.#tip = 0;
+    const [minutes, increment] = values.botClock.split('+').map(Number);
+    this.#clock = increment === undefined ? undefined : new Clock(minutes ?? 0, increment);
+    this.time = undefined;
+    this.isOpen = true;
+    if (this.#clock) {
+      this.#clock.start('white', performance.now());
+      this.#timer = setInterval(() => this.#tick(), TICK);
+      this.#tick();
+    }
+    if (this.you === 'black') await this.#think();
+  }
+
+  async play(uci: string) {
+    if (!this.movable) return this.#study.refresh();
+    if (await this.#move({ kind: 'play', node: this.#tip, moves: [uci] })) await this.#think();
+    else this.#study.refresh();
+  }
+
+  async type(text: string) {
+    if (!this.movable) return;
+    if (await this.#move({ kind: 'type', node: this.#tip, text })) await this.#think();
+  }
+
+  /** Removes your last move and the reply to it. */
+  async takeBack() {
+    const { nodes } = this.#study;
+    let node = nodes.get(this.#tip);
+    // The side to move after a move is the one that did not play it.
+    while (node && (node.parent === null || turnOf(node.fen) === this.you)) {
+      if (node.parent === null) return;
+      node = nodes.get(node.parent);
+    }
+    if (!node || node.parent === null) return;
+    this.#turn += 1;
+    this.isThinking = false;
+    const { parent } = node;
+    await this.#study.edit([{ kind: 'delete', node: node.id }]);
+    await this.#study.select(parent, false);
+    this.#tip = parent;
+    this.#clock?.start(this.you, performance.now());
+  }
+
+  resign = () => this.#finish(other(this.you), 'You resigned');
+
+  /** Ends the game if it is still going, and frees the board. */
+  leave() {
+    this.#turn += 1;
+    clearInterval(this.#timer);
+    if (this.isOpen) void notices.attempt(api.stopBot);
+    this.isOpen = false;
+    this.isThinking = false;
+  }
+
+  async #think() {
+    const turn = ++this.#turn;
+    const fen = this.#study.nodes.get(this.#tip)?.fen;
+    if (!fen || !this.isPlaying) return;
+    this.isThinking = true;
+    const bot = other(this.you);
+    const time = thinkingTime(this.#clock?.left(bot, performance.now()));
+    const wait = new Promise((done) => setTimeout(done, SHORTEST_THINK));
+    const uci = await notices.attempt(() => api.botMove(fen, time));
+    await wait;
+    if (turn !== this.#turn) return;
+    this.isThinking = false;
+    if (uci) {
+      // You may be looking at an earlier move.
+      await this.#study.select(this.#tip, false);
+      await this.#move({ kind: 'play', node: this.#tip, moves: [uci] });
+    } else {
+      await this.#finish('draw', 'The bot could not move');
+    }
+  }
+
+  /** Returns whether the game goes on. */
+  async #move(move: Edit): Promise<boolean> {
+    // Names come with the first move, because the saved game is named after them.
+    const headers = this.#tip === 0 ? this.#headers() : [];
+    if (!(await this.#study.edit([...headers, move]))) return false;
+    this.#tip = this.#study.currentId;
+    this.#clock?.press(performance.now());
+    const ending = this.#study.position?.ending;
+    if (!ending) return true;
+    const { winner, reason } = ENDINGS[ending];
+    const result = winner === 'draw' ? 'Draw' : winner === this.you ? 'You won' : 'You lost';
+    await this.#finish(winner, `${result} ${reason}`);
+    return false;
+  }
+
+  #headers(): Edit[] {
+    const names = { [this.you]: 'You', [other(this.you)]: this.opponent };
+    const today = new Date().toLocaleDateString('sv').replaceAll('-', '.');
+    const headers = { Event: 'Bot game', Date: today, White: names.white!, Black: names.black! };
+    return Object.entries(headers).map(([name, value]) => ({ kind: 'header', name, value }));
+  }
+
+  async #finish(winner: Winner, outcome: string) {
+    if (!this.isPlaying) return;
+    this.#turn += 1;
+    this.isThinking = false;
+    this.outcome = outcome;
+    this.#clock?.stop(performance.now());
+    clearInterval(this.#timer);
+    if (this.#tip === 0) return;
+    await this.#study.edit([{ kind: 'header', name: 'Result', value: RESULTS[winner] }], false);
+  }
+
+  #tick() {
+    const now = performance.now();
+    if (!this.#clock) return;
+    this.time = { white: this.#clock.left('white', now), black: this.#clock.left('black', now) };
+    const flagged = this.#clock.flagged(now);
+    if (!flagged) return;
+    const text = flagged === this.you ? 'You ran out of time' : 'The bot ran out of time';
+    void this.#finish(other(flagged), text);
+  }
+}

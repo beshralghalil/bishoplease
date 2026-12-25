@@ -1,6 +1,6 @@
 # Roadmap
 
-En Passant is a free, open-source chess app for analysing, learning and playing against bots. No online play, no account, no ads.
+Bishop, Please is a free, open-source chess app for analysing, learning and playing against bots. No online play, no account, no ads.
 
 Plans can change. Ideas and bug reports are welcome in the issues.
 
@@ -30,8 +30,3 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Explanations in plain language
 - [ ] More languages
 - [ ] Android and iPhone apps
-
-## Not planned
-
-- Online play, chat or clubs
-- Video courses

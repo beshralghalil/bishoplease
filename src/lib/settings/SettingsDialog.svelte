@@ -1,0 +1,156 @@
+<script lang="ts">
+  import * as api from '../api';
+  import type { Analysis } from '../engine/analysis.svelte';
+  import EngineSettings from '../engine/EngineSettings.svelte';
+  import type { Study } from '../study.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import { notices } from '../ui/notices.svelte';
+  import { DEFINITIONS, matches, relevant } from './definitions';
+  import Field from './Field.svelte';
+  import SettingField from './SettingField.svelte';
+  import { settings } from './settings.svelte';
+
+  interface Props {
+    analysis: Analysis;
+    study: Study;
+    area?: string;
+    onclose: () => void;
+  }
+
+  let { analysis, study, area = 'Board', onclose }: Props = $props();
+
+  const ENGINES = 'Engines';
+  const AREAS = ['Board', 'Pieces', ENGINES, 'Analysis', 'Analysis map', 'Bot games', 'General'];
+
+  let shown = $derived(area);
+  let query = $state('');
+  let folder = $state<string>();
+  void notices.attempt(api.gamesFolder).then((path) => (folder = path));
+
+  const areas = $derived(query ? AREAS : [shown]);
+  const inArea = (area: string) =>
+    relevant(settings.values).filter(
+      (setting) =>
+        setting.area === area &&
+        matches(query, area, setting.label, 'help' in setting ? setting.help : undefined),
+    );
+  const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
+
+  async function resetAll() {
+    settings.reset(DEFINITIONS.map(({ key }) => key));
+    await notices.attempt(async () => {
+      for (const { id } of analysis.list?.engines ?? []) {
+        await api.configureEngine(id, {}, { kind: 'never' });
+      }
+    });
+    await analysis.start();
+  }
+
+  async function chooseFolder() {
+    folder = (await notices.attempt(api.chooseGamesFolder)) ?? folder;
+    // The open game may have a new name in the new folder.
+    await study.open(api.resumeGame);
+  }
+</script>
+
+<Dialog title="Settings" width="760px" {onclose}>
+  <div class="layout">
+    <nav aria-label="Settings areas">
+      <input type="search" placeholder="Search" aria-label="Search settings" bind:value={query} />
+      {#each AREAS as name (name)}
+        <button
+          type="button"
+          class="quiet"
+          aria-pressed={!query && shown === name}
+          onclick={() => ((shown = name), (query = ''))}
+        >
+          {name}
+        </button>
+      {/each}
+      <button type="button" class="reset" onclick={resetAll}> Reset everything </button>
+    </nav>
+    <div class="fields">
+      {#each areas as name (name)}
+        {const definitions = $derived(inArea(name))}
+        {#if name === ENGINES}
+          {#if query}<h3>{name}</h3>{/if}
+          <EngineSettings {analysis} {query} />
+        {:else if definitions.length || (name === 'General' && isFolderShown)}
+          {#if query}<h3>{name}</h3>{/if}
+          {#each definitions as definition (definition.key)}
+            <SettingField {definition} />
+          {/each}
+          {#if name === 'General' && isFolderShown}
+            <Field
+              id="games-folder"
+              label="Where games are saved"
+              help="{folder ?? ''}. Games already saved stay where they are."
+            >
+              <button type="button" id="games-folder" onclick={chooseFolder}>Change</button>
+            </Field>
+          {/if}
+          {#if !query}
+            <button
+              type="button"
+              class="reset"
+              disabled={!definitions.some(({ key }) => settings.isChanged(key))}
+              onclick={() => settings.reset(definitions.map(({ key }) => key))}
+            >
+              Reset {name.toLowerCase()} settings
+            </button>
+          {/if}
+        {/if}
+      {/each}
+    </div>
+  </div>
+</Dialog>
+
+<style>
+  .layout {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 24px;
+    height: min(560px, 70dvh);
+  }
+
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  nav input {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+
+  nav .quiet {
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  nav .reset {
+    margin-top: auto;
+  }
+
+  .fields {
+    padding-right: 12px;
+    overflow-y: auto;
+  }
+
+  .fields > .reset {
+    margin-top: 16px;
+  }
+
+  h3 {
+    margin-block: 16px 4px;
+    font-size: 1rem;
+  }
+
+  @media (max-width: 640px) {
+    .layout {
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
+  }
+</style>

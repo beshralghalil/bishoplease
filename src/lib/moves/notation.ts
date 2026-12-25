@@ -1,0 +1,128 @@
+import type { Color } from '../api';
+
+const FIGURINES: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
+const NAMES: Record<string, string> = {
+  K: 'king',
+  Q: 'queen',
+  R: 'rook',
+  B: 'bishop',
+  N: 'knight',
+  P: 'pawn',
+};
+const SYMBOLS: Record<number, string> = {
+  1: '!',
+  2: '?',
+  3: '!!',
+  4: '??',
+  5: '!?',
+  6: '?!',
+  7: '□',
+  10: '=',
+  13: '∞',
+  14: '⩲',
+  15: '⩱',
+  16: '±',
+  17: '∓',
+  18: '+−',
+  19: '−+',
+};
+
+/** Symbols people can add. Only one of each group makes sense at a time. */
+export const MOVE_SYMBOLS = [
+  { code: 3, label: 'Brilliant' },
+  { code: 1, label: 'Good' },
+  { code: 5, label: 'Interesting' },
+  { code: 6, label: 'Doubtful' },
+  { code: 2, label: 'Mistake' },
+  { code: 4, label: 'Blunder' },
+];
+export const POSITION_SYMBOLS = [
+  { code: 18, label: 'White is winning' },
+  { code: 16, label: 'White is better' },
+  { code: 14, label: 'White is slightly better' },
+  { code: 10, label: 'Equal' },
+  { code: 13, label: 'Unclear' },
+  { code: 15, label: 'Black is slightly better' },
+  { code: 17, label: 'Black is better' },
+  { code: 19, label: 'Black is winning' },
+];
+
+export const symbolText = (code: number) => SYMBOLS[code] ?? `$${code}`;
+
+/** Turns a symbol on or off and drops the others in its group. */
+export function toggleSymbol(symbols: number[], code: number): number[] {
+  const groups = [MOVE_SYMBOLS, POSITION_SYMBOLS];
+  const group = groups.find((group) => group.some((symbol) => symbol.code === code)) ?? [];
+  const others = symbols.filter((known) => !group.some((symbol) => symbol.code === known));
+  return symbols.includes(code) ? others : [...others, code].sort((a, b) => a - b);
+}
+
+export const showSan = (san: string, figurines: boolean) =>
+  figurines ? san.replace(/[KQRBN]/g, (letter) => FIGURINES[letter] ?? letter) : san;
+
+export const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
+
+/** `12.` or `12...` for the move that led to this position. */
+export function moveNumber(fen: string): { number: number; color: Color } {
+  const next = Number(fen.split(' ')[5]) || 1;
+  return turnOf(fen) === 'black'
+    ? { number: next, color: 'white' }
+    : { number: next - 1, color: 'black' };
+}
+
+/** `Nxf7+` becomes `knight takes f7, check`. */
+export function speakSan(san: string): string {
+  if (san.startsWith('O-O-O')) return `castles queenside${speakEnd(san)}`;
+  if (san.startsWith('O-O')) return `castles kingside${speakEnd(san)}`;
+  const parts = /^([KQRBN]?)([a-h]?[1-8]?)(x?)([a-h][1-8])(?:=([QRBN]))?/.exec(san);
+  if (!parts) return san;
+  const [, piece, from, takes, to, promotion] = parts;
+  const words = [NAMES[piece || 'P'], from, takes ? 'takes' : '', to];
+  if (promotion) words.push('becomes', NAMES[promotion]);
+  return words.filter(Boolean).join(' ') + speakEnd(san);
+}
+
+function speakEnd(san: string): string {
+  if (san.endsWith('#')) return ', checkmate';
+  return san.endsWith('+') ? ', check' : '';
+}
+
+export interface Piece {
+  /** As in FEN: capital letters are White's. */
+  letter: string;
+  file: number;
+  /** 0 is the eighth rank. */
+  row: number;
+}
+
+export function readPieces(fen: string): Piece[] {
+  const pieces: Piece[] = [];
+  for (const [row, rank] of (fen.split(' ')[0] ?? '').split('/').entries()) {
+    let file = 0;
+    for (const letter of rank) {
+      if (/\d/.test(letter)) file += Number(letter);
+      else pieces.push({ letter, row, file: file++ });
+    }
+  }
+  return pieces;
+}
+
+/** Where every piece stands, for people who cannot see the board. */
+export function speakPosition(fen: string): string {
+  const pieces = readPieces(fen);
+  const side = (name: string, isOurs: (letter: string) => boolean) => {
+    const places = [...'KQRBNP'].flatMap((kind) => {
+      const squares = pieces
+        .filter(({ letter }) => isOurs(letter) && letter.toUpperCase() === kind)
+        .map(({ file, row }) => `${'abcdefgh'[file]}${8 - row}`);
+      if (!squares.length) return [];
+      return `${NAMES[kind]}${squares.length > 1 ? 's' : ''} ${squares.join(' ')}`;
+    });
+    return `${name}: ${places.join(', ')}.`;
+  };
+  return [
+    side('White', (letter) => letter < 'a'),
+    side('Black', (letter) => letter >= 'a'),
+    turnOf(fen) === 'white' ? 'White to move.' : 'Black to move.',
+  ].join(' ');
+}
