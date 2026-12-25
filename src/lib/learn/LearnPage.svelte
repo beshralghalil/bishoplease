@@ -1,85 +1,84 @@
 <script lang="ts">
-  import * as api from '../api';
-  import { getDesk } from '../desk.svelte';
-  import { collection } from '../games/collection.svelte';
-  import GameList from '../games/GameList.svelte';
-  import LinkAccount from '../games/LinkAccount.svelte';
-  import { Lookup } from '../ui/lookup.svelte';
+  import { getDesk, type LearnTab } from '../desk.svelte';
+  import { people } from '../people/people.svelte';
+  import PeopleModel from '../people/PeopleModel.svelte';
+  import Today from '../train/Today.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import Mistakes from './Mistakes.svelte';
+  import Openings from './Openings.svelte';
+  import Puzzles from './Puzzles.svelte';
 
   const desk = getDesk();
-  const { study } = desk;
-  const SHOWN = 12;
-
-  const lost = new Lookup(
-    () => (collection.accounts.length ? collection.version : undefined),
-    () =>
-      api.searchGames({
-        scope: 'accounts',
-        player: '',
-        event: '',
-        opening: '',
-        outcome: 'lost',
-        skip: 0,
-      }),
-  );
-  const games = $derived(lost.answer?.games.slice(0, SHOWN) ?? []);
-
-  async function learnFromOpen() {
-    desk.go('board');
-    const side = desk.yourSide ?? 'white';
-    if (desk.game.isOpen) desk.game.leave();
-    if (await desk.report()) desk.replayMistakes(side);
-  }
+  const TABS: { id: LearnTab; label: string }[] = [
+    { id: 'today', label: 'Today' },
+    { id: 'openings', label: 'Openings' },
+    { id: 'puzzles', label: 'Puzzles' },
+    { id: 'mistakes', label: 'My mistakes' },
+  ];
 </script>
 
 <main class="page">
-  <h1>Learn from your own games</h1>
-  <p class="intro">
-    Pick a game you lost. The engine finds your mistakes, then you go back to each one and look for
-    a better move.
-  </p>
-
-  {#if desk.yourSide && study.nodes.size > 1 && !desk.game.isPlaying}
-    <section>
-      <h2>Your last game</h2>
-      <p>
-        <button type="button" class="primary" onclick={learnFromOpen}>
-          Replay mistakes from {study.name?.split('/').at(-1) ?? 'the open game'}
-        </button>
-      </p>
-    </section>
-  {/if}
-
-  <section>
-    <h2>Games you lost</h2>
-    {#if games.length}
-      <GameList {games} onopen={({ id }) => desk.openFound(id)}>
-        {#snippet actions({ id, you })}
-          <button type="button" onclick={() => desk.learnFrom(id, you ?? 'white')}>
-            Replay mistakes
-          </button>
-        {/snippet}
-      </GameList>
-    {:else if collection.accounts.length}
-      <p class="muted">
-        {collection.syncing === undefined ? 'No lost games. Well played.' : 'Getting your games…'}
-      </p>
+  <h1>Learn</h1>
+  <div class="tabs">
+    <Tabs label="What to learn" tabs={TABS} controls="learn" bind:value={desk.learnTab} />
+  </div>
+  <div class="content" id="learn" role="tabpanel" aria-labelledby="tab-{desk.learnTab}">
+    {#if desk.learnTab === 'today'}
+      <Today />
+    {:else if desk.learnTab === 'openings'}
+      <Openings />
+    {:else if desk.learnTab === 'puzzles'}
+      <Puzzles />
     {:else}
-      <p>Link your account to find them. Games against bots work without one.</p>
-      <LinkAccount />
+      <Mistakes />
     {/if}
-  </section>
+    {#if !people.isInstalled && (desk.learnTab === 'today' || desk.learnTab === 'openings')}
+      <section>
+        <h2>Know what people would play</h2>
+        <PeopleModel />
+      </section>
+    {/if}
+  </div>
 </main>
 
 <style>
-  .intro {
+  .tabs {
+    max-width: 560px;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-width: 860px;
+  }
+
+  .content :global(section) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .content :global(section > p) {
     max-width: 62ch;
   }
 
-  section {
+  .content :global(.row) {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-width: 760px;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .content :global(.list > li) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .content :global(.list > li > :first-child) {
+    flex: 1;
   }
 </style>

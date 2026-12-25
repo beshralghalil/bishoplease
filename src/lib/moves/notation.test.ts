@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { moveNumber, showSan, speakPosition, speakSan, toggleSymbol } from './notation';
+import {
+  showLine,
+  showNext,
+  moveNumber,
+  showSan,
+  speakPosition,
+  speakSan,
+  toggleSymbol,
+} from './notation';
 
 it('numbers a move from the position after it', () => {
   const after = (fields: string) => moveNumber(`8/8/8/8/8/8/8/8 ${fields}`);
@@ -34,4 +42,17 @@ describe('toggleSymbol', () => {
     expect(toggleSymbol([4, 16], 4)).toEqual([16]);
     expect(toggleSymbol([140], 10)).toEqual([10, 140]);
   });
+});
+
+it('numbers a move by the position it is played in', () => {
+  const fen = (turn: string, number: number) => `8/8/8/8/8/8/8/8 ${turn} - - 0 ${number}`;
+  expect(showNext(fen('w', 3), 'Nc3', false)).toBe('3. Nc3');
+  expect(showNext(fen('b', 2), 'd6', false)).toBe('2… d6');
+});
+
+it('numbers a line by the position it ends in', () => {
+  const fen = (turn: string, number: number) => `8/8/8/8/8/8/8/8 ${turn} - - 0 ${number}`;
+  expect(showLine(fen('w', 1), [], false)).toBe('');
+  expect(showLine(fen('b', 2), ['e4', 'c5', 'Nc3'], false)).toBe('1. e4 c5 2. Nc3');
+  expect(showLine(fen('w', 9), ['Kd7', 'Ke2', 'Kd6'], false)).toBe('7… Kd7 8. Ke2 Kd6');
 });

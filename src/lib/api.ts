@@ -144,7 +144,8 @@ export interface Thinking {
 export type AnalysisUpdate =
   ({ kind: 'lines' } & Thinking) | { kind: 'finished'; fen: string } | { kind: 'exited' };
 
-export type Strength = { kind: 'full' } | { kind: 'elo' | 'beginner'; value: number };
+/** A person has a rating and plays like the model of people says. */
+export type Strength = { kind: 'full' } | { kind: 'elo' | 'beginner' | 'person'; value: number };
 
 /** An account or a database that games come from. */
 export interface Source {
@@ -235,6 +236,156 @@ export interface DatabaseOffer {
   games: number;
 }
 
+/** A legal move and the share of people who would play it, from 0 to 1. */
+export interface Guess {
+  uci: string;
+  san: string;
+  share: number;
+}
+
+export type ExerciseKind = 'opening' | 'puzzle' | 'mistake';
+
+export interface Step extends Played {
+  /** Names the card to grade. Empty if there is none. */
+  key: string;
+  /** Other moves that are right too, as UCI. */
+  others: string[];
+}
+
+/** A bad move from one of your games. */
+export interface Mistake {
+  /** Before the move. */
+  fen: string;
+  san: string;
+  /** What the engine wanted, as UCI. */
+  best: string;
+  score: Score;
+  depth: number;
+  game: number;
+  title: string;
+}
+
+/** Something to solve on the board. */
+export interface Exercise {
+  kind: ExerciseKind;
+  /** Empty for openings, where each step has its own. */
+  key: string;
+  side: Color;
+  fen: string;
+  steps: Step[];
+  /** The first step to find. The ones before it are shown. */
+  from: number;
+  /** The game up to the end of the steps, if that is known. */
+  path: string[];
+  title: string;
+  rating: number | null;
+  themes: string[];
+  mistake: Mistake | null;
+}
+
+/** What a day should hold. */
+export interface Plan {
+  /** When the day began, in seconds since 1970. */
+  day: number;
+  openings: boolean;
+  mistakes: boolean;
+  puzzles: number;
+  reviews: number;
+  fresh: number;
+  rating: number;
+  wholeLines: boolean;
+}
+
+export interface Session {
+  exercises: Exercise[];
+  /** Answered today. */
+  done: number;
+}
+
+export interface TrainingTotals {
+  puzzles: number;
+  failed: number;
+  mistakes: number;
+}
+
+export interface Repertoire {
+  name: string;
+  side: Color;
+  moves: number;
+}
+
+/** A move you have no answer to. */
+export interface Gap {
+  /** Before the move. */
+  fen: string;
+  /** The moves that lead there. */
+  line: string[];
+  san: string;
+  share: number;
+}
+
+/** Where games left your repertoire. */
+export interface Departure {
+  repertoire: string;
+  side: Color;
+  fen: string;
+  /** The moves that lead there. */
+  line: string[];
+  san: string;
+  yours: boolean;
+  expected: string[];
+  games: number;
+  /** A win counts 1 and a draw half. */
+  points: number;
+  /** The newest of the games. */
+  game: number;
+}
+
+/** One of your games that waits for its review. */
+export interface PendingReview {
+  id: number;
+  source: number;
+  you: Color;
+  title: string;
+  /** Starts with the start position. */
+  line: Played[];
+  left: number;
+}
+
+export type Phase = 'opening' | 'middlegame' | 'endgame';
+export type Reason = 'allowedMate' | 'missedMate' | 'lostPiece' | 'missedCapture' | 'other';
+
+export interface Slip {
+  fen: string;
+  san: string;
+  best: string;
+  phase: Phase;
+  reason: Reason;
+}
+
+export interface GameReview extends Record<Phase, number> {
+  accuracy: number | undefined;
+  slips: Slip[];
+}
+
+export interface Rate {
+  name: string;
+  you: Color | null;
+  slips: number;
+  /** Moves for phases, games for openings, all mistakes for reasons. */
+  of: number;
+}
+
+export interface Patterns {
+  games: number;
+  waiting: number;
+  accuracy: number | null;
+  phases: Rate[];
+  reasons: Rate[];
+  openings: Rate[];
+  repeated: { fen: string; san: string; best: string; times: number; game: number }[];
+}
+
 export const resumeGame = () => invoke<GameView>('resume_game');
 export const newGame = () => invoke<GameView>('new_game');
 export const openGame = (name: string) => invoke<GameView>('open_game', { name });
@@ -245,6 +396,11 @@ export const keepGame = (at: number) => invoke<GameView>('keep_game', { at });
 export const editGame = (at: number, edits: Edit[]) => invoke<GameView>('edit_game', { at, edits });
 export const undoEdit = (at: number) => invoke<GameView>('undo_edit', { at });
 export const redoEdit = (at: number) => invoke<GameView>('redo_edit', { at });
+/** Any position, also when it is not in the open game. */
+export const lookAt = (fen: string) => invoke<NodeState>('look_at', { fen });
+/** Empty, or from the moves you play most. */
+export const newRepertoire = (side: Color, fromGames: boolean) =>
+  invoke<GameView>('new_repertoire', { side, fromGames });
 export const viewNode = (node: number) => invoke<NodeState>('view_node', { node });
 
 export const listGames = () => invoke<SavedGame[]>('list_games');
@@ -281,6 +437,7 @@ export const configureEngine = (id: string, options: Record<string, string>, lim
 
 export const startBot = (engine: string, strength: Strength) =>
   invoke<void>('start_bot', { engine, strength });
+export const startPerson = (rating: number) => invoke<void>('start_person', { rating });
 export const botMove = (fen: string, milliseconds: number) =>
   invoke<string | null>('bot_move', { fen, milliseconds });
 export const stopBot = () => invoke<void>('stop_bot');
@@ -288,7 +445,10 @@ export const stopBot = () => invoke<void>('stop_bot');
 /** Judges a position of the open game. Nothing after checkmate. */
 export const evaluate = (fen: string, milliseconds: number) =>
   invoke<Eval | null>('evaluate', { fen, milliseconds });
-export const stopJudge = () => invoke<void>('stop_judge');
+/** Judges any position. In the background it uses little of the computer. */
+export const judgePosition = (fen: string, milliseconds: number, background: boolean) =>
+  invoke<Eval | null>('judge_position', { fen, milliseconds, background });
+export const stopJudge = (background = false) => invoke<void>('stop_judge', { background });
 export const playLine = (fen: string, moves: string[]) =>
   invoke<Played[]>('play_line', { fen, moves });
 
@@ -318,6 +478,45 @@ export const explore = (fen: string, scope: Scope) =>
 export const endgame = (fen: string) => invoke<Endgame | null>('endgame', { fen });
 export const profile = (period: Period, speed: string) =>
   invoke<Profile>('profile', { period, speed });
+
+export const hasPeople = () => invoke<boolean>('has_people');
+export const installPeople = (onProgress: (done: number) => void) =>
+  invoke<void>('install_people', { onProgress: new Channel(onProgress) });
+/** The likeliest first. */
+export const guessMoves = (fen: string, rating: number) =>
+  invoke<Guess[]>('guess_moves', { fen, rating });
+
+export const trainingTotals = () => invoke<TrainingTotals>('training_totals');
+export const trainingSession = (plan: Plan) => invoke<Session>('training_session', { plan });
+/** Failed puzzles or mistakes, before they are due. */
+export const practise = (kind: ExerciseKind, count: number) =>
+  invoke<Exercise[]>('practise', { kind, count });
+export const themePuzzles = (themes: string[], rating: number, count: number) =>
+  invoke<Exercise[]>('theme_puzzles', { themes, rating, count });
+/** Returns the number of puzzles. */
+export const installPuzzles = (onProgress: (done: number) => void) =>
+  invoke<number>('install_puzzles', { onProgress: new Channel(onProgress) });
+export const recordAnswer = (answer: {
+  kind: ExerciseKind;
+  key: string;
+  correct: boolean;
+  /** From 0 to 1. */
+  retention: number;
+}) => invoke<void>('record_answer', { answer });
+
+export const listRepertoires = () => invoke<Repertoire[]>('list_repertoires');
+export const repertoireLines = (name: string) => invoke<Exercise[]>('repertoire_lines', { name });
+export const repertoireGaps = (name: string, rating: number) =>
+  invoke<Gap[]>('repertoire_gaps', { name, rating });
+export const checkOpenings = () => invoke<Departure[]>('check_openings');
+
+export const nextReview = () => invoke<PendingReview | null>('next_review');
+export const keepReview = (
+  { id, source }: PendingReview,
+  review: GameReview,
+  mistakes: Mistake[],
+) => invoke<void>('keep_review', { game: id, source, review, mistakes });
+export const mistakePatterns = () => invoke<Patterns>('mistake_patterns');
 
 export const loadSettings = () => invoke<unknown>('load_settings');
 export const saveSettings = (settings: unknown) => invoke<void>('save_settings', { settings });

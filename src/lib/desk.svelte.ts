@@ -1,19 +1,24 @@
 import { createContext } from 'svelte';
 import * as api from './api';
-import type { Color, GameQuery, GameView, InstalledEngine } from './api';
+import type { Color, Exercise, GameQuery, GameView, InstalledEngine } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
-import { BotGame } from './play/game.svelte';
+import { people } from './people/people.svelte';
+import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
 import { isBlunt } from './review/judge';
 import { Replay } from './review/replay.svelte';
 import { Review } from './review/review.svelte';
+import { settings } from './settings/settings.svelte';
 import { Study } from './study.svelte';
+import { planFor } from './train/plan';
+import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
 
-export type Page = 'home' | 'board' | 'learn' | 'games' | 'profile';
+export type Page = 'home' | 'board' | 'learn' | 'train' | 'games' | 'profile';
 export type DialogName = 'play' | 'settings' | 'setup' | 'search' | 'databases';
-export type Tab = 'moves' | 'report' | 'openings';
+export type Tab = 'moves' | 'report' | 'openings' | 'repertoire';
+export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
@@ -23,20 +28,28 @@ export class Desk {
   readonly review = new Review(this.study);
   readonly replay = new Replay(this.study);
   readonly demo = new Demo();
+  readonly trainer = new Trainer();
 
   page = $state<Page>('home');
   dialog = $state<DialogName>();
   tab = $state<Tab>('moves');
+  learnTab = $state<LearnTab>('today');
   isFlipped = $state(false);
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
 
+  /** The side the open game is a repertoire for. */
+  readonly repertoire = $derived.by((): Color | undefined => {
+    const side = this.study.headers.Repertoire;
+    return side === 'white' || side === 'black' ? side : undefined;
+  });
   readonly yourSide = $derived<Color | undefined>(
-    this.game.isOpen ? this.game.you : collection.yourSide(this.study.headers),
+    this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
 
   go(page: Page) {
+    if (page !== 'train') this.trainer.stop();
     this.gamesQuery = undefined;
     this.page = page;
   }
@@ -56,7 +69,7 @@ export class Desk {
     this.#clear();
     this.isFlipped = false;
     if (!(await this.study.open(load))) return false;
-    this.tab = 'moves';
+    this.tab = this.repertoire ? 'repertoire' : 'moves';
     this.page = 'board';
     return true;
   }
@@ -79,12 +92,59 @@ export class Desk {
     else this.dialog = this.analysis.active ? 'play' : 'setup';
   }
 
-  async startGame(engine: InstalledEngine) {
+  startGame = (engine: InstalledEngine | undefined) =>
+    this.#startMatch({ engine, strength: chosenStrength(settings.values) });
+
+  /** Goes on from the end of an opening. */
+  playOn({ side, path }: Exercise) {
+    const { values } = settings;
+    const strength = people.isInstalled
+      ? ({ kind: 'person', value: values.yourRating } as const)
+      : chosenStrength(values);
+    return this.#startMatch({
+      engine: this.analysis.active,
+      strength,
+      you: side,
+      opening: path,
+    });
+  }
+
+  async #startMatch(match: Match) {
     this.dialog = undefined;
     this.#clear();
     this.isFlipped = false;
-    await this.game.start(engine);
-    this.page = 'board';
+    if (await this.game.start(match)) this.page = 'board';
+  }
+
+  learn(tab: LearnTab) {
+    this.learnTab = tab;
+    this.go('learn');
+  }
+
+  /** What is left to do today. */
+  async train() {
+    const session = await notices.attempt(() =>
+      api.trainingSession(planFor(settings.values, new Date())),
+    );
+    if (!session) return;
+    if (session.exercises.length) {
+      this.solve({ title: 'Daily training', exercises: session.exercises });
+    } else this.learn('today');
+  }
+
+  solve(training: Training) {
+    if (!training.exercises.length) return notices.tell('Nothing found to practise.');
+    this.isFlipped = false;
+    this.go('train');
+    void this.trainer.start(training);
+  }
+
+  /** Plays a move the repertoire has no answer to, so you can add one. */
+  async answer(fen: string, san: string) {
+    const node = this.study.nodeAt(fen);
+    if (!node) return;
+    await this.study.select(node.id, false);
+    if (await this.study.type(san)) notices.tell('Now play your answer.');
   }
 
   /** Leaves the bot game but keeps its moves on the board. */
@@ -147,6 +207,7 @@ export class Desk {
   }
 
   #clear() {
+    this.trainer.stop();
     this.demo.stop();
     this.replay.stop();
     if (this.review.progress) this.review.stop();

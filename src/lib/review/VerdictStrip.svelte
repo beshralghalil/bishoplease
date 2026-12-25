@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { MoveNode } from '../api';
   import { getDesk } from '../desk.svelte';
+  import Finds from '../people/Finds.svelte';
   import { moveNumber, showSan } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
@@ -11,6 +12,7 @@
   const desk = getDesk();
   const { review } = desk;
   const verdict = $derived(review.verdictOf(node));
+  const from = $derived(desk.study.nodes.get(node.parent ?? -1));
   const san = (text: string) => showSan(text, settings.values.notation === 'symbols');
   const name = $derived.by(() => {
     const { number, color } = moveNumber(node.fen);
@@ -38,6 +40,7 @@
           {#if best}{san(best)} was {drop < 1 ? 'about as good' : 'better'}.{/if}
         {/if}
       </p>
+      {#if from && best}<Finds fen={from.fen} {best} played={node.san} />{/if}
       {#if label !== 'best'}
         <div>
           {#if isBad(label)}

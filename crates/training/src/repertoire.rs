@@ -35,8 +35,10 @@ pub struct Reply {
 /// A move you have no answer to.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Gap {
-    /// The move before it.
-    pub node: NodeId,
+    /// Before the move. Numbers of moves change when a game is saved, positions do not.
+    pub fen: String,
+    /// The moves that lead there.
+    pub line: Vec<String>,
     pub san: String,
     /// How often it comes up when you play this repertoire, from 0 to 1.
     pub share: f32,
@@ -48,6 +50,8 @@ pub struct Departure {
     pub repertoire: String,
     pub side: Side,
     pub fen: String,
+    /// The moves that lead there.
+    pub line: Vec<String>,
     pub san: String,
     /// Whether it was you who left.
     pub yours: bool,
@@ -184,8 +188,13 @@ pub fn lines(repertoire: &Repertoire) -> Result<Vec<Exercise>, Error> {
     let mut lines = Vec::new();
     for node in game.nodes().filter(|node| node.children.is_empty()) {
         let is_yours = Side::to_move(&Position::from_fen(&node.played.fen)?) != repertoire.side;
-        let end = if is_yours { node.id } else { node.parent.unwrap_or(ROOT) };
-        let line = book.whole(repertoire, end)?;
+        let end = if is_yours { node } else { game.node(node.parent.unwrap_or(ROOT))? };
+        // An unanswered move ends a line only if no other line goes on from there.
+        let goes_on = |&child: &NodeId| game.node(child).is_ok_and(|n| !n.children.is_empty());
+        if end.children.iter().any(goes_on) {
+            continue;
+        }
+        let line = book.whole(repertoire, end.id)?;
         if line.steps.iter().any(|step| !step.key.is_empty()) && !lines.contains(&line) {
             lines.push(line);
         }
@@ -225,7 +234,8 @@ pub fn gaps<E: From<Error>>(
             }
             let Ok(played) = position.play_text(&reply.san) else { continue };
             if !has_answer(&played.fen)? {
-                gaps.push(Gap { node: id, san: played.san, share });
+                let line = path(game, id)?[1..].iter().map(|n| n.played.san.clone()).collect();
+                gaps.push(Gap { fen: position.fen(), line, san: played.san, share });
                 continue;
             }
             for &child in &node.children {
@@ -264,7 +274,7 @@ pub fn departures(
     let mut found: HashMap<(i64, &str), Departure> = HashMap::new();
     for own in games {
         let mut position = Position::default();
-        for san in own.moves.iter().take(OPENING) {
+        for (ply, san) in own.moves.iter().take(OPENING).enumerate() {
             let Some((repertoire, expected)) = known.get(&position.key()) else { break };
             let Ok(played) = position.play_text(san) else { break };
             let next = Position::from_fen(&played.fen)?;
@@ -277,6 +287,7 @@ pub fn departures(
                     repertoire: (*repertoire).to_owned(),
                     side,
                     fen: position.fen(),
+                    line: own.moves[..ply].to_vec(),
                     san: san.clone(),
                     yours: Side::to_move(&position) == side,
                     expected: expected.iter().map(ToString::to_string).collect(),
@@ -407,6 +418,9 @@ pub(crate) mod tests {
         found.sort();
         assert_eq!(found, [(vec!["d4", "Nf6"], 1), (vec!["e4", "e5", "Nf3", "Nc6"], 1)]);
 
+        let unanswered = repertoire(Side::White, "1. e4 e5 (1... c5) (1... d5) 2. Nf3 *");
+        assert_eq!(lines(&unanswered).unwrap().len(), 1);
+
         let mine = [mine];
         let book = Book::new(&mine).unwrap();
         let all: Vec<_> = book.spots.iter().collect();
@@ -455,6 +469,7 @@ pub(crate) mod tests {
         assert_eq!((first.san.as_str(), first.yours, first.games), ("Nc3", true, 2));
         assert_eq!((first.points, first.game), (1.0, 9));
         assert_eq!(first.expected, ["Nf3"]);
+        assert_eq!(first.line, ["e4", "e5"]);
         let others: Vec<_> = found[1..].iter().map(|d| (d.san.as_str(), d.yours)).collect();
         assert_eq!(others, [("c5", false), ("Nc6", false)]);
         assert_eq!(departures(&mine, Side::Black, &games).unwrap(), []);

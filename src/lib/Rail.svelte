@@ -42,7 +42,7 @@
       icon: 'learn',
       label: 'Learn',
       command: 'keyLearn',
-      isHere: desk.page === 'learn',
+      isHere: desk.page === 'learn' || desk.page === 'train',
       go: () => desk.go('learn'),
     },
     {

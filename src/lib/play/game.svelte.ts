@@ -15,13 +15,23 @@ const SHORTEST_THINK = 400;
 
 const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 
-export function chosenStrength({ botStrength, botElo }: Values): Strength {
+export function chosenStrength({ botStrength, botElo, botPerson }: Values): Strength {
   if (botStrength === 'full') return { kind: 'full' };
+  if (botStrength === 'person') return { kind: 'person', value: botPerson };
   if (botStrength === 'elo') return { kind: 'elo', value: botElo };
   return { kind: 'beginner', value: Number(botStrength.at(-1)) };
 }
 
-/** A game against an engine. The moves live in the study, like any other game. */
+export interface Match {
+  /** Not needed against a person. */
+  engine: InstalledEngine | undefined;
+  strength: Strength;
+  you?: Color;
+  /** Moves that are already played, as UCI. */
+  opening?: string[];
+}
+
+/** A game against a bot. The moves live in the study, like any other game. */
 export class BotGame {
   /** Also true after the end, until you leave. */
   isOpen = $state(false);
@@ -58,30 +68,37 @@ export class BotGame {
     return this.isYourTurn || canPremove ? this.you : undefined;
   }
 
-  async start(engine: InstalledEngine) {
+  /** Returns whether the game started. */
+  async start({ engine, strength, you, opening = [] }: Match): Promise<boolean> {
     this.leave();
     const { values } = settings;
-    const strength = chosenStrength(values);
     const started = await notices.attempt(async () => {
-      await api.startBot(engine.id, strength);
+      if (strength.kind === 'person') await api.startPerson(strength.value);
+      else await api.startBot(engine?.id ?? '', strength);
       return true;
     });
-    if (!started || !(await this.#study.open(api.newGame))) return;
+    if (!started || !(await this.#study.open(api.newGame))) return false;
 
     const random = Math.random() < 0.5 ? 'white' : 'black';
-    this.you = values.botColor === 'random' ? random : values.botColor;
-    this.opponent = strength.kind === 'elo' ? `${engine.name} (${strength.value})` : engine.name;
+    this.you = you ?? (values.botColor === 'random' ? random : values.botColor);
+    const name = strength.kind === 'person' ? 'Human-like bot' : (engine?.name ?? 'Bot');
+    const hasRating = strength.kind === 'person' || strength.kind === 'elo';
+    this.opponent = hasRating ? `${name} (${strength.value})` : name;
     this.outcome = undefined;
+    this.time = undefined;
+    this.#clock = undefined;
+    this.isOpen = true;
+    if (opening.length) await this.#move({ kind: 'play', node: 0, moves: opening });
+    const turn = turnOf(this.#study.nodes.get(this.#tip)?.fen ?? '');
     const [minutes, increment] = values.botClock.split('+').map(Number);
     this.#clock = increment === undefined ? undefined : new Clock(minutes ?? 0, increment);
-    this.time = undefined;
-    this.isOpen = true;
     if (this.#clock) {
-      this.#clock.start('white', performance.now());
+      this.#clock.start(turn, performance.now());
       this.#timer = setInterval(() => this.#tick(), TICK);
       this.#tick();
     }
-    if (this.you === 'black') await this.#think();
+    if (turn !== this.you) void this.#think();
+    return true;
   }
 
   async play(uci: string) {

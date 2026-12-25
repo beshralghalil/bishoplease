@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
-  import type { ExplorerMove, MoveNode, Scope } from '../api';
+  import type { Color, ExplorerMove, MoveNode, Scope } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
   import { readPieces, showSan } from '../moves/notation';
@@ -23,6 +23,11 @@
     PAUSE,
   );
   const isEndgame = $derived(settings.values.tablebase && readPieces(node.fen).length <= 7);
+  async function makeRepertoire(side: Color) {
+    await study.edit([{ kind: 'header', name: 'Repertoire', value: side }], false);
+    desk.tab = 'repertoire';
+  }
+
   const count = ({ white, draws, black }: ExplorerMove) => white + draws + black;
 </script>
 
@@ -74,6 +79,17 @@
       <p class="muted">No game reached this position.</p>
     {/if}
   {/if}
+
+  {#if !desk.repertoire && study.nodes.size > 1}
+    <div>
+      Use these moves as a repertoire for
+      {#each ['white', 'black'] as const as side (side)}
+        <button type="button" onclick={() => makeRepertoire(side)}>
+          {side === 'white' ? 'White' : 'Black'}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -87,6 +103,7 @@
   div,
   label {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
   }

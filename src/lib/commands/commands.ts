@@ -14,6 +14,7 @@ const EVERYWHERE = new Set<Command>([
   'keyPlay',
   'keyAnalyse',
   'keyLearn',
+  'keyTrain',
   'keyGames',
   'keyProfile',
   'keySettings',
@@ -32,7 +33,8 @@ const WHILE_PLAYING = new Set<Command>([
   'keyCopyPosition',
   'keyExport',
 ]);
-const WHILE_REPLAYING = new Set<Command>(['keyFlip', 'keyType']);
+/** On the training page and while replaying mistakes. */
+const WHILE_SOLVING = new Set<Command>(['keyFlip', 'keyType']);
 
 const OTHER_KEYS: Record<string, Command> = { 'Ctrl+Y': 'keyRedo' };
 
@@ -54,6 +56,7 @@ export function commandsFor(desk: Desk): Commands {
     keyPlay: () => desk.play(),
     keyAnalyse: () => desk.analyse(),
     keyLearn: go('learn'),
+    keyTrain: () => desk.train(),
     keyGames: go('games'),
     keyProfile: go('profile'),
     keySettings: () => desk.openSettings(),
@@ -91,8 +94,9 @@ export function commandsFor(desk: Desk): Commands {
 export function isAvailable(command: Command, { page, game, replay }: Desk): boolean {
   if (command === 'keyNew') return !game.isPlaying;
   if (EVERYWHERE.has(command)) return true;
+  if (page === 'train') return WHILE_SOLVING.has(command);
   if (page !== 'board') return false;
-  if (replay.isOn) return WHILE_REPLAYING.has(command);
+  if (replay.isOn) return WHILE_SOLVING.has(command);
   return !game.isOpen || WHILE_PLAYING.has(command);
 }
 

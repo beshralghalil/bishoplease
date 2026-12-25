@@ -7,6 +7,7 @@
   import { getDesk, type Tab } from './desk.svelte';
   import EnginePanel from './engine/EnginePanel.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
+  import RepertoirePanel from './explorer/RepertoirePanel.svelte';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
   import { showSan, speakPosition, speakSan } from './moves/notation';
@@ -19,14 +20,17 @@
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
   import IconButton from './ui/IconButton.svelte';
+  import Tabs from './ui/Tabs.svelte';
 
   const desk = getDesk();
   const { study, analysis, game, review, replay, demo } = desk;
-  const TABS: { id: Tab; label: string }[] = [
+  const TABS: { id: Tab; label: string }[] = $derived([
     { id: 'moves', label: 'Moves' },
-    { id: 'report', label: 'Report' },
+    // A repertoire has no score to report.
+    desk.repertoire ? { id: 'repertoire', label: 'Repertoire' } : { id: 'report', label: 'Report' },
     { id: 'openings', label: 'Openings' },
-  ];
+  ]);
+  const shownTab = $derived(TABS.some(({ id }) => id === desk.tab) ? desk.tab : 'moves');
 
   const { values } = $derived(settings);
   const node = $derived(study.current);
@@ -83,16 +87,6 @@
   function type(text: string) {
     if (replay.isOn) return replay.try(text);
     return game.isOpen ? game.type(text) : study.type(text);
-  }
-
-  function changeTab(event: KeyboardEvent) {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const index = TABS.findIndex(({ id }) => id === desk.tab);
-    desk.tab = TABS[(index + step + TABS.length) % TABS.length]!.id;
-    document.getElementById(`tab-${desk.tab}`)?.focus();
   }
 </script>
 
@@ -219,27 +213,19 @@
             <VerdictStrip {node} />
           {/if}
           <div class="panel tabs">
-            <!-- The arrow keys belong to the whole row of tabs. -->
-            <div role="tablist" tabindex="-1" aria-label="About this game" onkeydown={changeTab}>
-              {#each TABS as { id, label } (id)}
-                <button
-                  type="button"
-                  role="tab"
-                  id="tab-{id}"
-                  aria-selected={desk.tab === id}
-                  aria-controls="tab-content"
-                  tabindex={desk.tab === id ? 0 : -1}
-                  onclick={() => (desk.tab = id)}
-                >
-                  {label}
-                </button>
-              {/each}
-            </div>
-            <div class="content" id="tab-content" role="tabpanel" aria-labelledby="tab-{desk.tab}">
-              {#if desk.tab === 'report'}
+            <Tabs
+              label="About this game"
+              tabs={TABS}
+              controls="tab-content"
+              bind:value={() => shownTab, (tab) => (desk.tab = tab)}
+            />
+            <div class="content" id="tab-content" role="tabpanel" aria-labelledby="tab-{shownTab}">
+              {#if shownTab === 'report'}
                 <ReportPanel />
-              {:else if desk.tab === 'openings'}
+              {:else if shownTab === 'openings'}
                 <ExplorerPanel {node} />
+              {:else if shownTab === 'repertoire'}
+                <RepertoirePanel />
               {:else}
                 <MoveList {study} labels={review.labels} />
                 {#if !isSimple}<Notes {study} {node} />{/if}
@@ -350,29 +336,6 @@
     flex: 1 1 320px;
     flex-direction: column;
     min-height: 240px;
-  }
-
-  [role='tablist'] {
-    display: flex;
-    flex: none;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  [role='tab'] {
-    flex: 1;
-    padding: 9px 4px 7px;
-    color: var(--muted);
-    background: none;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-  }
-
-  [role='tab'][aria-selected='true'] {
-    font-weight: 650;
-    color: var(--text);
-    border-bottom-color: var(--accent);
   }
 
   .content {

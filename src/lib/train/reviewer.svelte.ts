@@ -1,0 +1,58 @@
+import * as api from '../api';
+import type { Eval } from '../api';
+import { settings } from '../settings/settings.svelte';
+import { notices } from '../ui/notices.svelte';
+import { looseNode, reviewOf } from './slips';
+
+/** Goes through your games, one after the other, while you do something else. */
+class Reviewer {
+  isOn = $state(false);
+  /** The game it is looking at, and how much of it is done, from 0 to 1. */
+  current = $state.raw<{ title: string; left: number; done: number }>();
+  /** Goes up with every finished game. */
+  version = $state(0);
+  /** Only the newest run may go on. */
+  #run = 0;
+
+  /** A quiet run says nothing when there is nothing to do. */
+  async start(isQuiet = false) {
+    if (this.isOn) return;
+    this.isOn = true;
+    const run = ++this.#run;
+    const isDone = await notices.attempt(async () => {
+      while (await this.#reviewNext(run));
+      return run === this.#run;
+    });
+    if (run !== this.#run) return;
+    this.stop();
+    if (isDone && !isQuiet) notices.tell('All your games are reviewed.');
+  }
+
+  stop() {
+    this.#run += 1;
+    this.isOn = false;
+    this.current = undefined;
+    void notices.attempt(() => api.stopJudge(true));
+  }
+
+  /** Returns whether to go on. */
+  async #reviewNext(run: number): Promise<boolean> {
+    const game = await api.nextReview();
+    if (!game || run !== this.#run) return false;
+    const { id, title, left, you } = game;
+    const line = game.line.map(looseNode);
+    const evals = new Map<number, Eval>();
+    for (const [index, node] of line.entries()) {
+      this.current = { title, left, done: index / line.length };
+      const found = await api.judgePosition(node.fen, settings.values.reviewTime, true);
+      if (run !== this.#run) return false;
+      if (found) evals.set(node.id, found);
+    }
+    const { review, mistakes } = reviewOf(line, (node) => evals.get(node.id), you, title, id);
+    await api.keepReview(game, review, mistakes);
+    this.version += 1;
+    return run === this.#run;
+  }
+}
+
+export const reviewer = new Reviewer();

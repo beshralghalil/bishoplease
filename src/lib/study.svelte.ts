@@ -26,6 +26,12 @@ export class Study {
   #queue: Promise<unknown> = Promise.resolve();
 
   readonly current = $derived(this.nodes.get(this.currentId));
+  /** A move that leads to this position. */
+  nodeAt(fen: string): MoveNode | undefined {
+    const key = positionKey(fen);
+    return [...this.nodes.values()].find((node) => positionKey(node.fen) === key);
+  }
+
   /** Empty for a moment after each step, until Rust has listed the legal moves. */
   readonly position = $derived(
     this.#loaded?.id === this.currentId && this.#loaded.state.fen === this.current?.fen

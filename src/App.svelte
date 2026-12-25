@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { runBench } from './bench/bench';
   import * as api from './lib/api';
   import BoardPage from './lib/BoardPage.svelte';
@@ -11,6 +11,7 @@
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
   import LearnPage from './lib/learn/LearnPage.svelte';
+  import { people } from './lib/people/people.svelte';
   import PlayDialog from './lib/play/PlayDialog.svelte';
   import ProfilePage from './lib/profile/ProfilePage.svelte';
   import Rail from './lib/Rail.svelte';
@@ -18,6 +19,8 @@
   import SettingsDialog from './lib/settings/SettingsDialog.svelte';
   import { applyTheme } from './lib/settings/theme';
   import Setup from './lib/setup/Setup.svelte';
+  import { reviewer } from './lib/train/reviewer.svelte';
+  import TrainPage from './lib/train/TrainPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
 
   const desk = setDesk(new Desk());
@@ -36,6 +39,13 @@
     return () => clearInterval(timer);
   });
 
+  // New games are reviewed as soon as they are here.
+  $effect(() => {
+    const { accounts, syncing } = collection;
+    if (!settings.values.reviewAuto || !accounts.length || syncing !== undefined) return;
+    if (analysis.active) void untrack(() => reviewer.start(true));
+  });
+
   onMount(async () => {
     await settings.load();
     if (await api.benchEnabled()) {
@@ -44,7 +54,12 @@
     }
     if (settings.values.startPage === 'board') desk.go('board');
     isReady = true;
-    await Promise.all([study.open(api.resumeGame), analysis.start(), collection.refresh()]);
+    await Promise.all([
+      study.open(api.resumeGame),
+      analysis.start(),
+      collection.refresh(),
+      people.refresh(),
+    ]);
     if (analysis.list?.engines.length === 0) desk.dialog = 'setup';
     if (settings.values.syncEvery !== 'never') await collection.sync(true);
   });
@@ -63,6 +78,8 @@
       <HomePage />
     {:else if desk.page === 'learn'}
       <LearnPage />
+    {:else if desk.page === 'train'}
+      <TrainPage />
     {:else if desk.page === 'games'}
       <GamesPage />
     {:else}

@@ -70,6 +70,26 @@ export function moveNumber(fen: string): { number: number; color: Color } {
     : { number: next - 1, color: 'black' };
 }
 
+/** `3. Nc3` or `3… Nf6`, for a move played in this position. */
+export function showNext(fen: string, san: string, figurines: boolean): string {
+  const dots = turnOf(fen) === 'white' ? '.' : '…';
+  return `${fen.split(' ')[5] ?? 1}${dots} ${showSan(san, figurines)}`;
+}
+
+/** `1. e4 c5 2. Nc3`, for the moves that lead to this position. */
+export function showLine(fen: string, line: string[], figurines: boolean): string {
+  const { number, color } = moveNumber(fen);
+  const first = number * 2 + (color === 'black' ? 1 : 0) - line.length + 1;
+  return line
+    .map((san, index) => {
+      const ply = first + index;
+      const isWhite = ply % 2 === 0;
+      const label = isWhite || !index ? `${Math.floor(ply / 2)}${isWhite ? '.' : '…'} ` : '';
+      return label + showSan(san, figurines);
+    })
+    .join(' ');
+}
+
 /** `Nxf7+` becomes `knight takes f7, check`. */
 export function speakSan(san: string): string {
   if (san.startsWith('O-O-O')) return `castles queenside${speakEnd(san)}`;

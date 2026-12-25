@@ -1,0 +1,249 @@
+<script lang="ts">
+  import type { Step } from '../api';
+  import Board from '../board/Board.svelte';
+  import TypedMove from '../board/TypedMove.svelte';
+  import { getDesk } from '../desk.svelte';
+  import { moveNumber, showSan, speakPosition, speakSan } from '../moves/notation';
+  import Finds from '../people/Finds.svelte';
+  import { settings } from '../settings/settings.svelte';
+  import { showKey } from '../settings/shortcuts';
+  import IconButton from '../ui/IconButton.svelte';
+  import { themeNames } from './themes';
+
+  const desk = getDesk();
+  const { trainer } = desk;
+  const { exercise, step, tried, node, state } = $derived(trainer);
+  const { values } = $derived(settings);
+
+  const san = (text = '') => showSan(text, values.notation === 'symbols');
+  const side = $derived(exercise?.side ?? 'white');
+  const sideName = $derived(side === 'white' ? 'White' : 'Black');
+  const orientation = $derived(
+    desk.isFlipped === (side === 'white') ? ('black' as const) : ('white' as const),
+  );
+  /** The move before the one on the board now. */
+  const last = $derived(exercise?.steps[trainer.ply - 1]);
+  const themes = $derived(themeNames(exercise?.themes ?? []));
+  function showLast({ fen, san: text }: Step) {
+    const { number, color } = moveNumber(fen);
+    return `${number}${color === 'white' ? '.' : '…'} ${san(text)}`;
+  }
+
+  const focus = (button: HTMLElement) => button.focus();
+</script>
+
+<div class="page">
+  <header>
+    <h1>{trainer.title}</h1>
+    {#if exercise}
+      <span class="muted numbers">
+        {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
+      </span>
+    {/if}
+    <button type="button" onclick={() => desk.go('learn')}>
+      {state === 'done' ? 'Back to Learn' : 'Stop'}
+    </button>
+  </header>
+
+  {#if state === 'done'}
+    <section class="panel end">
+      <h2>
+        {trainer.solved} of {trainer.solved + trainer.failed} right the first time
+      </h2>
+      <p>
+        {trainer.failed
+          ? 'The ones you missed come back soon.'
+          : 'They come back just before you would forget them.'}
+      </p>
+      <button type="button" class="primary" onclick={() => desk.go('learn')} {@attach focus}>
+        Done
+      </button>
+    </section>
+  {:else if exercise && node}
+    <main style:--board-size={values.boardSize / 100}>
+      <div class="board">
+        <Board
+          {node}
+          position={trainer.position}
+          {orientation}
+          movable={trainer.canMove ? side : undefined}
+          arrows={[]}
+          onmove={(uci) => trainer.try(uci)}
+          ondraw={() => {}}
+        />
+        <div class="controls">
+          <IconButton
+            icon="flip"
+            label="Turn the board"
+            shortcut={showKey(values.keyFlip)}
+            onclick={() => (desk.isFlipped = !desk.isFlipped)}
+          />
+          <TypedMove onmove={(text) => trainer.try(text)} />
+        </div>
+        <div class="visually-hidden">
+          <p aria-live="polite">{node.san ? speakSan(node.san) : ''}</p>
+          <p>{speakPosition(node.fen)}</p>
+        </div>
+      </div>
+
+      <section class="panel" aria-label="Exercise">
+        <h2>{exercise.mistake ? 'Your mistake' : `${sideName} to move`}</h2>
+        {#if exercise.mistake}
+          <p>
+            In {exercise.title}, you played <b>{san(exercise.mistake.san)}</b>. Find something
+            better.
+          </p>
+        {:else if exercise.kind === 'opening'}
+          <p>
+            {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
+              .split('/')
+              .at(-1)}”?
+          </p>
+        {:else}
+          <p>Find the best move.</p>
+        {/if}
+
+        <p
+          class={[
+            'answer',
+            { wrong: state === 'wrong', solved: state === 'solved' && !trainer.hasFailed },
+          ]}
+          aria-live="polite"
+        >
+          {#if state === 'checking'}
+            Checking…
+          {:else if state === 'wrong'}
+            {san(tried?.san)} is not it. Try again.
+          {:else if state === 'shown'}
+            {san(last?.san)} was the move.
+          {:else if tried}
+            {#if exercise.kind === 'opening'}
+              {san(tried.san)} is right too. This line goes on with another move.
+            {:else}
+              {san(tried.san)} works too.
+              {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
+            {/if}
+          {:else if state === 'solved'}
+            {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
+          {:else if trainer.ply > exercise.from && state === 'try'}
+            Right. Go on.
+          {/if}
+        </p>
+
+        {#if state === 'solved'}
+          {#if exercise.kind !== 'opening'}
+            {const at = $derived(exercise.from)}
+            <Finds
+              fen={exercise.steps[at - 1]?.fen ?? exercise.fen}
+              best={exercise.steps[at]?.san ?? ''}
+            />
+          {/if}
+          {#if themes.length || exercise.rating}
+            <p class="muted">
+              {themes.join(', ')}{exercise.rating
+                ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
+                : ''}
+            </p>
+          {/if}
+        {/if}
+
+        <div class="actions">
+          {#if state === 'solved'}
+            <button type="button" class="primary" onclick={trainer.next} {@attach focus}>
+              {trainer.isLast ? 'Finish' : 'Next'}
+            </button>
+            {#if exercise.path.length}
+              <button type="button" onclick={() => desk.playOn(exercise)}>Play on from here</button>
+            {/if}
+            {#if exercise.mistake}
+              {const { game } = $derived(exercise.mistake)}
+              <button type="button" onclick={() => desk.openFound(game)}>Open the game</button>
+            {/if}
+          {:else if state === 'shown'}
+            <button type="button" class="primary" onclick={trainer.goOn} {@attach focus}>
+              Go on
+            </button>
+          {:else}
+            <button
+              type="button"
+              disabled={!step || !trainer.canMove}
+              onclick={() => trainer.giveUp()}
+            >
+              Show the move
+            </button>
+          {/if}
+        </div>
+      </section>
+    </main>
+  {/if}
+</div>
+
+<style>
+  header {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+
+  header button {
+    margin-left: auto;
+  }
+
+  main {
+    --board: round(down, min(100dvh - 170px, 58vw) * var(--board-size), 8px);
+    display: grid;
+    grid-template-columns: var(--board) minmax(260px, 420px);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .board {
+    width: var(--board);
+  }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 8px;
+  }
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .end {
+    align-items: start;
+    max-width: 420px;
+  }
+
+  .answer {
+    min-height: 2.9em;
+    font-weight: 600;
+  }
+
+  .wrong {
+    color: var(--danger);
+  }
+
+  .solved {
+    color: var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 720px) {
+    main {
+      /* Leaves room for the question below it. */
+      --size: min(100vw - 56px, max(240px, 100dvh - 420px));
+      --board: round(down, var(--size) * var(--board-size), 8px);
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

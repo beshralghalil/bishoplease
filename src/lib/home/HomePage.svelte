@@ -7,6 +7,7 @@
   import LinkAccount from '../games/LinkAccount.svelte';
   import { lineThrough } from '../map/lines';
   import { settings } from '../settings/settings.svelte';
+  import Today from '../train/Today.svelte';
   import { Lookup } from '../ui/lookup.svelte';
 
   const desk = getDesk();
@@ -19,7 +20,7 @@
     {
       piece: 'wB',
       title: 'Learn',
-      about: 'Fix your own mistakes',
+      about: 'Openings, puzzles, mistakes',
       go: () => desk.go('learn'),
     },
     { piece: 'bR', title: 'Games', about: 'Open, search and sort', go: () => desk.go('games') },
@@ -67,28 +68,31 @@
         </button>
       </section>
     {/if}
-    <section class="games" aria-label="Your games">
-      <h2>Your latest games</h2>
-      {#if collection.accounts.length}
-        {#if games.length}
-          <GameList {games} onopen={({ id }) => desk.openFound(id)}>
-            {#snippet actions({ id })}
-              <button type="button" onclick={() => review(id)}>Report</button>
-            {/snippet}
-          </GameList>
-        {:else}
-          <p class="muted">
-            {collection.syncing === undefined ? 'No games yet.' : 'Getting your games…'}
+    <div class="games">
+      <Today />
+      <section aria-label="Your games">
+        <h2>Your latest games</h2>
+        {#if collection.accounts.length}
+          {#if games.length}
+            <GameList {games} onopen={({ id }) => desk.openFound(id)}>
+              {#snippet actions({ id })}
+                <button type="button" onclick={() => review(id)}>Report</button>
+              {/snippet}
+            </GameList>
+          {:else}
+            <p class="muted">
+              {collection.syncing === undefined ? 'No games yet.' : 'Getting your games…'}
+            </p>
+          {/if}
+        {:else if collection.isLoaded}
+          <p>
+            Link your account to see your games here. Only your username is needed, because games
+            are public.
           </p>
+          <LinkAccount />
         {/if}
-      {:else if collection.isLoaded}
-        <p>
-          Link your account to see your games here. Only your username is needed, because games are
-          public.
-        </p>
-        <LinkAccount />
-      {/if}
-    </section>
+      </section>
+    </div>
   </div>
 </main>
 
@@ -165,6 +169,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .games {
+    display: grid;
+    gap: 32px;
   }
 
   .last {

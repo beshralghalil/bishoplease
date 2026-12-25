@@ -13,7 +13,7 @@
   interface Props {
     analysis: Analysis;
     study: Study;
-    /** What to look for at first. */
+    /** An area to open, or what to look for. */
     query?: string;
     onclose: () => void;
   }
@@ -28,13 +28,15 @@
     'Analysis',
     'Analysis map',
     'Bot games',
+    'Training',
     'Your games',
     'Shortcuts',
     'General',
   ];
 
-  let shown = $state('Board');
-  let query = $derived(first);
+  const isArea = $derived(AREAS.includes(first));
+  let shown = $derived(isArea ? first : 'Board');
+  let query = $derived(isArea ? '' : first);
   let folder = $state<string>();
   void notices.attempt(api.gamesFolder).then((path) => (folder = path));
 
@@ -117,6 +119,11 @@
 </Dialog>
 
 <style>
+  /* No engine setting matches the search. */
+  h3:has(+ h3) {
+    display: none;
+  }
+
   .layout {
     display: grid;
     grid-template-columns: 170px 1fr;

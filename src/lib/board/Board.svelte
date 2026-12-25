@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Chessground } from '@lichess-org/chessground';
   import '@lichess-org/chessground/assets/chessground.base.css';
   import type { DrawBrushes, DrawShape } from '@lichess-org/chessground/draw';
@@ -70,6 +71,8 @@
 
   function chessground(element: HTMLElement) {
     const ground = Chessground(element, {
+      // So nothing flies in from the usual start.
+      fen: untrack(() => node.fen),
       movable: {
         free: false,
         events: {
