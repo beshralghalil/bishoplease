@@ -1,13 +1,18 @@
 //! Connects the interface to the plain Rust crates. No chess or engine logic here.
 
 mod bench;
-mod board;
+mod bot;
+mod config;
 mod engines;
 mod error;
+mod workspace;
 
 use tauri::{Manager, RunEvent};
 
+use bot::Opponent;
+use config::Configuration;
 use engines::Engines;
+use workspace::Workspace;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,13 +20,53 @@ pub fn run() {
     steady_frames();
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(Configuration::default())
+        .manage(Workspace::default())
         .manage(Engines::default())
+        .manage(Opponent::default())
+        .setup(|app| {
+            app.state::<Configuration>().load(app.handle())?;
+            #[cfg(mobile)]
+            if let Err(error) = engines::add_bundled(app.handle()) {
+                eprintln!("no engine: {error}");
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            board::view_position,
-            board::play_move,
-            board::sample_tree,
+            workspace::resume_game,
+            workspace::new_game,
+            workspace::open_game,
+            workspace::edit_game,
+            workspace::undo_edit,
+            workspace::redo_edit,
+            workspace::view_node,
+            workspace::list_games,
+            workspace::rename_game,
+            workspace::delete_game,
+            workspace::import_text,
+            workspace::import_file,
+            workspace::copy_pgn,
+            workspace::copy_fen,
+            workspace::export_pgn,
+            workspace::choose_games_folder,
+            workspace::open_sample,
+            engines::list_engines,
             engines::start_engine,
             engines::analyse,
+            engines::stop_analysis,
+            engines::install_engine,
+            engines::add_engine,
+            engines::remove_engine,
+            engines::use_engine,
+            engines::configure_engine,
+            bot::start_bot,
+            bot::bot_move,
+            bot::stop_bot,
+            config::load_settings,
+            config::save_settings,
+            config::games_folder,
             bench::bench_enabled,
             bench::finish_bench,
         ])
@@ -30,7 +75,11 @@ pub fn run() {
     match app {
         Ok(app) => app.run(|app, event| {
             if let RunEvent::Exit = event {
+                if let Err(error) = app.state::<Workspace>().save(app) {
+                    eprintln!("could not save the open game: {error}");
+                }
                 app.state::<Engines>().shut_down();
+                app.state::<Opponent>().leave();
             }
         }),
         Err(error) => eprintln!("could not start: {error}"),

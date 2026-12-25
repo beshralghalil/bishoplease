@@ -6,8 +6,22 @@ pub enum Error {
     Chess(#[from] chess::Error),
     #[error(transparent)]
     Engine(#[from] engine::Error),
-    #[error("no engine is running")]
+    #[error(transparent)]
+    Install(#[from] engine::InstallError),
+    #[error(transparent)]
+    Library(#[from] library::Error),
+    #[error("No engine is running. Install one in Settings, under Engines.")]
     NoEngine,
+    #[error("This engine is no longer installed.")]
+    UnknownEngine,
+    #[error("The file could not be read or saved: {0}.")]
+    Io(#[from] std::io::Error),
+    #[error("The settings could not be saved: {0}.")]
+    Json(#[from] serde_json::Error),
+    #[error("This file cannot be used.")]
+    File,
+    #[error("Copying failed: {0}.")]
+    Clipboard(#[from] tauri_plugin_clipboard_manager::Error),
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
 }

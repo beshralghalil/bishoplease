@@ -1,18 +1,27 @@
 use std::collections::BTreeMap;
 
-use serde::Serialize;
-use shakmaty::{CastlingMode, Chess, EnPassantMode, Move, Position as _, fen::Fen, san::SanPlus};
+use serde::{Deserialize, Serialize};
+use shakmaty::{
+    CastlingMode, Chess, EnPassantMode, KnownOutcome, Move, Position as _, fen::Fen, san::SanPlus,
+    uci::UciMove,
+};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
-    #[error("this position is not valid")]
+    #[error("This position is not valid.")]
     InvalidPosition,
-    #[error("this move is not legal")]
-    IllegalMove,
+    #[error("“{0}” is not a legal move here.")]
+    IllegalMove(String),
+    #[error("This move no longer exists.")]
+    NoSuchMove,
+    #[error("No game found in this text.")]
+    NoGame,
+    #[error("Only standard chess is supported, not {0}.")]
+    Variant(String),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Position(Chess);
+pub struct Position(pub(crate) Chess);
 
 /// What a board needs to draw a position and offer its moves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -24,22 +33,40 @@ pub struct PositionView {
 }
 
 /// A move and the position it leads to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Played {
     pub san: String,
     pub uci: String,
     pub fen: String,
 }
 
+/// From White's point of view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+pub enum Score {
+    Centipawns(i32),
+    Mate(i32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Eval {
+    pub score: Score,
+    pub depth: u32,
+}
+
 impl Position {
     pub fn from_fen(fen: &str) -> Result<Self, Error> {
-        let fen: Fen = fen.parse().map_err(|_| Error::InvalidPosition)?;
+        let fen: Fen = fen.trim().parse().map_err(|_| Error::InvalidPosition)?;
         let position = fen.into_position(CastlingMode::Standard);
         position.map(Self).map_err(|_| Error::InvalidPosition)
     }
 
     pub fn fen(&self) -> String {
         Fen::from_position(&self.0, EnPassantMode::Legal).to_string()
+    }
+
+    pub fn is_white_to_move(&self) -> bool {
+        self.0.turn().is_white()
     }
 
     pub fn view(&self) -> PositionView {
@@ -61,21 +88,76 @@ impl Position {
         }
     }
 
-    /// Plays a move given by its squares. Pawns promote to a queen.
-    pub fn play(&self, from: &str, to: &str) -> Result<Played, Error> {
-        let (plain, queen) = (format!("{from}{to}"), format!("{from}{to}q"));
-        let legal = self.0.legal_moves().into_iter().find(|&legal| {
-            let uci = uci(legal);
-            uci == plain || uci == queen
+    /// Plays UCI, such as `e7e8n`. Pawns promote to a queen if nothing else is given.
+    pub fn play_uci(&self, text: &str) -> Result<Played, Error> {
+        let illegal = || Error::IllegalMove(text.to_owned());
+        let queen = format!("{text}q");
+        let legal = [text, &queen].into_iter().find_map(|text| {
+            let parsed: UciMove = text.parse().ok()?;
+            parsed.to_move(&self.0).ok()
         });
-        Ok(self.apply(legal.ok_or(Error::IllegalMove)?).0)
+        Ok(self.apply(legal.ok_or_else(illegal)?).0)
     }
 
-    pub(crate) fn replies(&self) -> Vec<(Played, Self)> {
-        self.0.legal_moves().into_iter().map(|legal| self.apply(legal)).collect()
+    /// Plays what a person types: `Nf3`, `nf3`, `0-0`, `e2e4`.
+    pub fn play_text(&self, text: &str) -> Result<Played, Error> {
+        let text = text.trim();
+        let castling = text.replace(['0', 'o'], "O");
+        let mut capital = text.to_owned();
+        if let Some(first) = capital.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        // As typed first: `bxc3` is a pawn move, `Bxc3` a bishop move.
+        [text, &castling, &capital]
+            .into_iter()
+            .find_map(|text| self.play_san(text))
+            .map_or_else(|| self.play_uci(&text.to_ascii_lowercase()), Ok)
+            .map_err(|_| Error::IllegalMove(text.to_owned()))
     }
 
-    fn apply(&self, legal: Move) -> (Played, Self) {
+    fn play_san(&self, text: &str) -> Option<Played> {
+        let san: SanPlus = text.parse().ok()?;
+        Some(self.apply(san.san.to_move(&self.0).ok()?).0)
+    }
+
+    /// The moves in notation people read. Stops at the first one that is not legal.
+    pub fn to_san(&self, moves: &[String]) -> Vec<String> {
+        let mut position = self.0.clone();
+        let mut line = Vec::with_capacity(moves.len());
+        for text in moves {
+            let parsed = text.parse::<UciMove>().ok().and_then(|uci| uci.to_move(&position).ok());
+            let Some(legal) = parsed else { break };
+            line.push(SanPlus::from_move_and_play_unchecked(&mut position, legal).to_string());
+        }
+        line
+    }
+
+    /// The same position with the other side to move. `None` while in check.
+    pub fn pass(&self) -> Option<Self> {
+        if self.0.is_check() {
+            return None;
+        }
+        self.0.clone().swap_turn().ok().map(Self)
+    }
+
+    /// Why the game is over, from the rules that need only this position.
+    pub(crate) fn ending(&self) -> Option<&'static str> {
+        match self.0.outcome().known() {
+            Some(KnownOutcome::Decisive { winner }) => {
+                Some(winner.fold_wb("whiteMates", "blackMates"))
+            }
+            Some(KnownOutcome::Draw) if self.0.is_stalemate() => Some("stalemate"),
+            Some(KnownOutcome::Draw) => Some("insufficientMaterial"),
+            None if self.0.halfmoves() >= 100 => Some("fiftyMoves"),
+            None => None,
+        }
+    }
+
+    pub(crate) fn replies(&self) -> Vec<Played> {
+        self.0.legal_moves().into_iter().map(|legal| self.apply(legal).0).collect()
+    }
+
+    pub(crate) fn apply(&self, legal: Move) -> (Played, Self) {
         let mut next = self.0.clone();
         let san = SanPlus::from_move_and_play_unchecked(&mut next, legal).to_string();
         let next = Self(next);
@@ -91,6 +173,10 @@ fn uci(legal: Move) -> String {
 mod tests {
     use super::*;
 
+    fn at(fen: &str) -> Position {
+        Position::from_fen(fen).unwrap()
+    }
+
     #[test]
     fn start_has_twenty_moves() {
         let view = Position::default().view();
@@ -99,23 +185,53 @@ mod tests {
 
     #[test]
     fn castling_is_offered_as_a_king_move() {
-        let position = Position::from_fen("4k3/8/8/8/8/8/8/4K2R w K - 0 1").unwrap();
+        let position = at("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
         assert!(position.view().destinations["e1"].contains(&"g1".to_owned()));
-        assert_eq!(position.play("e1", "g1").unwrap().san, "O-O");
+        assert_eq!(position.play_uci("e1g1").unwrap().san, "O-O");
     }
 
     #[test]
-    fn pawns_promote_to_a_queen() {
-        let position = Position::from_fen("8/P6k/8/8/8/8/8/K7 w - - 0 1").unwrap();
+    fn pawns_promote_to_a_queen_unless_told_otherwise() {
+        let position = at("8/P6k/8/8/8/8/8/K7 w - - 0 1");
         assert_eq!(position.view().destinations["a7"], ["a8"]);
-        assert_eq!(position.play("a7", "a8").unwrap().san, "a8=Q");
+        assert_eq!(position.play_uci("a7a8").unwrap().san, "a8=Q");
+        assert_eq!(position.play_uci("a7a8n").unwrap().san, "a8=N");
+    }
+
+    #[test]
+    fn typed_moves_are_forgiving() {
+        let start = Position::default();
+        for text in ["Nf3", "nf3", " Nf3 ", "g1f3", "G1F3"] {
+            assert_eq!(start.play_text(text).unwrap().san, "Nf3", "{text}");
+        }
+        assert_eq!(at("4k3/8/8/8/8/8/8/4K2R w K - 0 1").play_text("0-0").unwrap().san, "O-O");
+    }
+
+    #[test]
+    fn a_small_b_is_a_pawn_first() {
+        let both = at("4k3/8/8/8/8/2n5/1P1B4/4K3 w - - 0 1");
+        assert_eq!(both.play_text("bxc3").unwrap().san, "bxc3");
+        assert_eq!(both.play_text("Bxc3").unwrap().san, "Bxc3");
     }
 
     #[test]
     fn bad_input_is_an_error() {
         let start = Position::default();
-        assert_eq!(start.play("e2", "e5"), Err(Error::IllegalMove));
-        assert_eq!(start.play("", ""), Err(Error::IllegalMove));
+        for text in ["", "e5", "é", "hello", "e2e5"] {
+            assert!(start.play_text(text).is_err(), "{text}");
+        }
         assert_eq!(Position::from_fen("8/8\nquit"), Err(Error::InvalidPosition));
+    }
+
+    #[test]
+    fn engine_lines_become_readable() {
+        let moves = ["e2e4", "e7e5", "g1f3", "a1a8"].map(String::from);
+        assert_eq!(Position::default().to_san(&moves), ["e4", "e5", "Nf3"]);
+    }
+
+    #[test]
+    fn nobody_can_pass_in_check() {
+        assert!(Position::default().pass().is_some());
+        assert!(at("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1").pass().is_none());
     }
 }

@@ -1,4 +1,6 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::EngineOption;
 
 /// From the side to move's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -8,12 +10,42 @@ pub enum Score {
     Mate(i32),
 }
 
+/// When an engine stops thinking.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+pub enum Limit {
+    #[default]
+    Never,
+    Depth(u32),
+    Milliseconds(u32),
+}
+
+/// `fen` must already be validated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Search {
+    pub fen: String,
+    pub limit: Limit,
+}
+
+impl Search {
+    pub(crate) fn command(&self) -> String {
+        let go = match self.limit {
+            Limit::Never => "infinite".to_owned(),
+            Limit::Depth(depth) => format!("depth {depth}"),
+            Limit::Milliseconds(time) => format!("movetime {time}"),
+        };
+        format!("position fen {}\ngo {go}", self.fen)
+    }
+}
+
 /// One candidate line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Line {
     pub rank: usize,
     pub depth: u32,
     pub score: Score,
+    /// Chances out of 1000: win, draw, loss.
+    pub chances: Option<[u32; 3]>,
     pub nps: u64,
     pub moves: Vec<String>,
 }
@@ -22,16 +54,26 @@ pub struct Line {
 pub(crate) enum Message {
     UciOk,
     ReadyOk,
-    BestMove,
+    Name(String),
+    Option(EngineOption),
+    /// `None` when there is no legal move.
+    BestMove(Option<String>),
     Info(Line),
 }
 
 pub(crate) fn parse(text: &str) -> Option<Message> {
-    let mut words = text.split_whitespace();
-    match words.next()? {
+    let text = text.trim();
+    let (first, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let mut words = rest.split_whitespace();
+    match first {
         "uciok" => Some(Message::UciOk),
         "readyok" => Some(Message::ReadyOk),
-        "bestmove" => Some(Message::BestMove),
+        "id" => Some(Message::Name(rest.trim().strip_prefix("name ")?.trim().to_owned())),
+        "option" => EngineOption::parse(rest).map(Message::Option),
+        "bestmove" => {
+            let best = words.next().filter(|best| !matches!(*best, "(none)" | "0000"));
+            Some(Message::BestMove(best.map(str::to_owned)))
+        }
         "info" => parse_info(words).map(Message::Info),
         _ => None,
     }
@@ -39,13 +81,17 @@ pub(crate) fn parse(text: &str) -> Option<Message> {
 
 /// `None` for anything that is not a finished line: progress, free text, bounds.
 fn parse_info<'a>(mut words: impl Iterator<Item = &'a str>) -> Option<Line> {
-    let (mut rank, mut depth, mut nps, mut score) = (1, 0, 0, None);
+    let (mut rank, mut depth, mut nps, mut score, mut chances) = (1, 0, 0, None, None);
     while let Some(word) = words.next() {
         match word {
             "string" | "lowerbound" | "upperbound" => return None,
             "multipv" => rank = words.next()?.parse().ok()?,
             "depth" => depth = words.next()?.parse().ok()?,
             "nps" => nps = words.next()?.parse().ok()?,
+            "wdl" => {
+                let mut next = || words.next()?.parse().ok();
+                chances = Some([next()?, next()?, next()?]);
+            }
             "score" => {
                 let kind = words.next()?;
                 let value = words.next()?.parse().ok()?;
@@ -57,7 +103,7 @@ fn parse_info<'a>(mut words: impl Iterator<Item = &'a str>) -> Option<Line> {
             }
             "pv" => {
                 let moves = words.map(str::to_owned).collect();
-                return Some(Line { rank, depth, score: score?, nps, moves });
+                return Some(Line { rank, depth, score: score?, chances, nps, moves });
             }
             _ => {}
         }
@@ -77,10 +123,20 @@ mod tests {
             rank: 2,
             depth: 24,
             score: Score::Centipawns(-35),
+            chances: Some([40, 850, 110]),
             nps: 1_500_000,
             moves: vec!["e7e5".into(), "g1f3".into()],
         };
         assert_eq!(parse(text), Some(Message::Info(expected)));
+    }
+
+    #[test]
+    fn parses_the_best_move() {
+        assert_eq!(
+            parse("bestmove e2e4 ponder e7e5"),
+            Some(Message::BestMove(Some("e2e4".into())))
+        );
+        assert_eq!(parse("bestmove (none)"), Some(Message::BestMove(None)));
     }
 
     #[test]

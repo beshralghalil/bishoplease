@@ -9,7 +9,10 @@ use std::{
 
 use serde::Serialize;
 
-use crate::uci::{self, Line, Message};
+use crate::{
+    EngineOption,
+    uci::{self, Line, Message, Search},
+};
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
@@ -26,20 +29,39 @@ pub struct EngineConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Update {
-    Analysis { fen: String, lines: Vec<Line> },
+    Analysis {
+        fen: String,
+        lines: Vec<Line>,
+    },
+    /// The search reached its limit.
+    BestMove {
+        fen: String,
+        best: Option<String>,
+    },
     Exited,
+}
+
+/// What an engine says about itself.
+#[derive(Debug, Clone, Default)]
+pub struct Identity {
+    pub name: String,
+    pub options: Vec<EngineOption>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("could not run the engine: {0}")]
+    #[error("The engine could not start: {0}.")]
     Io(#[from] io::Error),
-    #[error("this program does not answer like a UCI engine")]
+    #[error("This program is not a UCI chess engine.")]
     NotUci,
+    #[error("This engine cannot play at a chosen rating.")]
+    NoElo,
+    #[error("The engine stopped unexpectedly.")]
+    Stopped,
 }
 
 enum Event {
-    Analyse(String),
+    Search(Search),
     Stop,
     Quit,
     Output(Message),
@@ -48,6 +70,7 @@ enum Event {
 
 /// A running engine. Dropping it stops the process.
 pub struct Engine {
+    identity: Identity,
     events: Sender<Event>,
     worker: Option<JoinHandle<()>>,
 }
@@ -65,8 +88,8 @@ impl Engine {
             .spawn()?;
         let (events, inbox) = mpsc::channel();
 
-        let stdin = match connect(&mut child, &events, &inbox, &config.options) {
-            Ok(stdin) => stdin,
+        let (stdin, identity) = match connect(&mut child, &events, &inbox, &config.options) {
+            Ok(connected) => connected,
             Err(error) => {
                 kill(&mut child);
                 return Err(error);
@@ -77,12 +100,16 @@ impl Engine {
             Session::new(stdin, on_update).run(&inbox);
             kill(&mut child);
         });
-        Ok(Self { events, worker: Some(worker) })
+        Ok(Self { identity, events, worker: Some(worker) })
     }
 
-    /// Replaces any search in progress. `fen` must already be validated.
-    pub fn analyse(&self, fen: String) {
-        let _ = self.events.send(Event::Analyse(fen));
+    pub fn identity(&self) -> &Identity {
+        &self.identity
+    }
+
+    /// Replaces any search in progress.
+    pub fn search(&self, search: Search) {
+        let _ = self.events.send(Event::Search(search));
     }
 
     pub fn stop(&self) {
@@ -104,7 +131,7 @@ fn connect(
     events: &Sender<Event>,
     inbox: &Receiver<Event>,
     options: &[(String, String)],
-) -> Result<ChildStdin, Error> {
+) -> Result<(ChildStdin, Identity), Error> {
     let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
         return Err(Error::NotUci);
     };
@@ -112,13 +139,20 @@ fn connect(
     thread::spawn(move || read_output(stdout, &events));
 
     writeln!(stdin, "uci")?;
-    wait_for(inbox, &Message::UciOk)?;
+    let mut identity = Identity::default();
+    wait_for(inbox, &Message::UciOk, |message| match message {
+        Message::Name(name) => identity.name = name,
+        Message::Option(option) => identity.options.push(option),
+        _ => {}
+    })?;
     for (name, value) in options {
-        writeln!(stdin, "setoption name {name} value {value}")?;
+        // A line break would start a new command.
+        let command = format!("setoption name {name} value {value}").replace(['\n', '\r'], " ");
+        writeln!(stdin, "{command}")?;
     }
     writeln!(stdin, "isready")?;
-    wait_for(inbox, &Message::ReadyOk)?;
-    Ok(stdin)
+    wait_for(inbox, &Message::ReadyOk, |_| {})?;
+    Ok((stdin, identity))
 }
 
 fn read_output(stdout: impl Read, events: &Sender<Event>) {
@@ -131,11 +165,16 @@ fn read_output(stdout: impl Read, events: &Sender<Event>) {
     let _ = events.send(Event::Closed);
 }
 
-fn wait_for(inbox: &Receiver<Event>, wanted: &Message) -> Result<(), Error> {
+fn wait_for(
+    inbox: &Receiver<Event>,
+    wanted: &Message,
+    mut on_other: impl FnMut(Message),
+) -> Result<(), Error> {
     let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
     loop {
         match inbox.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(Event::Output(message)) if message == *wanted => return Ok(()),
+            Ok(Event::Output(message)) => on_other(message),
             Ok(Event::Closed) | Err(_) => return Err(Error::NotUci),
             Ok(_) => {}
         }
@@ -152,8 +191,8 @@ fn kill(child: &mut Child) {
 struct Session<W, F> {
     stdin: W,
     on_update: F,
-    current: Option<String>,
-    next: Option<String>,
+    current: Option<Search>,
+    next: Option<Search>,
     stopping: bool,
     lines: Vec<Line>,
     unsent: bool,
@@ -200,16 +239,24 @@ impl<W: Write, F: FnMut(Update)> Session<W, F> {
 
     fn handle(&mut self, event: Event) {
         match event {
-            Event::Analyse(fen) => {
-                self.next = Some(fen);
+            Event::Search(search) => {
+                self.next = Some(search);
                 self.advance();
             }
             Event::Stop => {
                 self.next = None;
                 self.interrupt();
             }
-            Event::Output(Message::BestMove) => {
-                self.current = None;
+            Event::Output(Message::BestMove(best)) => {
+                if self.unsent {
+                    self.send_update();
+                }
+                let finished = self.current.take();
+                if let Some(Search { fen, .. }) = finished
+                    && !self.stopping
+                {
+                    (self.on_update)(Update::BestMove { fen, best });
+                }
                 self.stopping = false;
                 self.advance();
             }
@@ -226,10 +273,10 @@ impl<W: Write, F: FnMut(Update)> Session<W, F> {
     fn advance(&mut self) {
         if self.current.is_some() {
             self.interrupt();
-        } else if let Some(fen) = self.next.take() {
+        } else if let Some(search) = self.next.take() {
             self.lines.clear();
-            self.command(&format!("position fen {fen}\ngo infinite"));
-            self.current = Some(fen);
+            self.command(&search.command());
+            self.current = Some(search);
         }
     }
 
@@ -249,8 +296,9 @@ impl<W: Write, F: FnMut(Update)> Session<W, F> {
     fn send_update(&mut self) {
         self.unsent = false;
         self.last_sent = Instant::now();
-        if let Some(fen) = self.current.clone() {
-            (self.on_update)(Update::Analysis { fen, lines: self.lines.clone() });
+        if let Some(search) = &self.current {
+            let (fen, lines) = (search.fen.clone(), self.lines.clone());
+            (self.on_update)(Update::Analysis { fen, lines });
         }
     }
 }
@@ -258,7 +306,7 @@ impl<W: Write, F: FnMut(Update)> Session<W, F> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Score;
+    use crate::{Limit, Score};
 
     fn session() -> Session<Vec<u8>, impl FnMut(Update)> {
         Session::new(Vec::new(), |_| {})
@@ -268,28 +316,39 @@ mod tests {
         String::from_utf8(session.stdin.clone()).unwrap()
     }
 
+    fn search(fen: &str) -> Event {
+        Event::Search(Search { fen: fen.into(), limit: Limit::Never })
+    }
+
     fn info(rank: usize) -> Event {
         let score = Score::Centipawns(0);
-        Event::Output(Message::Info(Line { rank, depth: 1, score, nps: 0, moves: vec![] }))
+        Event::Output(Message::Info(Line {
+            rank,
+            depth: 1,
+            score,
+            chances: None,
+            nps: 0,
+            moves: vec![],
+        }))
     }
 
     #[test]
     fn waits_for_the_old_search_before_starting_the_next() {
         let mut session = session();
-        session.handle(Event::Analyse("A".into()));
-        session.handle(Event::Analyse("B".into()));
-        session.handle(Event::Analyse("C".into()));
+        session.handle(search("A"));
+        session.handle(search("B"));
+        session.handle(search("C"));
         assert_eq!(sent(&session), "position fen A\ngo infinite\nstop\n");
 
-        session.handle(Event::Output(Message::BestMove));
+        session.handle(Event::Output(Message::BestMove(None)));
         assert!(sent(&session).ends_with("stop\nposition fen C\ngo infinite\n"));
     }
 
     #[test]
     fn drops_late_lines_from_a_stopped_search() {
         let mut session = session();
-        session.handle(Event::Analyse("A".into()));
-        session.handle(Event::Analyse("B".into()));
+        session.handle(search("A"));
+        session.handle(search("B"));
         session.handle(info(1));
         assert!(!session.unsent);
     }
@@ -297,7 +356,7 @@ mod tests {
     #[test]
     fn keeps_one_line_per_rank_in_order() {
         let mut session = session();
-        session.handle(Event::Analyse("A".into()));
+        session.handle(search("A"));
         for rank in [2, 1, 2] {
             session.handle(info(rank));
         }
@@ -306,12 +365,28 @@ mod tests {
     }
 
     #[test]
+    fn reports_the_best_move_only_when_not_interrupted() {
+        let found = std::cell::RefCell::new(Vec::new());
+        let mut session = Session::new(Vec::new(), |update| {
+            if let Update::BestMove { best, .. } = update {
+                found.borrow_mut().push(best);
+            }
+        });
+        let answer = |text: &str| Event::Output(Message::BestMove(Some(text.into())));
+        session.handle(search("A"));
+        session.handle(search("B"));
+        session.handle(answer("a1a2"));
+        session.handle(answer("b1b2"));
+        assert_eq!(*found.borrow(), [Some("b1b2".to_owned())]);
+    }
+
+    #[test]
     fn stop_cancels_the_waiting_search() {
         let mut session = session();
-        session.handle(Event::Analyse("A".into()));
-        session.handle(Event::Analyse("B".into()));
+        session.handle(search("A"));
+        session.handle(search("B"));
         session.handle(Event::Stop);
-        session.handle(Event::Output(Message::BestMove));
+        session.handle(Event::Output(Message::BestMove(None)));
         assert!(!sent(&session).contains("position fen B"));
     }
 }

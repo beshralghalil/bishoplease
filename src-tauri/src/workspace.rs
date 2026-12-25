@@ -1,0 +1,328 @@
+//! The open game. Rust owns it; the interface sends edits and shows the result.
+
+use std::{
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
+
+use chess::{Document, Edit, Eval, Game, GameView, NodeId, Position, PositionView, ROOT};
+use library::Entry;
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State, ipc::Response};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
+
+use crate::{config::Configuration, error::Error};
+
+#[derive(Default)]
+struct Open {
+    document: Document,
+    /// The saved game it belongs to. `None` until the first change.
+    name: Option<String>,
+    unsaved: bool,
+    /// Benchmarks must not leave files behind.
+    never_save: bool,
+}
+
+#[derive(Default)]
+pub struct Workspace(Mutex<Open>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct View<'a> {
+    name: Option<&'a str>,
+    /// The move to show.
+    show: NodeId,
+    game: GameView<'a>,
+    /// The change was made but not saved.
+    save_error: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct NodeState {
+    #[serde(flatten)]
+    position: PositionView,
+    ending: Option<&'static str>,
+}
+
+impl Workspace {
+    fn open(&self) -> MutexGuard<'_, Open> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn record(&self, fen: &str, eval: Eval) {
+        let mut open = self.open();
+        open.document.set_eval(fen, eval);
+        open.unsaved = true;
+    }
+
+    pub fn save(&self, app: &AppHandle) -> Result<(), Error> {
+        self.open().save(app)
+    }
+}
+
+impl Open {
+    /// Evaluations alone do not create a file.
+    fn save(&mut self, app: &AppHandle) -> Result<(), Error> {
+        if let (true, Some(name)) = (self.unsaved && !self.never_save, &self.name) {
+            app.state::<Configuration>().library(app)?.save(name, &self.document)?;
+            self.unsaved = false;
+        }
+        Ok(())
+    }
+
+    /// Saves the old game, then shows another one.
+    fn replace(&mut self, app: &AppHandle, new: Self) -> Result<Response, Error> {
+        self.save(app)?;
+        *self = new;
+        let name = self.name.clone();
+        app.state::<Configuration>().update(app, |config| {
+            config.last_game = name;
+            Ok(())
+        })?;
+        self.view(ROOT, None)
+    }
+
+    fn changed(&mut self, app: &AppHandle, show: NodeId) -> Result<Response, Error> {
+        self.unsaved = true;
+        let saved =
+            if self.name.is_none() && !self.never_save { self.create(app) } else { self.save(app) };
+        self.view(show, saved.err().map(|error| error.to_string()))
+    }
+
+    fn create(&mut self, app: &AppHandle) -> Result<(), Error> {
+        let config = app.state::<Configuration>();
+        let title = library::title(self.document.game());
+        let name = config.library(app)?.create(&title, &self.document)?;
+        self.name = Some(name.clone());
+        self.unsaved = false;
+        config.update(app, |config| {
+            config.last_game = Some(name);
+            Ok(())
+        })
+    }
+
+    fn view(&self, show: NodeId, save_error: Option<String>) -> Result<Response, Error> {
+        let (name, game) = (self.name.as_deref(), self.document.view());
+        Ok(Response::new(serde_json::to_string(&View { name, show, game, save_error })?))
+    }
+}
+
+/// The game that was open last time, or an empty one.
+#[tauri::command(async)]
+pub fn resume_game(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    if open.name.is_none() {
+        let library = config.library(&app)?;
+        // It may have been moved or deleted since.
+        let last = config.get().last_game;
+        if let Some((name, document)) =
+            last.and_then(|name| library.open(&name).ok().map(|game| (name, game)))
+        {
+            *open = Open { document, name: Some(name), ..Open::default() };
+        }
+    }
+    open.view(ROOT, None)
+}
+
+#[tauri::command(async)]
+pub fn new_game(app: AppHandle, workspace: State<'_, Workspace>) -> Result<Response, Error> {
+    workspace.open().replace(&app, Open::default())
+}
+
+#[tauri::command(async)]
+pub fn open_game(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+    name: String,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    // Saved first, in case it is the one being opened.
+    open.save(&app)?;
+    let document = config.library(&app)?.open(&name)?;
+    open.replace(&app, Open { document, name: Some(name), ..Open::default() })
+}
+
+#[tauri::command(async)]
+pub fn edit_game(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    at: NodeId,
+    edits: Vec<Edit>,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    let show = edits.into_iter().try_fold(at, |at, edit| open.document.edit(at, edit))?;
+    open.changed(&app, show)
+}
+
+#[tauri::command(async)]
+pub fn undo_edit(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    at: NodeId,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    let show = open.document.undo(at);
+    open.changed(&app, show)
+}
+
+#[tauri::command(async)]
+pub fn redo_edit(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    at: NodeId,
+) -> Result<Response, Error> {
+    let mut open = workspace.open();
+    let show = open.document.redo(at);
+    open.changed(&app, show)
+}
+
+#[tauri::command]
+pub fn view_node(workspace: State<'_, Workspace>, node: NodeId) -> Result<NodeState, Error> {
+    let open = workspace.open();
+    let game = open.document.game();
+    let position = Position::from_fen(&game.node(node)?.played.fen)?;
+    Ok(NodeState { position: position.view(), ending: game.ending(node)? })
+}
+
+#[tauri::command(async)]
+pub fn list_games(app: AppHandle, config: State<'_, Configuration>) -> Result<Vec<Entry>, Error> {
+    Ok(config.library(&app)?.list()?)
+}
+
+/// Returns the name it got, which has a number if another game had it.
+#[tauri::command(async)]
+pub fn rename_game(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+    name: String,
+    title: String,
+) -> Result<String, Error> {
+    let mut open = workspace.open();
+    let new = config.library(&app)?.rename(&name, &title)?;
+    if open.name.as_ref() == Some(&name) {
+        open.name = Some(new.clone());
+        let last = Some(new.clone());
+        config.update(&app, |config| {
+            config.last_game = last;
+            Ok(())
+        })?;
+    }
+    Ok(new)
+}
+
+#[tauri::command(async)]
+pub fn delete_game(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+    name: String,
+) -> Result<(), Error> {
+    let mut open = workspace.open();
+    config.library(&app)?.delete(&name)?;
+    if open.name.as_ref() == Some(&name) {
+        *open = Open::default();
+    }
+    Ok(())
+}
+
+/// Reads a link, a FEN or PGN and saves copies. Returns their names.
+#[tauri::command(async)]
+pub fn import_text(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    text: &str,
+) -> Result<Vec<String>, Error> {
+    let library = config.library(&app)?;
+    let games = library::read_text(text)?;
+    let save = |game: &Document| library.create(&library::title(game.game()), game);
+    Ok(games.iter().map(save).collect::<Result<_, _>>()?)
+}
+
+/// Lets the person pick a PGN file. The file itself is never changed.
+#[tauri::command(async)]
+pub fn import_file(app: AppHandle, config: State<'_, Configuration>) -> Result<Vec<String>, Error> {
+    let picked = app.dialog().file().add_filter("Chess games", &["pgn"]).blocking_pick_file();
+    let Some(picked) = picked else { return Ok(Vec::new()) };
+    let bytes = std::fs::read(picked.into_path().map_err(|_| Error::File)?)?;
+    import_text(app.clone(), config, &String::from_utf8_lossy(&bytes))
+}
+
+#[tauri::command(async)]
+pub fn copy_pgn(app: AppHandle, workspace: State<'_, Workspace>) -> Result<(), Error> {
+    let pgn = workspace.open().document.to_pgn();
+    Ok(app.clipboard().write_text(pgn)?)
+}
+
+#[tauri::command(async)]
+pub fn copy_fen(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    node: NodeId,
+) -> Result<(), Error> {
+    let fen = workspace.open().document.game().node(node)?.played.fen.clone();
+    Ok(app.clipboard().write_text(fen)?)
+}
+
+/// Returns whether a file was saved.
+#[tauri::command(async)]
+pub fn export_pgn(app: AppHandle, workspace: State<'_, Workspace>) -> Result<bool, Error> {
+    let (name, pgn) = {
+        let open = workspace.open();
+        (open.name.clone().unwrap_or("Game".into()), open.document.to_pgn())
+    };
+    let dialog = app.dialog().file().add_filter("Chess games", &["pgn"]);
+    let Some(target) = dialog.set_file_name(format!("{name}.pgn")).blocking_save_file() else {
+        return Ok(false);
+    };
+    std::fs::write(target.into_path().map_err(|_| Error::File)?, pgn)?;
+    Ok(true)
+}
+
+/// Lets the person pick where games are saved. Returns the folder in use.
+#[tauri::command(async)]
+pub fn choose_games_folder(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    workspace: State<'_, Workspace>,
+) -> Result<PathBuf, Error> {
+    if let Some(folder) = pick_folder(&app)? {
+        let mut open = workspace.open();
+        open.save(&app)?;
+        config.update(&app, |config| {
+            config.games_folder = Some(folder);
+            Ok(())
+        })?;
+        // The open game continues as a copy in the new folder.
+        if open.name.is_some() {
+            open.create(&app)?;
+        }
+    }
+    Ok(config.library(&app)?.folder().to_owned())
+}
+
+#[cfg(desktop)]
+fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>, Error> {
+    let picked = app.dialog().file().blocking_pick_folder();
+    picked.map(|folder| folder.into_path().map_err(|_| Error::File)).transpose()
+}
+
+#[cfg(mobile)]
+fn pick_folder(_app: &AppHandle) -> Result<Option<PathBuf>, Error> {
+    Ok(None)
+}
+
+/// A large made-up game for benchmarks.
+#[tauri::command(async)]
+pub fn open_sample(workspace: State<'_, Workspace>, size: usize) -> Result<Response, Error> {
+    let game: Game = chess::sample_game(size);
+    let mut open = workspace.open();
+    *open = Open { document: Document::new(game), never_save: true, ..Open::default() };
+    open.view(ROOT, None)
+}
