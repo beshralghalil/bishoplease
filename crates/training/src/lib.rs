@@ -10,7 +10,7 @@ pub use exercise::{Exercise, Kind, Mistake, Side, Step};
 pub use puzzles::THEMES;
 pub use repertoire::{Departure, Gap, Repertoire, Reply, departures, from_habits, gaps, lines};
 pub use session::{Plan, Session};
-pub use store::{Answer, Totals, Training};
+pub use store::{Answer, Day, Totals, Training};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

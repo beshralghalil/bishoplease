@@ -15,7 +15,7 @@
 
   const found = new Lookup(() => true, api.listRepertoires);
   const check = new Lookup(
-    () => (found.answer?.length && collection.accounts.length ? collection.version : undefined),
+    () => (found.answer?.length && collection.own.length ? collection.version : undefined),
     api.checkOpenings,
   );
   const yours = $derived(check.answer?.filter(({ yours }) => yours).slice(0, SHOWN) ?? []);
@@ -29,7 +29,7 @@
   const score = ({ points, games }: Departure) => `${Math.round((points / games) * 100)}%`;
 
   const create = (side: Color) =>
-    desk.open(() => api.newRepertoire(side, fromGames && collection.accounts.length > 0));
+    desk.open(() => api.newRepertoire(side, fromGames && collection.own.length > 0));
 
   async function answer({ repertoire, fen, san }: Departure) {
     if (await desk.openSaved(repertoire)) await desk.answer(fen, san);
@@ -74,7 +74,7 @@
   <div class="row">
     <button type="button" onclick={() => create('white')}>New for White</button>
     <button type="button" onclick={() => create('black')}>New for Black</button>
-    {#if collection.accounts.length}
+    {#if collection.own.length}
       <label>
         <input type="checkbox" bind:checked={fromGames} />
         Start with the moves I play most

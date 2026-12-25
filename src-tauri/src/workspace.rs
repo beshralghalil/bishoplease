@@ -172,13 +172,18 @@ pub fn open_collected(
 fn find_collected(games: &Games, library: &Library, id: i64) -> Result<Open, Error> {
     let stored = games.game(id)?;
     let copy = stored.saved.and_then(|name| Some((library.open(&name).ok()?, name)));
-    let (document, name) = match copy {
+    let (mut document, name) = match copy {
         Some((document, name)) => (document, Some(name)),
         None => {
             let game = chess::read_games(&stored.pgn, 1)?.into_iter().next();
             (game.ok_or(chess::Error::NoGame)?, None)
         }
     };
+    // The review was made in the background, so the report is ready.
+    for judged in stored.evals {
+        let fen = judged.fen.clone();
+        document.set_eval(&fen, judged.eval()?);
+    }
     Ok(Open { document, name, origin: Some(id), ..Open::default() })
 }
 

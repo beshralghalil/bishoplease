@@ -32,7 +32,7 @@ pub fn is_installed(folder: &Path) -> bool {
 pub fn install(folder: &Path, on_progress: impl FnMut(f64)) -> Result<(), Error> {
     fs::create_dir_all(folder)?;
     let new = folder.join(format!("{FILE}.new"));
-    let done = net::download(URL, SHA256, &new, on_progress);
+    let done = net::download(URL, Some(SHA256), &new, on_progress);
     if done.is_err() {
         let _ = fs::remove_file(&new);
     }

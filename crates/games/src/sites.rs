@@ -84,7 +84,7 @@ fn lichess(
         None => format!("max={first}"),
     };
     let url = format!(
-        "https://lichess.org/api/games/user/{}?{range}&perfType={LICHESS_SPEEDS}&opening=true",
+        "https://lichess.org/api/games/user/{}?{range}&perfType={LICHESS_SPEEDS}&opening=true&clocks=true",
         source.name
     );
     Ok(games.import(source.id, net::stream(&url, PGN)?, on_progress)?.added)
@@ -178,7 +178,7 @@ mod tests {
         let games = Games::new(folder.path().join("games.db"));
         for (kind, name) in [(Kind::Lichess, "Thibault"), (Kind::ChessCom, "Erik")] {
             let site = Site::of(kind).unwrap();
-            let id = games.add_source(kind, &site.find(name).unwrap()).unwrap();
+            let id = games.add_source(kind, &site.find(name).unwrap(), None).unwrap();
             let source = || games.sources().unwrap().into_iter().find(|s| s.id == id).unwrap();
             let go_on = |_| ControlFlow::Continue(());
             assert!(site.sync(&games, &source(), 20, go_on).unwrap() > 5, "{name}");

@@ -15,10 +15,12 @@
     study: Study;
     /** An area to open, or what to look for. */
     query?: string;
+    /** Opens the page to add engines. */
+    onengines: () => void;
     onclose: () => void;
   }
 
-  let { analysis, study, query: first = '', onclose }: Props = $props();
+  let { analysis, study, query: first = '', onengines, onclose }: Props = $props();
 
   const ENGINES = 'Engines';
   const AREAS = [
@@ -87,7 +89,7 @@
         {const definitions = $derived(inArea(name))}
         {#if name === ENGINES}
           {#if query}<h3>{name}</h3>{/if}
-          <EngineSettings {analysis} {query} />
+          <EngineSettings {analysis} {query} onmore={onengines} />
         {:else if definitions.length || (name === 'General' && isFolderShown)}
           {#if query}<h3>{name}</h3>{/if}
           {#each definitions as definition (definition.key)}

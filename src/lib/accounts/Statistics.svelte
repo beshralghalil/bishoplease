@@ -2,8 +2,7 @@
   import * as api from '../api';
   import type { Period, Tally } from '../api';
   import { getDesk } from '../desk.svelte';
-  import { collection, SITES } from '../games/collection.svelte';
-  import LinkAccount from '../games/LinkAccount.svelte';
+  import { collection } from '../games/collection.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import ShareBar from '../ui/ShareBar.svelte';
 
@@ -20,23 +19,19 @@
   const found = new Lookup(
     () => {
       void collection.version;
-      return collection.accounts.length ? { period, speed } : undefined;
+      return collection.own.length ? { period, speed } : undefined;
     },
     ({ period, speed }) => api.profile(period, speed),
   );
   /** All of them, also while one is chosen. */
   const speeds = new Lookup(
-    () => (collection.accounts.length ? collection.version : undefined),
+    () => (collection.own.length ? collection.version : undefined),
     async () => (await api.profile('all', '')).speeds.map(({ name }) => name),
   );
 
   const count = ({ won, drawn, lost }: Tally) => won + drawn + lost;
   const score = (tally: Tally) =>
     count(tally) ? Math.round(((tally.won + tally.drawn / 2) / count(tally)) * 100) : 0;
-  const siteOf = (id: number) => {
-    const source = collection.accounts.find((account) => account.id === id);
-    return source && source.kind !== 'database' ? SITES[source.kind] : '';
-  };
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 </script>
 
@@ -64,30 +59,22 @@
   </thead>
 {/snippet}
 
-<main class="page">
+<section aria-label="Statistics">
   <header>
-    <h1>Your chess</h1>
-    {#if collection.accounts.length}
-      <select aria-label="Period" bind:value={period}>
-        {#each PERIODS as { value, label } (value)}<option {value}>{label}</option>{/each}
-      </select>
-      <select aria-label="Speed" bind:value={speed}>
-        <option value="">Every speed</option>
-        {#each speeds.answer ?? [] as name (name)}<option value={name}>{capital(name)}</option>
-        {/each}
-      </select>
-    {/if}
+    <h2>{collection.person?.name}’s results</h2>
+    <select aria-label="Period" bind:value={period}>
+      {#each PERIODS as { value, label } (value)}<option {value}>{label}</option>{/each}
+    </select>
+    <select aria-label="Speed" bind:value={speed}>
+      <option value="">Every speed</option>
+      {#each speeds.answer ?? [] as name (name)}<option value={name}>{capital(name)}</option>{/each}
+    </select>
   </header>
 
-  {#if !collection.accounts.length}
-    {#if collection.isLoaded}
-      <p>Link your accounts to see one set of statistics for all of them.</p>
-      <div class="link-box"><LinkAccount /></div>
-    {/if}
-  {:else if found.problem}
+  {#if found.problem}
     <p role="alert">{found.problem}</p>
   {:else if found.answer && count(found.answer.total)}
-    {const { total, white, black, speeds, openings, ratings } = $derived(found.answer)}
+    {const { total, white, black, speeds, openings } = $derived(found.answer)}
     <div class="columns numbers">
       <div>
         <table class="panel">
@@ -104,26 +91,6 @@
             {#each speeds as tally (tally.name)}{@render row(capital(tally.name), tally)}{/each}
           </tbody>
         </table>
-        {#if ratings.length}
-          <table class="panel">
-            <thead>
-              <tr>
-                <th scope="col">Rating now</th>
-                <th scope="col">Site</th>
-                <th scope="col">Rating</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each ratings as { source, speed, rating } (`${source} ${speed}`)}
-                <tr>
-                  <th scope="row">{capital(speed)}</th>
-                  <td>{siteOf(source)}</td>
-                  <td>{rating}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
       </div>
       <table class="panel">
         {@render head('Openings you play most')}
@@ -140,9 +107,15 @@
     </p>
     <p><button type="button" onclick={() => desk.go('games')}>Go to your games</button></p>
   {/if}
-</main>
+</section>
 
 <style>
+  section {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
   header {
     display: flex;
     flex-wrap: wrap;
@@ -150,20 +123,16 @@
     align-items: center;
   }
 
-  h1 {
-    margin-right: 12px;
-  }
-
-  .link-box {
-    max-width: 460px;
+  h2 {
+    margin-right: auto;
+    font-size: 1.25rem;
   }
 
   .columns {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
     gap: 20px;
     align-items: start;
-    max-width: 1200px;
   }
 
   .columns > div {

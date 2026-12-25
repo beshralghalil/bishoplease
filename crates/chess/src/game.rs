@@ -41,7 +41,9 @@ pub struct Node {
     pub annotation: Annotation,
     /// Names the branch that starts here.
     pub name: String,
-    /// PGN commands we do not use, such as clock times. Kept for export.
+    /// Milliseconds left on the clock after this move.
+    pub clock: Option<u32>,
+    /// PGN commands we do not use. Kept for export.
     #[serde(skip)]
     pub other: String,
 }

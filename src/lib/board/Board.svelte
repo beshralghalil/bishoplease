@@ -6,6 +6,8 @@
   import type { Dests, Key } from '@lichess-org/chessground/types';
   import type { Color, MoveNode, NodeState, Shape } from '../api';
   import { turnOf } from '../moves/notation';
+  import Badge from '../review/Badge.svelte';
+  import type { Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import './board.css';
 
@@ -20,6 +22,8 @@
     premoves?: boolean;
     /** Drawn by the engine. The person cannot erase them. */
     arrows: Shape[];
+    /** How good the last move was, shown on its square. */
+    label?: Label;
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
   }
@@ -31,9 +35,16 @@
     movable,
     premoves = false,
     arrows,
+    label,
     onmove,
     ondraw,
   }: Props = $props();
+
+  /** From the left and the top, in squares. */
+  const target = $derived.by(() => {
+    const [file, row] = ['abcdefgh'.indexOf(node.uci.charAt(2)), 8 - Number(node.uci.charAt(3))];
+    return orientation === 'white' ? { file, row } : { file: 7 - file, row: 7 - row };
+  });
 
   let promotion = $state.raw<{ move: string; file: number; color: Color }>();
 
@@ -139,6 +150,11 @@
 
 <div class="frame">
   <div class="board" {@attach chessground}></div>
+  {#if label && node.uci}
+    <div class="label" style:left="{(target.file + 1) * 12.5}%" style:top="{target.row * 12.5}%">
+      <Badge {label} />
+    </div>
+  {/if}
   {#if promotion}
     {const { file, color } = $derived(promotion)}
     <button type="button" class="cancel" aria-label="Cancel promotion" onclick={() => choose()}
@@ -174,6 +190,17 @@
     height: 100%;
     overflow: hidden;
     border-radius: 4px;
+  }
+
+  /* On the corner of the square, but inside the board at its edges. */
+  .label {
+    --badge: 100%;
+    position: absolute;
+    z-index: 10;
+    width: 5.2%;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+    translate: -72% -28%;
   }
 
   .cancel,

@@ -37,7 +37,7 @@
   {#if !collection.sources.length}
     <p>See what people play here, and how it went. It needs games to count.</p>
     <div>
-      <button type="button" class="primary" onclick={() => (desk.dialog = 'databases')}>
+      <button type="button" class="primary" onclick={() => desk.download('databases')}>
         Add a database
       </button>
       <button type="button" onclick={() => desk.go('games')}>Link an account</button>

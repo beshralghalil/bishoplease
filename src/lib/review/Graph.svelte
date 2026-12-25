@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isBlunt, type Reviewed } from './judge';
+  import { isKey, type Reviewed } from './judge';
 
   interface Props {
     moves: Reviewed[];
@@ -16,7 +16,7 @@
   const area = $derived(moves.length ? `M0 100V50${line}L${x(moves.length - 1)} 100Z` : '');
   const marked = $derived(
     moves.flatMap(({ node, white, verdict }, index) =>
-      verdict && isBlunt(verdict.label)
+      verdict && isKey(verdict.label)
         ? [{ id: node.id, label: verdict.label, left: x(index), top: 100 - white }]
         : [],
     ),
@@ -40,7 +40,7 @@
   </svg>
   {#if current >= 0}<i class="here" style:left="{x(current)}%"></i>{/if}
   {#each marked as { id, label, left, top } (id)}
-    <i class={['mark', label]} style:left="{left}%" style:top="{top}%"></i>
+    <i class="mark" style:background="var(--{label})" style:left="{left}%" style:top="{top}%"></i>
   {/each}
 </div>
 
@@ -81,18 +81,11 @@
 
   .mark {
     position: absolute;
-    width: 9px;
-    height: 9px;
-    background: #f0a040;
+    width: 10px;
+    height: 10px;
     border: 1.5px solid #ffffff;
     border-radius: 50%;
     outline: 1px solid rgb(0 0 0 / 60%);
     translate: -50% -50%;
-  }
-
-  .mark.blunder {
-    width: 11px;
-    height: 11px;
-    background: #d3332b;
   }
 </style>

@@ -8,15 +8,21 @@
     analysis: Analysis;
     /** Shows only the first engine, for the setup screen. */
     onlyBest?: boolean;
+    /** Leaves out the engines that are installed. */
+    isInstalledHidden?: boolean;
     ondone?: () => void;
   }
 
-  let { analysis, onlyBest = false, ondone }: Props = $props();
+  let { analysis, onlyBest = false, isInstalledHidden = false, ondone }: Props = $props();
 
   let installing = $state<{ id: string; done: number }>();
 
-  const offers = $derived((analysis.list?.offers ?? []).slice(0, onlyBest ? 1 : undefined));
   const isInstalled = (id: string) => analysis.list?.engines.some((engine) => engine.id === id);
+  const offers = $derived(
+    (analysis.list?.offers ?? [])
+      .filter(({ id }) => !isInstalledHidden || !isInstalled(id))
+      .slice(0, onlyBest ? 1 : undefined),
+  );
 
   async function install({ id, name }: EngineOffer) {
     installing = { id, done: 0 };
@@ -66,7 +72,7 @@
       {/if}
     </li>
   {:else}
-    <li class="muted">No engine to download for this computer.</li>
+    <li class="muted">No other engine to download for this computer.</li>
   {/each}
   <li>
     <div>

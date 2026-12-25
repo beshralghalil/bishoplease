@@ -1,11 +1,11 @@
 <script lang="ts">
   import * as api from '../api';
+  import NoAccount from '../accounts/NoAccount.svelte';
   import type { Rate } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
-  import LinkAccount from '../games/LinkAccount.svelte';
   import { showSan, turnOf } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { reviewer } from '../train/reviewer.svelte';
@@ -28,7 +28,7 @@
     other: 'Something else',
   };
 
-  const hasAccount = $derived(collection.accounts.length > 0);
+  const hasAccount = $derived(collection.own.length > 0);
   const version = () =>
     hasAccount ? { games: collection.version, reviews: reviewer.version } : undefined;
   const found = new Lookup(version, api.mistakePatterns);
@@ -84,7 +84,7 @@
   {#if collection.isLoaded}
     <section>
       <p>Link your account, and the engine looks for the mistakes in your games.</p>
-      <LinkAccount />
+      <NoAccount />
     </section>
   {/if}
 {:else if found.problem}

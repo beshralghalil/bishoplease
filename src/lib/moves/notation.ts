@@ -60,6 +60,16 @@ export function toggleSymbol(symbols: number[], code: number): number[] {
 export const showSan = (san: string, figurines: boolean) =>
   figurines ? san.replace(/[KQRBN]/g, (letter) => FIGURINES[letter] ?? letter) : san;
 
+const SOLID: Record<string, string> = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+
+/** Cuts a move where a piece is named, to show the piece as an icon. */
+export const splitSan = (san: string): { text: string; piece?: string }[] =>
+  // A castling move has no such letters.
+  san
+    .split(/([KQRBN])/)
+    .filter(Boolean)
+    .map((text) => (SOLID[text] ? { text, piece: `${SOLID[text]}\uFE0E` } : { text }));
+
 export const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
 /** `12.` or `12...` for the move that led to this position. */

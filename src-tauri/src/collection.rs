@@ -6,7 +6,9 @@ use std::{
     sync::{Mutex, TryLockError},
 };
 
-use games::{Endgame, Games, Kind, Next, Offer, Page, Period, Profile, Query, Scope, Site, Source};
+use games::{
+    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Scope, Site, Source,
+};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
@@ -33,11 +35,45 @@ pub fn list_sources(app: AppHandle) -> Result<Vec<Source>, Error> {
     Ok(games(&app)?.sources()?)
 }
 
+#[tauri::command(async)]
+pub fn list_people(app: AppHandle) -> Result<Vec<Person>, Error> {
+    Ok(games(&app)?.people()?)
+}
+
+/// Returns the id of the new person.
+#[tauri::command(async)]
+pub fn add_person(app: AppHandle, name: &str) -> Result<i64, Error> {
+    Ok(games(&app)?.add_person(name)?)
+}
+
+#[tauri::command(async)]
+pub fn rename_person(app: AppHandle, id: i64, name: &str) -> Result<(), Error> {
+    Ok(games(&app)?.rename_person(id, name)?)
+}
+
+/// Makes the statistics and the training about somebody else.
+#[tauri::command(async)]
+pub fn use_person(app: AppHandle, id: i64) -> Result<(), Error> {
+    Ok(games(&app)?.use_person(id)?)
+}
+
+/// Forgets a person, their accounts and the games in them.
+#[tauri::command(async)]
+pub fn remove_person(app: AppHandle, id: i64) -> Result<(), Error> {
+    let games = games(&app)?;
+    let (sources, training) = (games.sources()?, coach::store(&app)?);
+    games.remove_person(id)?;
+    for source in sources.iter().filter(|source| source.person == Some(id)) {
+        training.forget(source.id)?;
+    }
+    Ok(())
+}
+
 /// Links an account by its public name. No password, because the games are public.
 #[tauri::command(async)]
-pub fn link_account(app: AppHandle, kind: Kind, name: &str) -> Result<(), Error> {
+pub fn link_account(app: AppHandle, person: i64, kind: Kind, name: &str) -> Result<(), Error> {
     let site = Site::of(kind).ok_or(Error::File)?;
-    games(&app)?.add_source(kind, &site.find(name)?)?;
+    games(&app)?.add_source(kind, &site.find(name)?, Some(person))?;
     Ok(())
 }
 
@@ -86,11 +122,11 @@ pub fn database_offers() -> Result<Vec<Offer>, Error> {
 #[tauri::command(async)]
 pub fn install_database(
     app: AppHandle,
-    month: &str,
+    id: &str,
     on_progress: Channel<f64>,
 ) -> Result<usize, Error> {
     let mut last = 0.0;
-    let done = games(&app)?.install(month, |done| {
+    let done = games(&app)?.install(id, |done| {
         if done - last >= 0.01 {
             last = done;
             let _ = on_progress.send(done);

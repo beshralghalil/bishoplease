@@ -75,7 +75,10 @@ export class Analysis {
     } else {
       this.#latest = update;
       const best = update.lines[0];
-      if (best && update.depth > 0) this.#onEval(update.fen, { ...best, depth: update.depth });
+      const second = update.lines[1]?.score ?? null;
+      if (best && update.depth > 0) {
+        this.#onEval(update.fen, { ...best, second, depth: update.depth });
+      }
     }
   }
 }

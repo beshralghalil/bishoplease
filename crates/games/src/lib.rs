@@ -2,19 +2,21 @@
 
 mod databases;
 mod endgame;
+mod people;
 mod profile;
 mod reviews;
 mod search;
 mod sites;
 mod store;
 
-pub use databases::{Offer, offers};
+pub use databases::{Collection, Offer, offers};
 pub use endgame::{Endgame, Verdict, endgame};
+pub use people::Person;
 pub use profile::{Period, Profile};
-pub use reviews::{OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
+pub use reviews::{Judged, OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
 pub use search::{Found, Next, Outcome, Page, Query, Scope};
 pub use sites::Site;
-pub use store::{Games, Imported, Kind, Source, StoredGame};
+pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -28,6 +30,8 @@ pub enum Error {
     NoSuchPlayer(String),
     #[error("This is already here.")]
     Known,
+    #[error("Choose a name with up to 60 letters.")]
+    Name,
     #[error("This database is no longer offered.")]
     Unavailable,
     #[error("This game is no longer in the database.")]

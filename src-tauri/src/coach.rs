@@ -9,7 +9,7 @@ use games::{Patterns, Pending, Review, Scope};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use training::{
-    Answer, Departure, Exercise, Gap, Kind, Mistake, Plan, Repertoire, Reply, Session, Side,
+    Answer, Day, Departure, Exercise, Gap, Kind, Mistake, Plan, Repertoire, Reply, Session, Side,
     Totals, Training,
 };
 
@@ -21,7 +21,7 @@ pub const TAG: &str = "Repertoire";
 const ENOUGH_GAMES: u64 = 20;
 
 pub fn store(app: &AppHandle) -> Result<Training, Error> {
-    Ok(Training::new(app.path().app_data_dir()?))
+    Ok(Training::new(app.path().app_data_dir()?, collection::games(app)?.own_accounts()?))
 }
 
 /// Files that cannot be read are left out.
@@ -50,6 +50,12 @@ pub struct RepertoireEntry {
 #[tauri::command(async)]
 pub fn training_totals(app: AppHandle) -> Result<Totals, Error> {
     Ok(store(&app)?.totals()?)
+}
+
+/// Answers on each of the last days, the oldest first. `day` is when today began.
+#[tauri::command(async)]
+pub fn training_progress(app: AppHandle, day: i64, days: usize) -> Result<Vec<Day>, Error> {
+    Ok(store(&app)?.progress(day, days.min(366))?)
 }
 
 #[tauri::command(async)]
@@ -148,8 +154,8 @@ pub fn check_openings(app: AppHandle) -> Result<Vec<Departure>, Error> {
 }
 
 #[tauri::command(async)]
-pub fn next_review(app: AppHandle) -> Result<Option<Pending>, Error> {
-    Ok(collection::games(&app)?.next_review()?)
+pub fn next_review(app: AppHandle, among: Option<usize>) -> Result<Option<Pending>, Error> {
+    Ok(collection::games(&app)?.next_review(among)?)
 }
 
 /// Keeps what the engine found in a game, and the mistakes to practise.

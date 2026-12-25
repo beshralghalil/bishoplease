@@ -1,6 +1,6 @@
 //! What the engine found in your games, one after the other, and what they have in common.
 
-use chess::{Document, Played, Position, ROOT};
+use chess::{Document, Eval, Played, Position, ROOT, Score};
 use rusqlite::{OptionalExtension, ToSql, params, types::Assign};
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +88,27 @@ pub struct Slip {
     pub reason: Reason,
 }
 
+/// What the engine said about a position. Short names, because a game has a hundred of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Judged {
+    pub fen: String,
+    #[serde(rename = "s")]
+    pub score: Score,
+    #[serde(rename = "d")]
+    pub depth: u32,
+    #[serde(rename = "m")]
+    pub moves: Vec<String>,
+    #[serde(rename = "n", default)]
+    pub second: Option<Score>,
+}
+
+impl Judged {
+    pub fn eval(self) -> Result<Eval, Error> {
+        let Self { fen, score, depth, moves, second } = self;
+        Ok(Eval { second, ..Eval::new(&Position::from_fen(&fen)?, score, depth, moves) })
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Review {
     pub accuracy: Option<f64>,
@@ -96,6 +117,8 @@ pub struct Review {
     pub middlegame: u32,
     pub endgame: u32,
     pub slips: Vec<Slip>,
+    #[serde(default)]
+    pub evals: Vec<Judged>,
 }
 
 /// What your mistakes have in common.
@@ -131,7 +154,9 @@ pub struct Repeated {
     pub game: i64,
 }
 
-const WAITS: &str = "you IS NOT NULL AND id NOT IN (SELECT game FROM reviews)";
+/// Those of the active person, with their games.
+const SLIPS: &str = "slips JOIN own ON own.id = slips.game";
+const WAITS: &str = "id NOT IN (SELECT game FROM reviews)";
 
 impl Games {
     /// Your games with one colour, the newest first. Only those from the usual start.
@@ -140,7 +165,7 @@ impl Games {
         let mut games = connection.prepare(
             "SELECT id, moves, CASE result WHEN '1/2-1/2' THEN 0.5
                  WHEN iif(you = 'white', '1-0', '0-1') THEN 1.0 ELSE 0.0 END
-             FROM games WHERE you = ? AND fen IS NULL ORDER BY played DESC, id DESC",
+             FROM own WHERE you = ? AND fen IS NULL ORDER BY played DESC, id DESC",
         )?;
         let games = games.query_map([you], |row| {
             let moves: String = row.get(1)?;
@@ -150,15 +175,18 @@ impl Games {
         Ok(games.collect::<Result<_, _>>()?)
     }
 
-    /// The newest of your games without a review.
-    pub fn next_review(&self) -> Result<Option<Pending>, Error> {
+    /// The newest of your games without a review. `among` leaves out the older games.
+    pub fn next_review(&self, among: Option<usize>) -> Result<Option<Pending>, Error> {
+        // SQLite reads a negative limit as none.
+        let among = among.map_or(-1, |among| i64::try_from(among).unwrap_or(i64::MAX));
         loop {
             let connection = self.connect()?;
             let sql = format!(
                 "SELECT id, source, you, white || ' vs ' || black || ', ' || substr(played, 1, 10),
-                 count(*) OVER () FROM games WHERE {WAITS} ORDER BY played DESC, id DESC LIMIT 1"
+                 count(*) OVER () FROM (SELECT * FROM own ORDER BY played DESC, id DESC LIMIT ?)
+                 WHERE {WAITS} ORDER BY played DESC, id DESC LIMIT 1"
             );
-            let next = connection.query_row(&sql, [], |row| {
+            let next = connection.query_row(&sql, [among], |row| {
                 Ok(Pending {
                     id: row.get(0)?,
                     source: row.get(1)?,
@@ -174,8 +202,14 @@ impl Games {
             if next.line.len() > MIN_MOVES {
                 return Ok(Some(next));
             }
-            let nothing =
-                Review { accuracy: None, opening: 0, middlegame: 0, endgame: 0, slips: vec![] };
+            let nothing = Review {
+                accuracy: None,
+                opening: 0,
+                middlegame: 0,
+                endgame: 0,
+                slips: vec![],
+                evals: vec![],
+            };
             self.keep_review(next.id, &nothing)?;
         }
     }
@@ -185,8 +219,16 @@ impl Games {
         let mut connection = self.connect()?;
         let change = connection.transaction()?;
         let kept = change.execute(
-            "INSERT OR REPLACE INTO reviews SELECT id, ?, ?, ?, ? FROM games WHERE id = ?",
-            params![review.accuracy, review.opening, review.middlegame, review.endgame, game],
+            "INSERT OR REPLACE INTO reviews (game, accuracy, opening, middlegame, endgame, evals)
+             SELECT id, ?, ?, ?, ?, ? FROM games WHERE id = ?",
+            params![
+                review.accuracy,
+                review.opening,
+                review.middlegame,
+                review.endgame,
+                serde_json::to_string(&review.evals).unwrap_or_default(),
+                game
+            ],
         )?;
         if kept == 0 {
             return Ok(false);
@@ -213,22 +255,23 @@ impl Games {
             Ok(rows.collect::<Result<_, _>>()?)
         };
         let (games, accuracy) = connection.query_row(
-            "SELECT count(*), avg(accuracy) FROM reviews WHERE accuracy IS NOT NULL",
+            "SELECT count(*), avg(accuracy) FROM own JOIN reviews ON game = id
+             WHERE accuracy IS NOT NULL",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        let waiting = format!("SELECT count(*) FROM games WHERE {WAITS}");
+        let waiting = format!("SELECT count(*) FROM own WHERE {WAITS}");
         let waiting = connection.query_row(&waiting, [], |row| row.get(0))?;
         let phase = |name| {
             format!(
-                "SELECT '{name}', NULL, (SELECT count(*) FROM slips WHERE phase = '{name}'),
-                 coalesce(sum({name}), 0) FROM reviews"
+                "SELECT '{name}', NULL, (SELECT count(*) FROM {SLIPS} WHERE phase = '{name}'),
+                 coalesce(sum(reviews.{name}), 0) FROM own JOIN reviews ON game = id"
             )
         };
         let phases = ["opening", "middlegame", "endgame"].map(phase).join(" UNION ALL ");
         let mut repeated = connection.prepare(&format!(
             "SELECT slips.fen, san, best, count(DISTINCT slips.game), slips.game, max(played)
-             FROM slips JOIN games ON id = slips.game GROUP BY key, san
+             FROM {SLIPS} GROUP BY key, san
              HAVING count(DISTINCT slips.game) > 1 ORDER BY 4 DESC, 6 DESC LIMIT {LISTED}"
         ))?;
         // SQLite takes the other columns from the row that has the maximum.
@@ -246,13 +289,14 @@ impl Games {
             waiting,
             accuracy,
             phases: rates(&phases)?,
-            reasons: rates(
-                "SELECT reason, NULL, count(*), (SELECT count(*) FROM slips) FROM slips
-                 GROUP BY 1 ORDER BY 3 DESC",
-            )?,
+            reasons: rates(&format!(
+                "SELECT reason, NULL, count(*), (SELECT count(*) FROM {SLIPS}) FROM {SLIPS}
+                 GROUP BY 1 ORDER BY 3 DESC"
+            ))?,
             openings: rates(&format!(
                 "SELECT family, you, sum((SELECT count(*) FROM slips WHERE game = id)), count(*)
-                 FROM games JOIN reviews ON game = id WHERE accuracy IS NOT NULL AND family <> '' GROUP BY 1, 2
+                 FROM own JOIN reviews ON game = id
+                 WHERE accuracy IS NOT NULL AND family <> '' GROUP BY 1, 2
                  HAVING count(*) > 1 ORDER BY 1.0 * sum(
                      (SELECT count(*) FROM slips WHERE game = id)) / count(*) DESC LIMIT {LISTED}"
             ))?,
@@ -283,7 +327,8 @@ mod tests {
     fn long_games() -> (tempfile::TempDir, Games, i64) {
         let folder = tempfile::tempdir().unwrap();
         let games = Games::new(folder.path().join("games.db"));
-        let ann = games.add_source(Kind::Lichess, "ann").unwrap();
+        let person = games.add_person("Ann").unwrap();
+        let ann = games.add_source(Kind::Lichess, "ann", Some(person)).unwrap();
         let shuffle = "Nf3 Nf6 Ng1 Ng8 ".repeat(6);
         let game = |day: usize, moves: &str| {
             format!(
@@ -301,22 +346,41 @@ mod tests {
         Slip { fen, san: "Nf3".into(), best: "e4".into(), phase, reason }
     }
 
+    fn judged() -> Judged {
+        let score = Score::Centipawns(20);
+        let (fen, moves) = (Position::default().fen(), vec!["e2e4".into()]);
+        Judged { fen, score, depth: 12, moves, second: Some(Score::Centipawns(18)) }
+    }
+
     fn review(slips: Vec<Slip>) -> Review {
-        Review { accuracy: Some(80.0), opening: 10, middlegame: 2, endgame: 0, slips }
+        Review {
+            accuracy: Some(80.0),
+            opening: 10,
+            middlegame: 2,
+            endgame: 0,
+            slips,
+            evals: vec![judged()],
+        }
     }
 
     #[test]
     fn hands_out_every_long_game_once() {
         let (_folder, games, ann) = long_games();
-        let first = games.next_review().unwrap().unwrap();
+        let first = games.next_review(None).unwrap().unwrap();
         assert_eq!((first.source, first.you.as_str(), first.left), (ann, "white", 3));
         assert_eq!(first.title, "Ann vs Bob, 2026-12-03");
         assert_eq!((first.line.len(), first.line[1].san.as_str()), (25, "Nf3"));
+        // The newest game is a short one.
+        assert!(games.next_review(Some(1)).unwrap().is_none());
+        assert_eq!(games.next_review(Some(3)).unwrap().unwrap().left, 2);
         for _ in 0..3 {
-            let id = games.next_review().unwrap().unwrap().id;
+            let id = games.next_review(None).unwrap().unwrap().id;
             assert!(games.keep_review(id, &review(vec![])).unwrap());
         }
-        assert!(games.next_review().unwrap().is_none());
+        assert!(games.next_review(None).unwrap().is_none());
+        let stored = games.game(first.id).unwrap().evals.remove(0);
+        assert_eq!(stored, judged());
+        assert_eq!(stored.eval().unwrap().san, ["e4"]);
         assert_eq!(games.patterns().unwrap().games, 3);
         assert!(!games.keep_review(99, &review(vec![])).unwrap());
     }
@@ -328,7 +392,7 @@ mod tests {
             vec![slip(Phase::Opening, Reason::LostPiece), slip(Phase::Middlegame, Reason::Other)],
             vec![slip(Phase::Opening, Reason::LostPiece)],
         ] {
-            let id = games.next_review().unwrap().unwrap().id;
+            let id = games.next_review(None).unwrap().unwrap().id;
             games.keep_review(id, &review(slips)).unwrap();
         }
         let patterns = games.patterns().unwrap();

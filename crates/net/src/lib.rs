@@ -58,10 +58,10 @@ pub fn stream(url: &str, accept: &str) -> Result<impl Read + 'static, Error> {
     Ok(get(url, accept)?.into_reader())
 }
 
-/// Saves a file and checks it. `on_progress` gets the share that is done, from 0 to 1.
+/// Saves a file and checks it, if there is a checksum. `on_progress` gets the share that is done, from 0 to 1.
 pub fn download(
     url: &str,
-    sha256: &str,
+    sha256: Option<&str>,
     target: &Path,
     on_progress: impl FnMut(f64),
 ) -> Result<(), Error> {
@@ -73,7 +73,7 @@ pub fn download(
 fn save_checked(
     mut body: impl Read,
     size: u64,
-    sha256: &str,
+    sha256: Option<&str>,
     target: &Path,
     mut on_progress: impl FnMut(f64),
 ) -> Result<(), Error> {
@@ -92,7 +92,7 @@ fn save_checked(
         on_progress(done as f64 / size.max(done) as f64);
     }
     let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-    if found == sha256 { Ok(()) } else { Err(Error::Checksum) }
+    if sha256.is_none_or(|sha256| found == sha256) { Ok(()) } else { Err(Error::Checksum) }
 }
 
 #[cfg(test)]
@@ -105,9 +105,9 @@ mod tests {
         let target = folder.path().join("file");
         let right = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
         let mut last = 0.0;
-        save_checked(&b"hello"[..], 5, right, &target, |done| last = done).unwrap();
+        save_checked(&b"hello"[..], 5, Some(right), &target, |done| last = done).unwrap();
         assert_eq!(last, 1.0);
-        let changed = save_checked(&b"hellO"[..], 5, right, &target, |_| {});
+        let changed = save_checked(&b"hellO"[..], 5, Some(right), &target, |_| {});
         assert!(matches!(changed, Err(Error::Checksum)));
     }
 }

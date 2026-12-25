@@ -1,4 +1,14 @@
-import type { Color, Eval, GameReview, Mistake, MoveNode, Phase, Reason, Slip } from '../api';
+import type {
+  Color,
+  Eval,
+  GameReview,
+  Mistake,
+  MoveNode,
+  Phase,
+  Played,
+  Reason,
+  Slip,
+} from '../api';
 import { moveNumber, readPieces, turnOf } from '../moves/notation';
 import { buildReport, isBlunt, type EvalOf } from '../review/judge';
 
@@ -45,6 +55,12 @@ export function reviewOf(
     middlegame: 0,
     endgame: 0,
     slips: [],
+    evals: line.flatMap((node) => {
+      const found = evalOf(node);
+      if (!found) return [];
+      const { score: s, depth: d, moves: m, second: n } = found;
+      return [{ fen: node.fen, s, d, m, n }];
+    }),
   };
   const mistakes: Mistake[] = [];
   for (const [index, { node, color, verdict }] of report.moves.entries()) {
@@ -66,9 +82,9 @@ export function reviewOf(
 }
 
 /** A position that belongs to no open game, for the board and the judge. */
-export function looseNode(played: { san: string; uci: string; fen: string }, id: number): MoveNode {
+export function looseNode(played: Played, id: number): MoveNode {
   const parent = id ? id - 1 : null;
-  const empty = { children: [], name: '', eval: null, twin: null };
+  const empty = { children: [], name: '', clock: null, eval: null, twin: null };
   return { ...played, id, parent, ...empty, comment: '', symbols: [], shapes: [] };
 }
 

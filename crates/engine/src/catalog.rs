@@ -215,7 +215,7 @@ pub fn install(
     let unpacked = folder.join(format!("{id}.new"));
     let program = folder.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
 
-    let result = net::download(build.url, build.sha256, &download, on_progress);
+    let result = net::download(build.url, Some(build.sha256), &download, on_progress);
     let result = result.map_err(InstallError::from).and_then(|()| {
         unpack(build.url, &download, &unpacked)?;
         make_runnable(&unpacked)?;

@@ -42,6 +42,8 @@ const SCHEMA: &str = "
 #[derive(Debug, Clone)]
 pub struct Training {
     folder: PathBuf,
+    /// The accounts whose mistakes to train.
+    accounts: Vec<i64>,
 }
 
 /// How you did on a card. The first answer of the day counts.
@@ -63,6 +65,12 @@ pub struct Totals {
     pub mistakes: usize,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Day {
+    pub right: u32,
+    pub wrong: u32,
+}
+
 struct Card {
     id: i64,
     memory: Option<MemoryState>,
@@ -71,8 +79,14 @@ struct Card {
 }
 
 impl Training {
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+    pub fn new(folder: PathBuf, accounts: Vec<i64>) -> Self {
+        Self { folder, accounts }
+    }
+
+    /// An SQL condition: mistakes only from these accounts.
+    fn own(&self) -> String {
+        let accounts: Vec<_> = self.accounts.iter().map(i64::to_string).collect();
+        format!("(kind <> 'mistake' OR source IN ({}))", accounts.join(","))
     }
 
     pub(crate) fn folder(&self) -> &Path {
@@ -177,14 +191,33 @@ impl Training {
     pub fn totals(&self) -> Result<Totals, Error> {
         let connection = self.connect()?;
         let count = |kind| {
-            let sql = "SELECT count(*) FROM cards WHERE kind = ?";
-            connection.query_row(sql, [kind], |row| row.get(0))
+            let sql = format!("SELECT count(*) FROM cards WHERE kind = ? AND {}", self.own());
+            connection.query_row(&sql, [kind], |row| row.get(0))
         };
         Ok(Totals {
             puzzles: self.puzzle_count()?,
             failed: count(Kind::Puzzle)?,
             mistakes: count(Kind::Mistake)?,
         })
+    }
+
+    /// How many answers were right and wrong on each of the last days, the oldest first.
+    /// `day` is when today began, in seconds since 1970.
+    pub fn progress(&self, day: i64, days: usize) -> Result<Vec<Day>, Error> {
+        let connection = self.connect()?;
+        let mut found = vec![Day::default(); days];
+        let mut query = connection.prepare(
+            "SELECT (?1 + ?2 - 1 - at) / ?2, sum(correct), count(*) FROM answers
+             WHERE at >= ?1 - ?2 * (?3 - 1) AND at < ?1 + ?2 GROUP BY 1",
+        )?;
+        let mut rows = query.query(params![day, DAY, days])?;
+        while let Some(row) = rows.next()? {
+            let (ago, right, all) = (row.get::<_, usize>(0)?, row.get(1)?, row.get::<_, u32>(2)?);
+            if let Some(day) = days.checked_sub(ago + 1).and_then(|index| found.get_mut(index)) {
+                *day = Day { right, wrong: all - right };
+            }
+        }
+        Ok(found)
     }
 
     /// Failed puzzles or mistakes, whether they are due or not. The shakiest come first.
@@ -200,7 +233,10 @@ impl Training {
         count: usize,
     ) -> Result<Vec<Exercise>, Error> {
         let connection = self.connect()?;
-        let sql = format!("SELECT content FROM cards WHERE kind = ? AND {rest} LIMIT ?");
+        let sql = format!(
+            "SELECT content FROM cards WHERE kind = ? AND {} AND {rest} LIMIT ?",
+            self.own()
+        );
         let mut cards = connection.prepare(&sql)?;
         let cards = cards.query_map(params![kind, count], |row| row.get::<_, String>(0))?;
         let mut exercises = Vec::new();
@@ -237,7 +273,7 @@ pub(crate) mod tests {
 
     pub fn training() -> (tempfile::TempDir, Training) {
         let folder = tempfile::tempdir().unwrap();
-        let training = Training::new(folder.path().join("data"));
+        let training = Training::new(folder.path().join("data"), vec![1]);
         (folder, training)
     }
 
@@ -278,6 +314,22 @@ pub(crate) mod tests {
         answer(&training, Kind::Opening, "white:1", false, now);
         let wait = due_in_days(&training, "white:1", now);
         assert!(wait < waits[3] / 4, "{wait} after {waits:?}");
+    }
+
+    #[test]
+    fn counts_the_answers_of_each_day() {
+        let (_folder, training) = training();
+        for (key, correct, at) in [
+            ("1", true, NOW),
+            ("2", false, NOW + DAY - 1),
+            ("1", true, NOW - 1),
+            ("3", true, NOW - 2 * DAY),
+            ("4", true, NOW - 2 * DAY - 1),
+        ] {
+            answer(&training, Kind::Opening, key, correct, at);
+        }
+        let day = |right, wrong| Day { right, wrong };
+        assert_eq!(training.progress(NOW, 3).unwrap(), [day(1, 0), day(1, 0), day(1, 1)]);
     }
 
     #[test]

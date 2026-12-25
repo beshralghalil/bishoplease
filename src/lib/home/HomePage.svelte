@@ -1,10 +1,10 @@
 <script lang="ts">
   import * as api from '../api';
+  import NoAccount from '../accounts/NoAccount.svelte';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
-  import LinkAccount from '../games/LinkAccount.svelte';
   import { lineThrough } from '../map/lines';
   import { settings } from '../settings/settings.svelte';
   import Today from '../train/Today.svelte';
@@ -27,7 +27,7 @@
   ];
 
   const recent = new Lookup(
-    () => (collection.accounts.length ? collection.version : undefined),
+    () => (collection.own.length ? collection.version : undefined),
     () => api.searchGames({ scope: 'accounts', player: '', event: '', opening: '', skip: 0 }),
   );
   const games = $derived(recent.answer?.games.slice(0, SHOWN) ?? []);
@@ -72,7 +72,7 @@
       <Today />
       <section aria-label="Your games">
         <h2>Your latest games</h2>
-        {#if collection.accounts.length}
+        {#if collection.own.length}
           {#if games.length}
             <GameList {games} onopen={({ id }) => desk.openFound(id)}>
               {#snippet actions({ id })}
@@ -89,7 +89,7 @@
             Link your account to see your games here. Only your username is needed, because games
             are public.
           </p>
-          <LinkAccount />
+          <NoAccount />
         {/if}
       </section>
     </div>

@@ -3,11 +3,11 @@ use std::{
     ops::ControlFlow,
 };
 
-use pgn_reader::{RawTag, Reader, SanPlus, Skip, Visitor};
+use pgn_reader::{RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 
-use crate::Position;
+use crate::{Position, pgn::read_clock};
 
-/// A game as a database keeps it: who played, and the moves. No comments or side lines.
+/// A game as a database keeps it: who played, the moves and the clock. No comments or side lines.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Record {
     pub tags: Vec<(String, String)>,
@@ -15,6 +15,8 @@ pub struct Record {
     pub moves: Vec<String>,
     /// `Position::key` before each move, and after the last one.
     pub keys: Vec<i64>,
+    /// Milliseconds left after each move. Shorter than `moves` if the game does not say.
+    pub clocks: Vec<u32>,
 }
 
 impl Record {
@@ -86,6 +88,22 @@ impl Visitor for Recorder {
         ControlFlow::Continue(())
     }
 
+    fn comment(
+        &mut self,
+        (record, _): &mut Self::Movetext,
+        comment: RawComment<'_>,
+    ) -> ControlFlow<Self::Output> {
+        let text = String::from_utf8_lossy(comment.as_bytes());
+        let clock = text.split_once("[%clk ").and_then(|(_, rest)| rest.split_once(']'));
+        // After a move without a time, the rest would belong to the wrong moves.
+        if let Some(clock) = clock.and_then(|(clock, _)| read_clock(clock))
+            && record.clocks.len() + 1 == record.moves.len()
+        {
+            record.clocks.push(clock);
+        }
+        ControlFlow::Continue(())
+    }
+
     fn begin_variation(&mut self, _: &mut Self::Movetext) -> ControlFlow<Self::Output, Skip> {
         ControlFlow::Continue(Skip(true))
     }
@@ -117,6 +135,13 @@ mod tests {
         assert_eq!(records[0].tag("White"), Some("Ann"));
         assert_eq!(records[0].keys.len(), 4);
         assert_eq!(records[0].keys[0], Position::default().key());
+    }
+
+    #[test]
+    fn reads_the_clock() {
+        let records =
+            read("1. e4 {[%clk 0:09:58.3]} e5 {Hm [%clk 1:00:00]} 2. Nf3 d6 {[%clk 0:01:00]}");
+        assert_eq!(records[0].clocks, [598_300, 3_600_000]);
     }
 
     #[test]

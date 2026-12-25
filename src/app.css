@@ -9,10 +9,18 @@
   --accent: light-dark(var(--accent-light), var(--accent-dark));
   --on-accent: light-dark(#ffffff, oklch(22% var(--tint) var(--hue)));
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
-  --best: var(--accent);
-  --inaccuracy: light-dark(#6f5f00, #e3cf5c);
-  --mistake: light-dark(#a34d00, #f3ab5e);
-  --blunder: var(--danger);
+  /* How good a move was. Every colour also has a symbol of its own. */
+  --brilliant: light-dark(#0b7a6b, #35c9b1);
+  --great: light-dark(#2c6394, #84b4dc);
+  --best: light-dark(#3a7424, #8fc866);
+  --excellent: var(--best);
+  --good: light-dark(#5a7150, #a9c79a);
+  --book: light-dark(#7d5a36, #cfa67c);
+  --inaccuracy: light-dark(#806000, #e6c545);
+  --mistake: light-dark(#a84c00, #f3a252);
+  --miss: light-dark(#a83a5a, #f093a8);
+  --blunder: light-dark(#b3261e, #f2705f);
+  --on-quality: light-dark(#ffffff, #1d1c1a);
   --shadow: 0 6px 24px rgb(0 0 0 / 28%);
   /* Scores: the colour of the side that is better, like the pieces. */
   --white-side: #ffffff;

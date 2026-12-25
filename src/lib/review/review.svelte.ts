@@ -40,8 +40,11 @@ export class Review {
   }
 
   verdictOf(node: MoveNode): Verdict | undefined {
-    const parent = this.#study.nodes.get(node.parent ?? -1);
-    return parent && judge(node, this.#study.evalOf(parent), this.#study.evalOf(node));
+    const { nodes } = this.#study;
+    const evalOf = (node?: MoveNode) => node && this.#study.evalOf(node);
+    const parent = nodes.get(node.parent ?? -1);
+    const earlier = parent && { node: parent, eval: evalOf(nodes.get(parent.parent ?? -1)) };
+    return judge(node, evalOf(parent), evalOf(node), earlier);
   }
 
   /** Judges every move of the game. Returns whether it got to the end. */

@@ -29,6 +29,8 @@ export interface Eval {
   /** How it expects the game to go on, as UCI and as people write it. */
   moves: string[];
   san: string[];
+  /** The score of the second-best move, if the engine looked. */
+  second: Score | null;
 }
 
 /** A move and the position it leads to. */
@@ -36,6 +38,10 @@ export interface Played {
   san: string;
   uci: string;
   fen: string;
+  /** Gives up a piece without having to. */
+  sacrifice: boolean;
+  /** The name of the opening. Empty on the way to one, and `null` outside of them. */
+  opening: string | null;
 }
 
 export interface MoveNode extends Annotation, Played {
@@ -44,6 +50,8 @@ export interface MoveNode extends Annotation, Played {
   /** The first continues the line. The others are alternatives to it. */
   children: number[];
   name: string;
+  /** Milliseconds left after the move. */
+  clock: number | null;
   eval: Eval | null;
   /** Another move that reaches the same position. */
   twin: number | null;
@@ -155,6 +163,17 @@ export interface Source {
   games: number;
   /** Seconds since 1970. Missing until the first time. */
   synced: number | null;
+  /** Whose account it is. */
+  person: number | null;
+  /** After the last game at each speed. */
+  ratings: { speed: string; rating: number }[];
+}
+
+/** Statistics and training are about the active one. */
+export interface Person {
+  id: number;
+  name: string;
+  active: boolean;
 }
 
 export interface GameQuery {
@@ -225,15 +244,16 @@ export interface Profile {
   black: Tally;
   speeds: ({ name: string } & Tally)[];
   openings: ({ name: string; you: Color } & Tally)[];
-  ratings: { source: number; speed: string; rating: number }[];
 }
 
 export type Period = 'all' | 'year' | 'quarter';
 
 export interface DatabaseOffer {
+  id: string;
+  collection: 'broadcasts' | 'elite';
   /** `2026-11`. */
   month: string;
-  games: number;
+  games: number | null;
 }
 
 /** A legal move and the share of people who would play it, from 0 to 1. */
@@ -363,9 +383,25 @@ export interface Slip {
   reason: Reason;
 }
 
+/** What the engine said about a position, as the database keeps it. */
+export interface Judged {
+  fen: string;
+  s: Score;
+  d: number;
+  m: string[];
+  n: Score | null;
+}
+
 export interface GameReview extends Record<Phase, number> {
   accuracy: number | undefined;
   slips: Slip[];
+  evals: Judged[];
+}
+
+/** Answers on one day. */
+export interface Day {
+  right: number;
+  wrong: number;
 }
 
 export interface Rate {
@@ -456,8 +492,16 @@ export const playLine = (fen: string, moves: string[]) =>
 export const tryMove = (fen: string, text: string) => invoke<Played>('try_move', { fen, text });
 
 export const listSources = () => invoke<Source[]>('list_sources');
-export const linkAccount = (kind: Source['kind'], name: string) =>
-  invoke<void>('link_account', { kind, name });
+export const listPeople = () => invoke<Person[]>('list_people');
+/** Returns the id. */
+export const addPerson = (name: string) => invoke<number>('add_person', { name });
+export const renamePerson = (id: number, name: string) =>
+  invoke<void>('rename_person', { id, name });
+export const usePerson = (id: number) => invoke<void>('use_person', { id });
+/** Also forgets their accounts and games. */
+export const removePerson = (id: number) => invoke<void>('remove_person', { id });
+export const linkAccount = (person: number, kind: Source['kind'], name: string) =>
+  invoke<void>('link_account', { person, kind, name });
 export const removeSource = (id: number) => invoke<void>('remove_source', { id });
 /** Returns nothing if it was already running. */
 export const syncAccounts = (first: number, onProgress: (games: number) => void) =>
@@ -466,8 +510,8 @@ export const syncAccounts = (first: number, onProgress: (games: number) => void)
     onProgress: new Channel(onProgress),
   });
 export const databaseOffers = () => invoke<DatabaseOffer[]>('database_offers');
-export const installDatabase = (month: string, onProgress: (done: number) => void) =>
-  invoke<number>('install_database', { month, onProgress: new Channel(onProgress) });
+export const installDatabase = (id: string, onProgress: (done: number) => void) =>
+  invoke<number>('install_database', { id, onProgress: new Channel(onProgress) });
 export const importDatabase = (onProgress: (games: number) => void) =>
   invoke<number>('import_database', { onProgress: new Channel(onProgress) });
 export const searchGames = (query: GameQuery) =>
@@ -487,6 +531,9 @@ export const guessMoves = (fen: string, rating: number) =>
   invoke<Guess[]>('guess_moves', { fen, rating });
 
 export const trainingTotals = () => invoke<TrainingTotals>('training_totals');
+/** The oldest day first. `day` is when today began, in seconds since 1970. */
+export const trainingProgress = (day: number, days: number) =>
+  invoke<Day[]>('training_progress', { day, days });
 export const trainingSession = (plan: Plan) => invoke<Session>('training_session', { plan });
 /** Failed puzzles or mistakes, before they are due. */
 export const practise = (kind: ExerciseKind, count: number) =>
@@ -510,7 +557,9 @@ export const repertoireGaps = (name: string, rating: number) =>
   invoke<Gap[]>('repertoire_gaps', { name, rating });
 export const checkOpenings = () => invoke<Departure[]>('check_openings');
 
-export const nextReview = () => invoke<PendingReview | null>('next_review');
+/** `among` leaves out the older games. */
+export const nextReview = (among?: number) =>
+  invoke<PendingReview | null>('next_review', { among });
 export const keepReview = (
   { id, source }: PendingReview,
   review: GameReview,

@@ -53,11 +53,18 @@
       go: () => desk.go('games'),
     },
     {
-      icon: 'chart',
-      label: 'Profile',
-      command: 'keyProfile',
-      isHere: desk.page === 'profile',
-      go: () => desk.go('profile'),
+      icon: 'person',
+      label: 'Accounts',
+      command: 'keyAccounts',
+      isHere: desk.page === 'accounts',
+      go: () => desk.go('accounts'),
+    },
+    {
+      icon: 'download',
+      label: 'Downloads',
+      command: 'keyDownloads',
+      isHere: desk.page === 'downloads',
+      go: () => desk.go('downloads'),
     },
   ]);
 </script>

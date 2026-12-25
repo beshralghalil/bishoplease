@@ -13,13 +13,13 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
+use crate::{Error, reviews::Judged};
 
 /// Games written in one step. More is faster but needs more memory.
 const BATCH: usize = 5_000;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
-const STEPS: [&str; 2] = [
+const STEPS: [&str; 3] = [
     "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
@@ -76,6 +76,27 @@ const STEPS: [&str; 2] = [
     );
     CREATE INDEX slips_game ON slips (game);
     ",
+    // Accounts that are already linked become those of one person.
+    "
+    CREATE TABLE people (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        active INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO people (name, active)
+        SELECT name, 1 FROM sources WHERE kind <> 'database' ORDER BY id LIMIT 1;
+    ALTER TABLE sources ADD COLUMN person INTEGER REFERENCES people ON DELETE CASCADE;
+    UPDATE sources SET person = (SELECT id FROM people) WHERE kind <> 'database';
+    ALTER TABLE games ADD COLUMN control TEXT;
+    ALTER TABLE games ADD COLUMN clocks TEXT;
+    ALTER TABLE reviews ADD COLUMN evals TEXT;
+    -- So the next round reads the known games again and adds their clocks.
+    UPDATE sources SET synced = NULL WHERE kind <> 'database';
+    -- The games of the person the statistics and the training are about.
+    CREATE VIEW own AS SELECT * FROM games WHERE you IS NOT NULL AND source IN (
+        SELECT sources.id FROM sources JOIN people ON people.id = person WHERE active
+    );
+    ",
 ];
 
 /// Where games come from.
@@ -116,6 +137,17 @@ pub struct Source {
     pub games: i64,
     /// When it was last brought up to date, in seconds since 1970.
     pub synced: Option<i64>,
+    /// Whose account it is. Databases belong to nobody.
+    pub person: Option<i64>,
+    /// Of an account, the highest first.
+    pub ratings: Vec<Rating>,
+}
+
+/// The rating after the last game at one speed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Rating {
+    pub speed: String,
+    pub rating: u16,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -131,6 +163,8 @@ pub struct StoredGame {
     pub pgn: String,
     /// The file it was saved to when it was opened before.
     pub saved: Option<String>,
+    /// What the engine said when it reviewed the game.
+    pub evals: Vec<Judged>,
 }
 
 /// The database file. Opens a connection for each task, so a long import never blocks a search.
@@ -172,7 +206,8 @@ impl Games {
     pub fn sources(&self) -> Result<Vec<Source>, Error> {
         let connection = self.connect()?;
         let mut query = connection.prepare(
-            "SELECT id, kind, name, synced, (SELECT count(*) FROM games WHERE source = sources.id)
+            "SELECT id, kind, name, synced, person,
+                 (SELECT count(*) FROM games WHERE source = sources.id)
              FROM sources ORDER BY id",
         )?;
         let sources = query.query_map([], |row| {
@@ -181,17 +216,34 @@ impl Games {
                 kind: row.get(1)?,
                 name: row.get(2)?,
                 synced: row.get(3)?,
-                games: row.get(4)?,
+                person: row.get(4)?,
+                games: row.get(5)?,
+                ratings: Vec::new(),
             })
         })?;
-        Ok(sources.collect::<Result<_, _>>()?)
+        let mut sources: Vec<_> = sources.collect::<Result<_, _>>()?;
+
+        // SQLite takes the other columns from the row that has the maximum.
+        let mut ratings = connection.prepare(
+            "SELECT speed, iif(you = 'white', white_elo, black_elo) AS rating, max(played)
+             FROM games WHERE source = ? AND you IS NOT NULL AND rating IS NOT NULL AND speed <> ''
+             GROUP BY speed ORDER BY rating DESC",
+        )?;
+        for source in sources.iter_mut().filter(|source| source.kind != Kind::Database) {
+            let ratings = ratings.query_map([source.id], |row| {
+                Ok(Rating { speed: row.get(0)?, rating: row.get(1)? })
+            })?;
+            source.ratings = ratings.collect::<Result<_, _>>()?;
+        }
+        Ok(sources)
     }
 
-    pub fn add_source(&self, kind: Kind, name: &str) -> Result<i64, Error> {
+    /// `person` is whose account it is, and `None` for a database.
+    pub fn add_source(&self, kind: Kind, name: &str, person: Option<i64>) -> Result<i64, Error> {
         let connection = self.connect()?;
         let added = connection.execute(
-            "INSERT OR IGNORE INTO sources (kind, name) VALUES (?, ?)",
-            params![kind, name],
+            "INSERT OR IGNORE INTO sources (kind, name, person) VALUES (?, ?, ?)",
+            params![kind, name, person],
         )?;
         if added == 0 { Err(Error::Known) } else { Ok(connection.last_insert_rowid()) }
     }
@@ -278,9 +330,14 @@ impl Games {
 
     pub fn game(&self, id: i64) -> Result<StoredGame, Error> {
         let sql = "SELECT white, black, white_elo, black_elo, event, played, result, opening, link,
-                   fen, moves, saved FROM games WHERE id = ?";
+                   fen, moves, saved, control, clocks,
+                   (SELECT evals FROM reviews WHERE game = id) AS evals
+                   FROM games WHERE id = ?";
         let game = self.connect()?.query_row(sql, [id], |row| {
-            Ok(StoredGame { pgn: to_pgn(row)?, saved: row.get("saved")? })
+            let evals = row.get::<_, Option<String>>("evals")?;
+            let evals = evals.and_then(|evals| serde_json::from_str(&evals).ok());
+            let (pgn, saved) = (to_pgn(row)?, row.get("saved")?);
+            Ok(StoredGame { pgn, saved, evals: evals.unwrap_or_default() })
         });
         game.optional()?.ok_or(Error::NoSuchGame)
     }
@@ -309,8 +366,11 @@ fn add(
 ) -> Result<usize, Error> {
     let mut insert = change.prepare_cached(
         "INSERT OR IGNORE INTO games (source, link, white, black, white_elo, black_elo, event,
-         played, result, speed, opening, family, you, fen, moves)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         played, result, speed, opening, family, you, fen, moves, control, clocks)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )?;
+    let mut time = change.prepare_cached(
+        "UPDATE games SET control = ?, clocks = ? WHERE source = ? AND link = ? AND clocks IS NULL",
     )?;
     let mut positions = Vec::new();
     let mut added = 0;
@@ -323,6 +383,9 @@ fn add(
             if is_you(white) { Some("white") } else { is_you(black).then_some("black") }
         });
         let opening = opening(record);
+        let control = record.tag("TimeControl");
+        let clocks: Vec<_> = record.clocks.iter().map(u32::to_string).collect();
+        let clocks = (!clocks.is_empty()).then(|| clocks.join(" "));
         let new = insert.execute(params![
             source,
             link(record),
@@ -333,14 +396,20 @@ fn add(
             text("Event"),
             played(record),
             record.tag("Result").unwrap_or("*"),
-            speed(record.tag("TimeControl")),
+            speed(control),
             opening,
             family(&opening),
             you,
             record.tag("FEN"),
             record.moves.join(" "),
+            control,
+            clocks,
         ])?;
         if new == 0 {
+            if clocks.is_some() {
+                // It came from an older version, which did not keep the time.
+                time.execute(params![control, clocks, source, link(record)])?;
+            }
             continue;
         }
         added += 1;
@@ -447,13 +516,21 @@ fn to_pgn(row: &Row<'_>) -> rusqlite::Result<String> {
     tag("WhiteElo", number("white_elo")?);
     tag("BlackElo", number("black_elo")?);
     tag("Opening", text("opening")?);
+    tag("TimeControl", text("control")?);
     tag("FEN", text("fen")?);
-    Ok(format!("{pgn}\n{} {}\n", text("moves")?, text("result")?))
+    let (moves, clocks) = (text("moves")?, text("clocks")?);
+    let mut clocks = clocks.split(' ').filter_map(|clock| clock.parse().ok());
+    let moves = moves.split(' ').map(|san| match clocks.next() {
+        Some(clock) => format!("{san} {{ [%clk {}] }}", chess::show_clock(clock)),
+        None => san.to_owned(),
+    });
+    Ok(format!("{pgn}\n{} {}\n", moves.collect::<Vec<_>>().join(" "), text("result")?))
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::Person;
 
     pub const TWO_GAMES: &str = "\
 [Event \"Rated blitz game\"]
@@ -489,7 +566,8 @@ pub(crate) mod tests {
     pub fn games() -> (tempfile::TempDir, Games, i64) {
         let folder = tempfile::tempdir().unwrap();
         let games = Games::new(folder.path().join("data/games.db"));
-        let bob = games.add_source(Kind::Lichess, "bob").unwrap();
+        let bob =
+            games.add_source(Kind::Lichess, "bob", Some(games.add_person("Bob").unwrap())).unwrap();
         let go_on = |_| ControlFlow::Continue(());
         let done = games.import(bob, TWO_GAMES.as_bytes(), go_on).unwrap();
         assert_eq!(done, Imported { added: 2, read: 2 });
@@ -503,16 +581,32 @@ pub(crate) mod tests {
         let again = games.import(bob, TWO_GAMES.as_bytes(), go_on).unwrap();
         assert_eq!(again, Imported { added: 0, read: 2 });
         assert_eq!(games.newest(bob).unwrap(), Some(1_798_185_600));
-        assert!(matches!(games.add_source(Kind::Lichess, "BOB"), Err(Error::Known)));
+        assert!(matches!(games.add_source(Kind::Lichess, "BOB", None), Err(Error::Known)));
     }
 
     #[test]
     fn an_older_file_is_brought_up_to_date() {
         let (_folder, games, _) = games();
-        let old = "DROP TABLE slips; DROP TABLE reviews; PRAGMA user_version = 1;";
+        let old = "DROP VIEW own; ALTER TABLE sources DROP COLUMN person; DROP TABLE people;
+                   ALTER TABLE games DROP COLUMN control; ALTER TABLE games DROP COLUMN clocks;
+                   DROP TABLE slips; DROP TABLE reviews; PRAGMA user_version = 1;";
         games.connect().unwrap().execute_batch(old).unwrap();
         assert_eq!(games.patterns().unwrap().waiting, 2);
+        let person = Person { id: 1, name: "bob".into(), active: true };
+        assert_eq!(games.people().unwrap(), [person]);
         assert_eq!(games.sources().unwrap()[0].games, 2);
+    }
+
+    #[test]
+    fn known_games_get_the_clocks_they_lack() {
+        let (_folder, games, bob) = games();
+        let timed = TWO_GAMES.replace("1. e4 c5", "1. e4 {[%clk 0:02:59]} c5 {[%clk 0:02:58.5]}");
+        let done = games.import(bob, timed.as_bytes(), |_| ControlFlow::Continue(())).unwrap();
+        assert_eq!(done.added, 0);
+        let read = chess::read_games(&games.game(1).unwrap().pgn, 1).unwrap().remove(0);
+        let clocks: Vec<_> = read.game().nodes().map(|node| node.clock).collect();
+        assert_eq!(clocks, [None, Some(179_000), Some(178_500), None, None]);
+        assert_eq!(read.game().header("TimeControl"), Some("180+2"));
     }
 
     #[test]

@@ -14,13 +14,13 @@ class Reviewer {
   /** Only the newest run may go on. */
   #run = 0;
 
-  /** A quiet run says nothing when there is nothing to do. */
-  async start(isQuiet = false) {
+  /** `among` leaves out the older games. A quiet run says nothing at the end. */
+  async start(among?: number, isQuiet = false) {
     if (this.isOn) return;
     this.isOn = true;
     const run = ++this.#run;
     const isDone = await notices.attempt(async () => {
-      while (await this.#reviewNext(run));
+      while (await this.#reviewNext(run, among));
       return run === this.#run;
     });
     if (run !== this.#run) return;
@@ -36,8 +36,8 @@ class Reviewer {
   }
 
   /** Returns whether to go on. */
-  async #reviewNext(run: number): Promise<boolean> {
-    const game = await api.nextReview();
+  async #reviewNext(run: number, among?: number): Promise<boolean> {
+    const game = await api.nextReview(among);
     if (!game || run !== this.#run) return false;
     const { id, title, left, you } = game;
     const line = game.line.map(looseNode);

@@ -55,6 +55,10 @@
   --accent-dark: #6cc0ee;
   --side-line: light-dark(#b35300, #e69f00);
   --danger: light-dark(#b04a00, #f0a26b);
+  --best: light-dark(#006199, #6cc0ee);
+  --brilliant: light-dark(#00735a, #35c9a5);
+  --mistake: light-dark(#8a5a00, #e69f00);
+  --blunder: light-dark(#b04a00, #ef7f3b);
   --board-light: #eef0f2;
   --board-dark: #8a98a8;
   --last-move: rgb(240 228 66 / 60%);

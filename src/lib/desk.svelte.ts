@@ -15,10 +15,11 @@ import { planFor } from './train/plan';
 import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
 
-export type Page = 'home' | 'board' | 'learn' | 'train' | 'games' | 'profile';
-export type DialogName = 'play' | 'settings' | 'setup' | 'search' | 'databases';
+export type Page = 'home' | 'board' | 'learn' | 'train' | 'games' | 'accounts' | 'downloads';
+export type DialogName = 'play' | 'settings' | 'setup' | 'search';
 export type Tab = 'moves' | 'report' | 'openings' | 'repertoire';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
+export type DownloadsTab = 'engines' | 'databases' | 'puzzles' | 'people';
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
@@ -34,6 +35,7 @@ export class Desk {
   dialog = $state<DialogName>();
   tab = $state<Tab>('moves');
   learnTab = $state<LearnTab>('today');
+  downloadsTab = $state<DownloadsTab>('engines');
   isFlipped = $state(false);
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
@@ -54,10 +56,10 @@ export class Desk {
     this.page = page;
   }
 
-  openSettings(query = '') {
+  openSettings = (query = '') => {
     this.settingsQuery = query;
     this.dialog = 'settings';
-  }
+  };
 
   findGames(query: Partial<GameQuery>) {
     this.go('games');
@@ -119,6 +121,12 @@ export class Desk {
   learn(tab: LearnTab) {
     this.learnTab = tab;
     this.go('learn');
+  }
+
+  download(tab: DownloadsTab) {
+    this.dialog = undefined;
+    this.downloadsTab = tab;
+    this.go('downloads');
   }
 
   /** What is left to do today. */

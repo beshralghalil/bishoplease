@@ -1,0 +1,212 @@
+<script lang="ts">
+  import * as api from '../api';
+  import type { Person } from '../api';
+  import { collection, SITES } from '../games/collection.svelte';
+  import { getDesk } from '../desk.svelte';
+  import IconButton from '../ui/IconButton.svelte';
+  import LinkAccount from './LinkAccount.svelte';
+
+  let { person }: { person: Person } = $props();
+
+  const desk = getDesk();
+  const SPEEDS: Record<string, string> = { correspondence: 'daily' };
+
+  let isRenaming = $state(false);
+  let isLinking = $state(false);
+  /** What waits for a second click: an account, or 0 for the person. */
+  let removing = $state<number>();
+  const accounts = $derived(collection.accountsOf(person));
+
+  function rename(event: SubmitEvent) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget as HTMLFormElement).get('name'));
+    isRenaming = false;
+    if (name.trim() !== person.name) {
+      void collection.change(() => api.renamePerson(person.id, name));
+    }
+  }
+
+  const select = (input: HTMLInputElement) => input.select();
+</script>
+
+<article class={['panel', { active: person.active }]} aria-label={person.name}>
+  <header>
+    {#if isRenaming}
+      <form onsubmit={rename}>
+        <input
+          type="text"
+          name="name"
+          aria-label="Name"
+          maxlength="60"
+          required
+          value={person.name}
+          onkeydown={(event) => event.key === 'Escape' && (isRenaming = false)}
+          {@attach select}
+        />
+        <button type="submit" class="primary">Save</button>
+      </form>
+    {:else}
+      <h2>{person.name}</h2>
+      <IconButton
+        icon="edit"
+        label="Rename {person.name}"
+        onclick={() => ((isRenaming = true), (removing = undefined))}
+      />
+      {#if removing === 0}
+        <button
+          type="button"
+          class="danger"
+          onclick={() => collection.change(() => api.removePerson(person.id))}
+        >
+          Remove with all games
+        </button>
+      {:else}
+        <IconButton
+          icon="trash"
+          label="Remove {person.name} and their games"
+          onclick={() => (removing = 0)}
+        />
+      {/if}
+    {/if}
+  </header>
+
+  <ul>
+    {#each accounts as { id, name, kind, games, ratings } (id)}
+      <li>
+        <div class="account">
+          <b>{name}</b>
+          <span class="muted">{kind === 'database' ? '' : SITES[kind]}</span>
+          <button
+            type="button"
+            class="link numbers"
+            onclick={() => desk.findGames({ scope: 'all', source: id })}
+          >
+            {games.toLocaleString()} games
+          </button>
+          {#if removing === id}
+            <button type="button" class="danger" onclick={() => collection.remove(id)}>
+              Unlink
+            </button>
+          {:else}
+            <IconButton
+              icon="close"
+              label="Unlink {name} and remove its games"
+              onclick={() => (removing = id)}
+            />
+          {/if}
+        </div>
+        {#if ratings.length}
+          <dl class="numbers">
+            {#each ratings as { speed, rating } (speed)}
+              <div>
+                <dt>{SPEEDS[speed] ?? speed}</dt>
+                <dd>{rating}</dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
+      </li>
+    {:else}
+      <li class="muted">No account linked.</li>
+    {/each}
+  </ul>
+
+  {#if isLinking}
+    <LinkAccount person={person.id} ondone={() => (isLinking = false)} />
+  {:else}
+    <footer>
+      <button type="button" class="link" onclick={() => (isLinking = true)}>Link an account</button>
+      {#if person.active}
+        <span class="used">In use</span>
+      {:else}
+        <button type="button" onclick={() => collection.change(() => api.usePerson(person.id))}>
+          Switch to {person.name}
+        </button>
+      {/if}
+    </footer>
+  {/if}
+</article>
+
+<style>
+  article {
+    display: grid;
+    gap: 10px;
+    padding: 12px 16px 14px;
+    border-left-width: 5px;
+  }
+
+  .active {
+    border-left-color: var(--accent);
+  }
+
+  header,
+  header form,
+  .account,
+  footer {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.125rem;
+  }
+
+  header form,
+  header input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  li {
+    padding-block: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  .account .muted {
+    margin-right: auto;
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    margin: 0;
+  }
+
+  dl div {
+    display: flex;
+    gap: 6px;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dt::first-letter {
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 650;
+  }
+
+  footer {
+    justify-content: space-between;
+    min-height: 34px;
+  }
+
+  .used {
+    font-weight: 650;
+    color: var(--accent);
+  }
+
+  .danger {
+    padding: 3px 10px;
+    color: var(--danger);
+  }
+</style>

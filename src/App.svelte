@@ -2,18 +2,18 @@
   import { onMount, untrack } from 'svelte';
   import { runBench } from './bench/bench';
   import * as api from './lib/api';
+  import AccountsPage from './lib/accounts/AccountsPage.svelte';
   import BoardPage from './lib/BoardPage.svelte';
   import CommandBox from './lib/commands/CommandBox.svelte';
   import { commandsFor, isAvailable, runKeys } from './lib/commands/commands';
   import { Desk, setDesk } from './lib/desk.svelte';
   import { collection } from './lib/games/collection.svelte';
-  import DatabaseDialog from './lib/games/DatabaseDialog.svelte';
+  import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
   import LearnPage from './lib/learn/LearnPage.svelte';
   import { people } from './lib/people/people.svelte';
   import PlayDialog from './lib/play/PlayDialog.svelte';
-  import ProfilePage from './lib/profile/ProfilePage.svelte';
   import Rail from './lib/Rail.svelte';
   import { settings } from './lib/settings/settings.svelte';
   import SettingsDialog from './lib/settings/SettingsDialog.svelte';
@@ -26,6 +26,9 @@
   const desk = setDesk(new Desk());
   const { study, analysis } = desk;
   const commands = commandsFor(desk);
+
+  /** Games to review by itself. All of them could take days. */
+  const RECENT = 30;
 
   let isReady = $state(false);
 
@@ -41,9 +44,10 @@
 
   // New games are reviewed as soon as they are here.
   $effect(() => {
-    const { accounts, syncing } = collection;
-    if (!settings.values.reviewAuto || !accounts.length || syncing !== undefined) return;
-    if (analysis.active) void untrack(() => reviewer.start(true));
+    const { own, syncing } = collection;
+    if (settings.values.reviewAuto === 'off' || !own.length || syncing !== undefined) return;
+    const newest = settings.values.reviewAuto === 'recent' ? RECENT : undefined;
+    if (analysis.active) void untrack(() => reviewer.start(newest, true));
   });
 
   onMount(async () => {
@@ -60,9 +64,16 @@
       collection.refresh(),
       people.refresh(),
     ]);
-    if (analysis.list?.engines.length === 0) desk.dialog = 'setup';
+    if (analysis.list?.engines.length === 0 || isAskedForAccounts()) desk.dialog = 'setup';
     if (settings.values.syncEvery !== 'never') await collection.sync(true);
   });
+
+  /** Once, for people who had the app before it could link accounts. */
+  function isAskedForAccounts(): boolean {
+    const isNew = !localStorage.getItem('asked-for-accounts');
+    localStorage.setItem('asked-for-accounts', 'yes');
+    return isNew && collection.isLoaded && !collection.people.length;
+  }
 
   const close = () => (desk.dialog = undefined);
 </script>
@@ -82,8 +93,10 @@
       <TrainPage />
     {:else if desk.page === 'games'}
       <GamesPage />
+    {:else if desk.page === 'accounts'}
+      <AccountsPage />
     {:else}
-      <ProfilePage />
+      <DownloadsPage />
     {/if}
   {/if}
 </div>
@@ -91,11 +104,15 @@
 {#if desk.dialog === 'play'}
   <PlayDialog {analysis} onstart={(engine) => desk.startGame(engine)} onclose={close} />
 {:else if desk.dialog === 'settings'}
-  <SettingsDialog {analysis} {study} query={desk.settingsQuery} onclose={close} />
+  <SettingsDialog
+    {analysis}
+    {study}
+    query={desk.settingsQuery}
+    onengines={() => desk.download('engines')}
+    onclose={close}
+  />
 {:else if desk.dialog === 'setup'}
   <Setup {analysis} onclose={close} />
-{:else if desk.dialog === 'databases'}
-  <DatabaseDialog onclose={close} />
 {:else if desk.dialog === 'search'}
   <CommandBox {commands} isAvailable={(command) => isAvailable(command, desk)} onclose={close} />
 {/if}

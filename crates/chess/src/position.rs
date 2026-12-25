@@ -6,6 +6,8 @@ use shakmaty::{
     uci::UciMove, zobrist::Zobrist64,
 };
 
+use crate::{openings::opening, sacrifice::is_sacrifice};
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
     #[error("This position is not valid.")]
@@ -38,6 +40,10 @@ pub struct Played {
     pub san: String,
     pub uci: String,
     pub fen: String,
+    /// Gives up a piece without having to.
+    pub sacrifice: bool,
+    /// The name of the opening. Empty on the way to one, and `None` outside of them.
+    pub opening: Option<&'static str>,
 }
 
 /// From White's point of view.
@@ -56,6 +62,8 @@ pub struct Eval {
     /// How it expects the game to go on, as UCI and as people write it.
     pub moves: Vec<String>,
     pub san: Vec<String>,
+    /// The score of the second-best move, if there is one and the engine looked.
+    pub second: Option<Score>,
 }
 
 impl Eval {
@@ -67,7 +75,7 @@ impl Eval {
         moves.truncate(Self::LINE_LENGTH);
         let san = position.to_san(&moves);
         moves.truncate(san.len());
-        Self { score, depth, moves, san }
+        Self { score, depth, moves, san, second: None }
     }
 }
 
@@ -191,16 +199,28 @@ impl Position {
         line
     }
 
-    /// Every legal move.
+    /// Every legal move, without what `apply` finds out about it.
     pub fn replies(&self) -> Vec<Played> {
-        self.0.legal_moves().into_iter().map(|legal| self.apply(legal).0).collect()
+        self.0.legal_moves().into_iter().map(|legal| self.step(legal).0).collect()
+    }
+
+    /// The position after a move people write as `san`.
+    pub(crate) fn after(&self, san: &str) -> Option<Self> {
+        let san: SanPlus = san.parse().ok()?;
+        Some(self.step(san.san.to_move(&self.0).ok()?).1)
     }
 
     pub(crate) fn apply(&self, legal: Move) -> (Played, Self) {
+        let (played, next) = self.step(legal);
+        let (sacrifice, opening) = (is_sacrifice(&self.0, legal), opening(&next));
+        (Played { sacrifice, opening, ..played }, next)
+    }
+
+    fn step(&self, legal: Move) -> (Played, Self) {
         let mut next = self.0.clone();
         let san = SanPlus::from_move_and_play_unchecked(&mut next, legal).to_string();
         let next = Self(next);
-        (Played { san, uci: uci(legal), fen: next.fen() }, next)
+        (Played { san, uci: uci(legal), fen: next.fen(), ..Played::default() }, next)
     }
 }
 

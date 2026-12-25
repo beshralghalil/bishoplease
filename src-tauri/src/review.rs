@@ -60,6 +60,8 @@ impl Judge {
             let mut config = engines::launch(&engines::find(app, None)?);
             let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
             config.options.retain(|(name, _)| !is_extra(name));
+            // The second line tells whether there was only one good move.
+            config.options.push(("MultiPV".into(), "2".into()));
             *analyst = Some(Analyst::start(&config)?);
         }
         let limit = Limit::Milliseconds(milliseconds.clamp(*TIME.start(), *TIME.end()));
@@ -70,9 +72,12 @@ impl Judge {
             *analyst = None;
         }
         let (lines, _) = answer?;
-        Ok(lines.into_iter().next().map(|best| {
+        let mut lines = lines.into_iter();
+        let best = lines.next();
+        let second = lines.next().map(|line| engines::translate_score(position, line.score));
+        Ok(best.map(|best| {
             let score = engines::translate_score(position, best.score);
-            Eval::new(position, score, best.depth, best.moves)
+            Eval { second, ..Eval::new(position, score, best.depth, best.moves) }
         }))
     }
 }

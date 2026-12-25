@@ -23,8 +23,9 @@ struct Builder;
 struct Movetext {
     game: Game,
     evals: Vec<(String, Score, u32)>,
-    /// Lines come after their score, for the same position.
+    /// Lines and second scores come after their score, for the same position.
     lines: Vec<(String, Vec<String>)>,
+    seconds: Vec<(String, Score)>,
     at: NodeId,
     position: Position,
     /// Where to return to after each open variation.
@@ -90,6 +91,12 @@ impl Movetext {
                 let moves = value.split(',').map(|text| text.trim().to_owned()).collect();
                 self.lines.push((node.played.fen.clone(), moves));
             }
+            "second" => {
+                if let Some((score, _)) = read_eval(value) {
+                    self.seconds.push((node.played.fen.clone(), score));
+                }
+            }
+            "clk" => node.clock = read_clock(value),
             _ => {
                 let _ = write!(node.other, "[%{command}] ");
             }
@@ -142,6 +149,7 @@ impl Visitor for Builder {
             game,
             evals: Vec::new(),
             lines: Vec::new(),
+            seconds: Vec::new(),
             at: ROOT,
             position,
             outer: Vec::new(),
@@ -181,10 +189,12 @@ impl Visitor for Builder {
     fn end_game(&mut self, text: Movetext) -> Self::Output {
         let mut document = Document::new(text.game);
         let mut lines: HashMap<_, _> = text.lines.into_iter().collect();
+        let mut seconds: HashMap<_, _> = text.seconds.into_iter().collect();
         for (fen, score, depth) in text.evals {
             let Ok(position) = Position::from_fen(&fen) else { continue };
             let moves = lines.remove(&fen).unwrap_or_default();
-            document.set_eval(&fen, Eval::new(&position, score, depth, moves));
+            let second = seconds.remove(&fen);
+            document.set_eval(&fen, Eval { second, ..Eval::new(&position, score, depth, moves) });
         }
         Ok(document)
     }
@@ -201,6 +211,25 @@ fn read_shape(text: &str) -> Option<Shape> {
         to => Some(Some(to).filter(is_square)?.to_owned()),
     };
     Some(Shape { color: (*color).to_owned(), from, to })
+}
+
+/// `0:09:58.3` as milliseconds.
+pub(crate) fn read_clock(text: &str) -> Option<u32> {
+    let seconds = text.trim().split(':').try_fold(0.0, |sum, part| {
+        let part = part.parse::<f64>().ok().filter(|part| (0.0..1e5).contains(part))?;
+        Some(sum * 60.0 + part)
+    })?;
+    Some((seconds * 1000.0).round() as u32)
+}
+
+/// The other way round.
+pub fn show_clock(clock: u32) -> String {
+    let seconds = clock / 1000;
+    let text = format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    match clock % 1000 {
+        0 => text,
+        rest => format!("{text}.{}", format!("{rest:03}").trim_end_matches('0')),
+    }
 }
 
 /// `0.35`, `#-3`, both with an optional `,depth`.
@@ -303,13 +332,11 @@ impl Document {
     fn write_comment(&self, pgn: &mut String, id: NodeId) {
         let Ok(node) = self.game().node(id) else { return };
         let mut parts = Vec::new();
-        if let Some(Eval { score, depth, moves, .. }) = self.eval(&node.played.fen) {
-            parts.push(match *score {
-                Score::Centipawns(value) => {
-                    format!("[%eval {:.2},{depth}]", f64::from(value) / 100.0)
-                }
-                Score::Mate(value) => format!("[%eval #{value},{depth}]"),
-            });
+        if let Some(Eval { score, depth, moves, second, .. }) = self.eval(&node.played.fen) {
+            parts.push(format!("[%eval {},{depth}]", show_score(*score)));
+            if let Some(second) = second {
+                parts.push(format!("[%second {}]", show_score(*second)));
+            }
             if !moves.is_empty() {
                 parts.push(format!("[%line {}]", moves.join(",")));
             }
@@ -324,6 +351,9 @@ impl Document {
         if !node.name.is_empty() {
             parts.push(format!("[%name {}]", node.name.replace(['[', ']', '{', '}'], "")));
         }
+        if let Some(clock) = node.clock {
+            parts.push(format!("[%clk {}]", show_clock(clock)));
+        }
         parts.push(node.other.trim().to_owned());
         // PGN comments end at the first `}`, and `[%` would be read as a command.
         let comment = node.annotation.comment.replace('{', "(").replace('}', ")");
@@ -332,6 +362,13 @@ impl Document {
         if !parts.is_empty() {
             let _ = write!(pgn, "{{ {} }} ", parts.join(" "));
         }
+    }
+}
+
+fn show_score(score: Score) -> String {
+    match score {
+        Score::Centipawns(value) => format!("{:.2}", f64::from(value) / 100.0),
+        Score::Mate(value) => format!("#{value}"),
     }
 }
 
@@ -353,7 +390,7 @@ mod tests {
 [Result "1-0"]
 [TimeControl "180"]
 
-{ Start } 1. e4 $1 { [%eval 0.30,20] [%line e7e5,g1f3] [%csl Rd4] [%cal Ge2e4,Yd2d4] [%clk 0:03:00] Best } 1... e5 ( 1... c5 { [%name Sicilian] } 2. Nf3 ( 2. c3 d5 ) 2... d6 ) ( 1... e6 ) 2. Nf3 1-0
+{ Start } 1. e4 $1 { [%eval 0.30,20] [%second -0.10] [%line e7e5,g1f3] [%csl Rd4] [%cal Ge2e4,Yd2d4] [%clk 0:02:59.95] [%emt 0:00:01] Best } 1... e5 ( 1... c5 { [%name Sicilian] } 2. Nf3 ( 2. c3 d5 ) 2... d6 ) ( 1... e6 ) 2. Nf3 1-0
 "#;
 
     fn read(pgn: &str) -> Document {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  splitSan,
   showLine,
   showNext,
   moveNumber,
@@ -55,4 +56,10 @@ it('numbers a line by the position it ends in', () => {
   expect(showLine(fen('w', 1), [], false)).toBe('');
   expect(showLine(fen('b', 2), ['e4', 'c5', 'Nc3'], false)).toBe('1. e4 c5 2. Nc3');
   expect(showLine(fen('w', 9), ['Kd7', 'Ke2', 'Kd6'], false)).toBe('7… Kd7 8. Ke2 Kd6');
+});
+
+it('finds the pieces in a move', () => {
+  expect(splitSan('Nbxd7+').map(({ text }) => text)).toEqual(['N', 'bxd7+']);
+  expect(splitSan('e8=Q#').map(({ piece }) => Boolean(piece))).toEqual([false, true, false]);
+  expect(splitSan('O-O')).toEqual([{ text: 'O-O' }]);
 });

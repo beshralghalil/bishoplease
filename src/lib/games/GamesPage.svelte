@@ -6,7 +6,6 @@
   import { notices } from '../ui/notices.svelte';
   import { collection, SITES } from './collection.svelte';
   import FoundGames from './FoundGames.svelte';
-  import LinkAccount from './LinkAccount.svelte';
   import OpenBox from './OpenBox.svelte';
   import SavedGames from './SavedGames.svelte';
 
@@ -16,13 +15,16 @@
     | { kind: 'saved'; folder?: string }
     | { kind: 'found'; source?: Source; scope: 'all' | 'accounts' | 'databases' };
 
-  let place = $state.raw<Place>(
-    desk.gamesQuery ? { kind: 'found', scope: desk.gamesQuery.scope ?? 'all' } : { kind: 'saved' },
-  );
+  function firstPlace(): Place {
+    if (!desk.gamesQuery) return { kind: 'saved' };
+    const { scope = 'all', source: id } = desk.gamesQuery;
+    return { kind: 'found', scope, source: collection.sources.find((source) => source.id === id) };
+  }
+
+  let place = $state.raw<Place>(firstPlace());
   let games = $state.raw<SavedGame[]>([]);
   let folders = $state.raw<string[]>([]);
   let isAddingFolder = $state(false);
-  let isLinking = $state(false);
   let removing = $state<number>();
 
   async function refresh() {
@@ -158,13 +160,9 @@
       {/if}
       {#each collection.problems as problem (problem)}<p class="problem">{problem}</p>{/each}
       <ul>{@render sourceList(collection.accounts, 'accounts')}</ul>
-      {#if isLinking || !collection.accounts.length}
-        <LinkAccount />
-      {:else}
-        <button type="button" class="link" onclick={() => (isLinking = true)}>
-          Link another account
-        </button>
-      {/if}
+      <button type="button" class="link" onclick={() => desk.go('accounts')}>
+        {collection.accounts.length ? 'Manage accounts' : 'Link an account'}
+      </button>
 
       <h2>Databases</h2>
       <ul>{@render sourceList(collection.databases, 'databases')}</ul>
@@ -174,7 +172,7 @@
           {collection.adding.progress}
         </p>
       {/if}
-      <button type="button" class="link" onclick={() => (desk.dialog = 'databases')}>
+      <button type="button" class="link" onclick={() => desk.download('databases')}>
         Add a database
       </button>
     </nav>

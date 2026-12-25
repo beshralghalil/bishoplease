@@ -12,6 +12,7 @@ const PAGE: usize = 100;
 pub enum Scope {
     #[default]
     All,
+    /// Of the active person.
     Accounts,
     Databases,
 }
@@ -20,7 +21,7 @@ impl Scope {
     fn condition(self) -> &'static str {
         match self {
             Self::All => "TRUE",
-            Self::Accounts => "source IN (SELECT id FROM sources WHERE kind <> 'database')",
+            Self::Accounts => "id IN (SELECT id FROM own)",
             Self::Databases => "source IN (SELECT id FROM sources WHERE kind = 'database')",
         }
     }
@@ -42,6 +43,7 @@ pub enum Outcome {
 #[serde(default, rename_all = "camelCase")]
 pub struct Query {
     pub scope: Scope,
+    /// Only this account or database, whatever the scope is.
     pub source: Option<i64>,
     pub player: String,
     pub event: String,
@@ -92,7 +94,8 @@ pub struct Next {
 impl Games {
     /// Newest first, a page at a time.
     pub fn search(&self, query: &Query) -> Result<Page, Error> {
-        let mut conditions = vec![query.scope.condition()];
+        let any = query.source.map(|_| "TRUE");
+        let mut conditions = vec![any.unwrap_or_else(|| query.scope.condition())];
         let mut values: Vec<Box<dyn ToSql>> = Vec::new();
         let mut add = |condition, value: Box<dyn ToSql>| {
             conditions.push(condition);

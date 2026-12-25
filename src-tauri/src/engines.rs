@@ -154,7 +154,8 @@ fn translate(app: &AppHandle, update: Update) -> AnalysisUpdate {
     if let Some(best) = lines.first()
         && depth > 0
     {
-        let eval = Eval::new(&position, best.score, depth, best.moves.clone());
+        let second = lines.get(1).map(|line| line.score);
+        let eval = Eval { second, ..Eval::new(&position, best.score, depth, best.moves.clone()) };
         app.state::<Workspace>().record(&fen, eval);
     }
     AnalysisUpdate::Lines { fen, depth, nps, lines }

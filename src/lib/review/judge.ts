@@ -3,17 +3,29 @@ import { whiteShare } from '../engine/score';
 import { moveNumber } from '../moves/notation';
 
 /** How many points of winning chances a move must give away to get a label. */
-export const LIMITS = { inaccuracy: 5, mistake: 10, blunder: 15 };
+export const LIMITS = { good: 2, inaccuracy: 5, mistake: 10, blunder: 15 };
+/** The best move is a great one if the next best gives this much away. */
+const GREAT = 12;
+/** Nobody needs a great move in a position that is this good without it. */
+const EASY = 75;
+/** A sacrifice in a position that is this good without it is only for show. */
+const WON = 90;
 
-export type Label = 'best' | 'good' | keyof typeof LIMITS;
-
-export const LABELS: Record<Label, { name: string; symbol: string }> = {
+/** From the best to the worst. */
+export const LABELS = {
+  brilliant: { name: 'Brilliant', symbol: '!!' },
+  great: { name: 'Great move', symbol: '!' },
   best: { name: 'Best move', symbol: '' },
+  excellent: { name: 'Excellent', symbol: '' },
   good: { name: 'Good move', symbol: '' },
+  book: { name: 'Book move', symbol: '' },
   inaccuracy: { name: 'Inaccuracy', symbol: '?!' },
   mistake: { name: 'Mistake', symbol: '?' },
+  miss: { name: 'Missed chance', symbol: '?' },
   blunder: { name: 'Blunder', symbol: '??' },
 };
+export type Label = keyof typeof LABELS;
+export const ALL_LABELS = Object.keys(LABELS) as Label[];
 
 /** Everything a label is based on, so people can check it. */
 export interface Verdict {
@@ -28,6 +40,13 @@ export interface Verdict {
   depth: number;
 }
 
+/** What happened just before a move. */
+export interface Earlier {
+  node: MoveNode;
+  /** Of the position before that move. */
+  eval: Eval | undefined;
+}
+
 export interface Reviewed {
   node: MoveNode;
   color: Color;
@@ -40,13 +59,11 @@ export interface Report {
   moves: Reviewed[];
   accuracy: Record<Color, number | undefined>;
   counts: Record<Color, Record<Label, number>>;
-  /** The moves that changed the game most, in the order they were played. */
+  /** The moves worth a look, in the order they were played. */
   moments: Reviewed[];
 }
 
 export type EvalOf = (node: MoveNode) => Eval | undefined;
-
-const MOMENTS = 5;
 
 const isMate = (node: MoveNode) => node.san.endsWith('#');
 
@@ -56,19 +73,28 @@ export function chances(score: Score, color: Color): number {
   return color === 'white' ? white : 100 - white;
 }
 
-export const isBad = (label: Label): label is keyof typeof LIMITS => label in LIMITS;
-
 /** Bad enough to be worth another try. */
-export const isBlunt = (label: Label) => label === 'mistake' || label === 'blunder';
+export const isBlunt = (label: Label) =>
+  label === 'mistake' || label === 'miss' || label === 'blunder';
+
+export const isBad = (label: Label) => label === 'inaccuracy' || isBlunt(label);
+
+export const isKey = (label: Label) => label === 'brilliant' || label === 'great' || isBlunt(label);
 
 export function labelFor(drop: number): Label {
   if (drop >= LIMITS.blunder) return 'blunder';
   if (drop >= LIMITS.mistake) return 'mistake';
-  return drop >= LIMITS.inaccuracy ? 'inaccuracy' : 'good';
+  if (drop >= LIMITS.inaccuracy) return 'inaccuracy';
+  return drop >= LIMITS.good ? 'good' : 'excellent';
 }
 
 /** Compares what the engine said before and after a move. */
-export function judge(node: MoveNode, before?: Eval, after?: Eval): Verdict | undefined {
+export function judge(
+  node: MoveNode,
+  before?: Eval,
+  after?: Eval,
+  earlier?: Earlier,
+): Verdict | undefined {
   if (!before || (!after && !isMate(node))) return undefined;
   const { color } = moveNumber(node.fen);
   const had = chances(before.score, color);
@@ -77,8 +103,29 @@ export function judge(node: MoveNode, before?: Eval, after?: Eval): Verdict | un
   const isBest = isMate(node) || before.moves[0] === node.uci;
   // The two searches never agree exactly. The best move gives nothing away.
   const drop = isBest ? 0 : Math.max(0, had - has);
+
+  const pick = (): Label => {
+    const plain = isBest ? 'best' : labelFor(drop);
+    const second = before.second ? chances(before.second, color) : undefined;
+    if (isBlunt(plain)) {
+      const gift = earlier?.eval ? had - chances(earlier.eval.score, color) : 0;
+      // They gave something away, and this gave it back but no more.
+      return gift >= LIMITS.mistake && has >= had - gift - LIMITS.good ? 'miss' : plain;
+    }
+    if (plain === 'inaccuracy') return plain;
+    if (node.opening != null) return 'book';
+    if (isMate(node)) return plain;
+    const other = isBest ? second : had;
+    if (node.sacrifice && drop < LIMITS.good && has >= 50 && other !== undefined && other < WON) {
+      return 'brilliant';
+    }
+    const square = node.uci.slice(2, 4);
+    const takesBack = earlier?.node.san.includes('x') && earlier.node.uci.slice(2, 4) === square;
+    const isOnlyMove = isBest && second !== undefined && had - second >= GREAT && second < EASY;
+    return isOnlyMove && !takesBack ? 'great' : plain;
+  };
   return {
-    label: isBest ? 'best' : labelFor(drop),
+    label: pick(),
     before: had,
     after: has,
     drop,
@@ -99,26 +146,25 @@ export function buildReport(line: MoveNode[], evalOf: EvalOf): Report {
   };
   if (!first) return report;
   let before: Eval | undefined = first;
+  let earlier: Earlier | undefined;
   for (const node of played) {
     const after = evalOf(node);
     if (!after && !isMate(node)) break;
     const { color } = moveNumber(node.fen);
-    const verdict = judge(node, before, after);
+    const verdict = judge(node, before, after, earlier);
     const white = after ? chances(after.score, 'white') : color === 'white' ? 100 : 0;
     report.moves.push({ node, color, white, verdict });
     if (verdict) report.counts[color][verdict.label] += 1;
+    earlier = { node, eval: before };
     before = after;
   }
   report.accuracy = accuracy(chances(first.score, 'white'), report.moves);
-  report.moments = report.moves
-    .filter(({ verdict }) => verdict && isBad(verdict.label))
-    .sort((a, b) => b.verdict!.drop - a.verdict!.drop)
-    .slice(0, MOMENTS)
-    .sort((a, b) => report.moves.indexOf(a) - report.moves.indexOf(b));
+  report.moments = report.moves.filter(({ verdict }) => verdict && isKey(verdict.label));
   return report;
 }
 
-const noCounts = () => ({ best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 });
+const noCounts = () =>
+  Object.fromEntries(ALL_LABELS.map((label) => [label, 0])) as Record<Label, number>;
 
 /** From 0 to 100. The curve Lichess uses, so numbers can be compared. */
 export function moveAccuracy(drop: number): number {

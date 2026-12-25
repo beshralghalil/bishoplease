@@ -2,12 +2,16 @@
   import { tick } from 'svelte';
   import type { MoveNode } from '../api';
   import { lineThrough } from '../map/lines';
-  import { LABELS, type Label } from '../review/judge';
+  import Badge from '../review/Badge.svelte';
+  import { isBad, isKey, type Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import type { Study } from '../study.svelte';
-  import { moveNumber, showSan, symbolText } from './notation';
+  import Icon from '../ui/Icon.svelte';
+  import { moveNumber, symbolText } from './notation';
+  import San from './San.svelte';
+  import { showSpent, timesSpent } from './times';
 
-  /** `labels` come from the game report. */
+  /** `labels` come from the review. */
   let { study, labels }: { study: Study; labels?: ReadonlyMap<number, Label> } = $props();
 
   interface Row {
@@ -16,15 +20,30 @@
     black?: MoveNode;
   }
 
+  const line = $derived(lineThrough(study.nodes, study.currentId));
   const rows = $derived.by(() => {
     const rows: Row[] = [];
-    for (const node of lineThrough(study.nodes, study.currentId)) {
+    for (const node of line) {
       const { number, color } = moveNumber(node.fen);
       if (rows.at(-1)?.number !== number) rows.push({ number });
       rows.at(-1)![color] = node;
     }
     return rows;
   });
+  const opening = $derived(
+    line.findLast((node) => node.opening)?.opening ?? study.headers.Opening ?? '',
+  );
+  const spent = $derived(
+    settings.values.moveTimes ? timesSpent(line, study.headers.TimeControl) : new Map(),
+  );
+  /** One very long think should not flatten all the others. */
+  const longest = $derived.by(() => {
+    const times = [...spent.values()].sort((a, b) => a - b);
+    return Math.max(1000, times[Math.floor(times.length * 0.95)] ?? 0);
+  });
+  /** Moves from here on are not part of the game. */
+  const branch = $derived(study.branch ? line.findIndex(({ id }) => id === study.branch!.id) : -1);
+  const sideLine = $derived(new Set(branch < 0 ? [] : line.slice(branch).map(({ id }) => id)));
 
   function follow(list: HTMLElement) {
     $effect(() => {
@@ -36,34 +55,46 @@
   }
 </script>
 
-{#snippet move(node: MoveNode | undefined)}
+{#snippet move(node: MoveNode | undefined, color: 'white' | 'black')}
   {#if node}
     {const label = $derived(labels?.get(node.id))}
     <button
       type="button"
+      class={{ side: sideLine.has(node.id) }}
       aria-current={node.id === study.currentId}
       tabindex="-1"
       onclick={() => study.select(node.id)}
     >
-      {showSan(node.san, settings.values.notation === 'symbols')}{node.symbols
-        .map(symbolText)
-        .join('')}{#if label}<span class={label} title={LABELS[label].name}>
-          {LABELS[label].symbol}
-        </span>{/if}
+      <span><San san={node.san} {color} />{node.symbols.map(symbolText).join('')}</span>
+      {#if label && (isKey(label) || isBad(label))}<Badge {label} />{/if}
     </button>
   {:else}
     <span class="muted">…</span>
   {/if}
 {/snippet}
 
+{#snippet time(node: MoveNode | undefined, color: 'white' | 'black')}
+  {const taken = $derived(node && spent.get(node.id))}
+  {#if taken !== undefined}
+    <span class={['time', color]}>
+      <i style:width="{Math.min(1, taken / longest) * 100}%"></i>{showSpent(taken)}
+    </span>
+  {/if}
+{/snippet}
+
 <section class="panel" aria-label="Move list">
-  <h2>Moves</h2>
-  <ol {@attach follow}>
+  {#if opening}<h3><Icon name="learn" />{opening}</h3>{/if}
+  <ol class={{ timed: spent.size > 0 }} {@attach follow}>
     {#each rows as { number, white, black } (number)}
       <li>
-        <span class="muted numbers">{number}</span>
-        {@render move(white)}
-        {#if black}{@render move(black)}{/if}
+        <span class="muted numbers">{number}.</span>
+        {@render move(white, 'white')}
+        {#if black}{@render move(black, 'black')}{:else}<span></span>{/if}
+        {#if spent.size}
+          <span class="times numbers">
+            {@render time(white, 'white')}{@render time(black, 'black')}
+          </span>
+        {/if}
       </li>
     {:else}
       <li class="empty muted">No moves yet</li>
@@ -74,41 +105,63 @@
 <style>
   section {
     display: flex;
-    flex: 1 1 160px;
+    flex: 1 1 200px;
     flex-direction: column;
-    min-height: 120px;
+    min-height: 140px;
   }
 
-  h2 {
-    padding: 10px 16px 6px;
+  h3 {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 14px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
   }
 
   ol {
     flex: 1;
     min-height: 0;
-    padding: 0 8px 8px;
     overflow-y: auto;
   }
 
   li {
     display: grid;
-    grid-template-columns: 2.25rem 1fr 1fr;
-    align-items: baseline;
+    grid-template-columns: 2.9rem 1fr 1fr;
+    align-items: center;
+    min-height: 34px;
+    padding-right: 8px;
   }
 
-  li > .numbers {
-    padding-right: 8px;
-    text-align: right;
+  .timed li {
+    grid-template-columns: 2.9rem 1fr 1fr minmax(64px, 0.6fr);
+  }
+
+  li:nth-child(even) {
+    background: color-mix(in oklab, var(--text) 4%, transparent);
+  }
+
+  li > .numbers:first-child {
+    padding-left: 14px;
   }
 
   .empty {
     display: block;
-    padding: 4px 8px;
+    padding: 6px 14px;
   }
 
   button {
-    padding: 2px 8px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    margin-right: 6px;
+    padding: 3px 8px;
+    font-weight: 600;
     text-align: left;
+    white-space: nowrap;
     background: none;
     border: 0;
   }
@@ -117,25 +170,43 @@
     background: var(--accent-soft);
   }
 
-  .inaccuracy {
-    color: var(--inaccuracy);
-  }
-
-  .mistake {
-    color: var(--mistake);
-  }
-
-  .blunder {
-    color: var(--blunder);
-  }
-
-  [aria-current='true'] span {
-    color: inherit;
-  }
-
   button[aria-current='true'] {
-    font-weight: 600;
-    color: var(--on-accent);
-    background: var(--accent);
+    background: color-mix(in oklab, var(--text) 18%, transparent);
+  }
+
+  .side {
+    border-left: 3px solid var(--side-line);
+    border-radius: 0 6px 6px 0;
+  }
+
+  .times {
+    display: grid;
+    gap: 1px;
+  }
+
+  .time {
+    display: grid;
+    grid-template-columns: 1fr 2.6rem;
+    align-items: center;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .time i {
+    justify-self: end;
+    height: 8px;
+    min-width: 2px;
+    border: 1px solid var(--muted);
+    border-radius: 2px;
+  }
+
+  .time.white i {
+    background: var(--white-side);
+  }
+
+  .time.black i {
+    background: var(--black-side);
   }
 </style>

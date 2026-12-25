@@ -14,6 +14,11 @@ const says = (kind: 'centipawns' | 'mate', value: number, uci = '', san = ''): E
   depth: 12,
   moves: uci ? [uci] : [],
   san: san ? [san] : [],
+  second: null,
+});
+const played = (san: string, uci: string, fen: string) => ({
+  ...{ san, uci, fen },
+  ...{ sacrifice: false, opening: null },
 });
 
 it('knows the parts of a game', () => {
@@ -24,10 +29,7 @@ it('knows the parts of a game', () => {
 
 it('says what kind of mistake a move was', () => {
   // White moved the queen to e4, where the knight on f6 can take it.
-  const queen = looseNode(
-    { san: 'Qe4', uci: 'd3e4', fen: '4k3/8/5n2/8/4Q3/8/8/4K3 b - - 1 20' },
-    1,
-  );
+  const queen = looseNode(played('Qe4', 'd3e4', '4k3/8/5n2/8/4Q3/8/8/4K3 b - - 1 20'), 1);
   const even = says('centipawns', 0, 'd3d8', 'Qd8+');
   const lost = says('centipawns', -900, 'f6e4', 'Nxe4');
   expect(reasonOf(queen, even, lost)).toBe('lostPiece');
@@ -39,17 +41,17 @@ it('says what kind of mistake a move was', () => {
 });
 
 it('keeps your bad moves and leaves out the other side', () => {
-  const played = [
-    { san: '', uci: '', fen: START },
-    { san: 'e4', uci: 'e2e4', fen: E4 },
-    { san: 'g5', uci: 'g7g5', fen: START.replace(/1$/, '2') },
+  const moves = [
+    played('', '', START),
+    played('e4', 'e2e4', E4),
+    played('g5', 'g7g5', START.replace(/1$/, '2')),
   ];
   const evals = [
     says('centipawns', 30, 'd2d4', 'd4'),
     says('centipawns', -400, 'd7d5', 'd5'),
     says('centipawns', 300),
   ];
-  const line = played.map(looseNode);
+  const line = moves.map(looseNode);
   const as = (you: 'white' | 'black') =>
     reviewOf(line, (node) => evals[node.id], you, 'Ann vs Bob', 7);
   const { review, mistakes } = as('white');

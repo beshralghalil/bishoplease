@@ -16,7 +16,7 @@ pub enum Period {
     Quarter,
 }
 
-/// How you do, over all your accounts together.
+/// How the active person does, over all their accounts together.
 #[derive(Debug, Default, Serialize)]
 pub struct Profile {
     pub total: Tally,
@@ -25,7 +25,6 @@ pub struct Profile {
     pub speeds: Vec<Named>,
     /// The ones you play most.
     pub openings: Vec<Named>,
-    pub ratings: Vec<Rating>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -43,14 +42,6 @@ pub struct Named {
     pub tally: Tally,
 }
 
-/// Your rating in the last game on one account at one speed.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Rating {
-    pub source: i64,
-    pub speed: String,
-    pub rating: u16,
-}
-
 impl Games {
     /// `speed` is empty for all of them.
     pub fn profile(&self, period: Period, speed: &str) -> Result<Profile, Error> {
@@ -63,8 +54,8 @@ impl Games {
         // Groups by any text, and counts from your side.
         let tally = |name: &str, you: &str, limit: usize| -> Result<Vec<Named>, Error> {
             let mut query = connection.prepare(&format!(
-                "SELECT {name}, {you}, sum({WON}), sum(result = '1/2-1/2'), sum({LOST}) FROM games
-                 WHERE you IS NOT NULL AND result <> '*' AND ?1 IN ('', speed) {since}
+                "SELECT {name}, {you}, sum({WON}), sum(result = '1/2-1/2'), sum({LOST}) FROM own
+                 WHERE result <> '*' AND ?1 IN ('', speed) {since}
                  GROUP BY 1, 2 ORDER BY count(*) DESC LIMIT {limit}"
             ))?;
             let rows = query.query_map([speed], |row| {
@@ -93,16 +84,6 @@ impl Games {
             profile.total.lost += tally.lost;
         }
 
-        // SQLite takes the other columns from the row that has the maximum.
-        let mut ratings = connection.prepare(
-            "SELECT source, speed, iif(you = 'white', white_elo, black_elo) AS rating, max(played)
-             FROM games WHERE you IS NOT NULL AND rating IS NOT NULL AND speed <> ''
-             GROUP BY source, speed ORDER BY source, rating DESC",
-        )?;
-        let ratings = ratings.query_map([], |row| {
-            Ok(Rating { source: row.get(0)?, speed: row.get(1)?, rating: row.get(2)? })
-        })?;
-        profile.ratings = ratings.collect::<Result<_, _>>()?;
         Ok(profile)
     }
 }
@@ -110,19 +91,20 @@ impl Games {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::tests::games;
+    use crate::{Rating, store::tests::games};
 
     #[test]
     fn counts_from_your_side() {
-        let (_folder, games, bob) = games();
+        let (_folder, games, _) = games();
         let profile = games.profile(Period::All, "").unwrap();
         assert_eq!(profile.total, Tally { won: 0, drawn: 1, lost: 1 });
         assert_eq!(profile.white, Tally { won: 0, drawn: 1, lost: 0 });
         assert_eq!(profile.black, Tally { won: 0, drawn: 0, lost: 1 });
         assert_eq!(profile.openings.len(), 2);
         assert_eq!(profile.openings[0].name, "Sicilian Defense");
-        let rating = |speed: &str, rating| Rating { source: bob, speed: speed.into(), rating };
-        assert_eq!(profile.ratings, [rating("rapid", 1610), rating("blitz", 1600)]);
+        let rating = |speed: &str, rating| Rating { speed: speed.into(), rating };
+        let ratings = games.sources().unwrap().remove(0).ratings;
+        assert_eq!(ratings, [rating("rapid", 1610), rating("blitz", 1600)]);
 
         let blitz = games.profile(Period::All, "blitz").unwrap();
         assert_eq!(blitz.total, Tally { won: 0, drawn: 0, lost: 1 });

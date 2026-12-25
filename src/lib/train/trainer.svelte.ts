@@ -139,7 +139,8 @@ export class Trainer {
       return;
     }
     this.state = 'watch';
-    this.#show({ san: '', uci: '', fen: exercise.fen });
+    const { fen } = exercise;
+    this.#show({ san: '', uci: '', fen, sacrifice: false, opening: null });
     await this.#play(run);
   }
 
@@ -207,7 +208,7 @@ export class Trainer {
     if (kind === 'puzzle') return played.san.endsWith('#') && step.san.endsWith('#');
     if (!mistake || played.san === mistake.san) return false;
     const { score, depth, best } = mistake;
-    const before: Eval = { score, depth, moves: [best], san: [step.san] };
+    const before: Eval = { score, depth, moves: [best], san: [step.san], second: null };
     const { reportTime } = settings.values;
     const after = await api.judgePosition(played.fen, reportTime, false);
     const verdict = judge({ ...node, ...played }, before, after ?? undefined);

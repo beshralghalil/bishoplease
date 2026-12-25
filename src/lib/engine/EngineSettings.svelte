@@ -5,9 +5,9 @@
   import Field from '../settings/Field.svelte';
   import { notices } from '../ui/notices.svelte';
   import type { Analysis } from './analysis.svelte';
-  import Installer from './Installer.svelte';
 
-  let { analysis, query }: { analysis: Analysis; query: string } = $props();
+  let { analysis, query, onmore }: { analysis: Analysis; query: string; onmore: () => void } =
+    $props();
 
   const id = $props.id();
   /** Shown first, in plain words. The rest keep the engine's own names. */
@@ -90,9 +90,6 @@
           Use for analysis
         </button>
       {/if}
-      <button type="button" onclick={() => run(() => api.removeEngine(engine.id))}>
-        Remove this engine
-      </button>
       <button
         type="button"
         disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
@@ -175,8 +172,7 @@
 {/if}
 
 {#if matches(query, 'install add engine download')}
-  <h3>Add an engine</h3>
-  <Installer {analysis} />
+  <button type="button" class="more" onclick={onmore}>Add or remove engines</button>
 {/if}
 
 <style>
@@ -196,8 +192,7 @@
     border-radius: 6px;
   }
 
-  h3 {
-    margin-block: 20px 8px;
-    font-size: 1rem;
+  .more {
+    margin-top: 16px;
   }
 </style>
