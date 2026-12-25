@@ -25,15 +25,22 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Opening explorer, endgame tablebase and game databases
 - [x] Search, folders, and shortcuts you can change
 
-## Next: training
+## Done: training
 
-- [ ] Opening repertoire with spaced repetition
-- [ ] Puzzles, including ones from your own mistakes
+- [x] A daily session of openings, puzzles and mistakes
+- [x] Opening repertoires with spaced repetition, and the gaps in them
+- [x] Offline puzzles by theme
+- [x] Puzzles from your own mistakes, found while you do other things
+- [x] Bots that play like people, and how many people find a move
+
+## Next: deeper analysis
+
+- [ ] An engine that explores the map with moves people really play
+- [ ] Compare two lines side by side
+- [ ] Explanations in plain language
 
 ## Later
 
 - [ ] First public release for Linux, Windows and macOS
-- [ ] Bots that play like people
-- [ ] Explanations in plain language
 - [ ] More languages
 - [ ] Android and iPhone apps

@@ -18,13 +18,16 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/engine` | Installing, running and talking to engines, bot strength | Chess rules, Tauri |
 | `crates/chess` | Rules, the open game with its undo history, PGN | Engines, Tauri |
 | `crates/library` | Saved games as PGN files, folders, imports, game links | Engines, Tauri |
-| `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile | Engines, Tauri |
+| `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
+| `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
+| `crates/training` | Repertoires, puzzles, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
 | `src-tauri` | Thin commands that call the crates | Logic |
 | `src/lib/api.ts` | Every call to Rust, typed | Anything else |
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
 | `src/lib/desk.svelte.ts` | Everything that is open, and how to get from one page or mode to the next | Markup |
 | `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
+| `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
@@ -32,6 +35,10 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **Rust owns the open game.** The interface sends an `Edit` and shows the `GameView` it gets back.
 
 **Labels and accuracy** are worked out in `src/lib/review/judge.ts` from the evaluations Rust stores. Nothing else decides what a blunder is.
+
+**A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
+
+**Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. A new kind needs a `Kind` and a place in `session.rs`.
 
 **Adding a command** needs an entry in `src/lib/settings/shortcuts.ts` and what it does in `src/lib/commands/commands.ts`. Settings and the search box pick it up.
 

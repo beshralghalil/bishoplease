@@ -9,9 +9,10 @@
 
 ## What it does
 
-- **Play** a bot at your level, with a clock and takebacks if you like.
+- **Play** a bot at your level, with a clock and takebacks if you like. One of them makes the mistakes people at your rating make.
 - **Analyse** with Stockfish or any other UCI engine. The map shows every line you tried and where it branches off.
 - **Learn** from your own games. A report finds the moves that decided a game, shows why they failed, and lets you try again.
+- **Train** every day with a short session: your openings just before you forget them, puzzles by theme, and the mistakes from your own games.
 - **Collect** your games. Link your Lichess and Chess.com usernames, add tournament databases, and search by player, opening, event or position.
 - **Make it yours** with colour schemes, piece sets and shortcuts you can change. One scheme is made for colour blindness.
 
@@ -42,6 +43,8 @@ Only what you ask for:
 | Link an account, then each time the app opens (you can change this) | Lichess or Chess.com |
 | Open a game link | Lichess or Chess.com |
 | Add a database | Lichess |
+| Get the puzzles | Lichess |
+| Get the model of people | Hugging Face |
 | Open the Openings tab with seven pieces or fewer | Lichess, for the perfect answer. You can turn this off |
 
 ## Contributing
@@ -51,3 +54,5 @@ Ideas and bug reports are welcome in the issues. [AGENTS.md](AGENTS.md) explains
 ## Licence
 
 [GPL-3.0 or later](LICENSE). The piece sets come from Lichess and have [their own licences](src/assets/pieces/README.md).
+
+The app downloads these when you ask for them, and they are not part of it: [Maia-3](https://huggingface.co/UofTCSSLab/Maia3-5M) (AGPL-3.0), the model of how people play, and the [Lichess puzzles](https://database.lichess.org/#puzzles), which are in the public domain (CC0).
