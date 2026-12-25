@@ -3,7 +3,7 @@
   "productName": "Bishop, Please",
   "identifier": "app.bishoplease",
   "build": {
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../dist",
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build"

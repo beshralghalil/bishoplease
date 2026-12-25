@@ -10,7 +10,8 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
-    host: host ?? false,
+    // Not `localhost`: some VPNs swallow IPv6, and the window then stays white for minutes.
+    host: host ?? '127.0.0.1',
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },
   },
   // Without `css`, imported styles are empty in tests.
