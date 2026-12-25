@@ -1,0 +1,10 @@
+# graft's local graph cache, rebuilt with `graft build`
+/graft/
+
+/target/
+/dist/
+/node_modules/
+/src-tauri/gen/schemas/
+
+# Private planning notes
+/notes/

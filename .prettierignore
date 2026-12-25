@@ -1,0 +1,7 @@
+/dist/
+/target/
+/graft/
+/src-tauri/gen/
+/.claude/
+*.md
+pnpm-lock.yaml
