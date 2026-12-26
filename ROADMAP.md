@@ -45,6 +45,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Explanations in plain language
 - [ ] More kinds of puzzles, such as puzzle rush
 - [ ] Analysis on a cloud engine
+- [ ] Sync settings for each account, such as only the latest 300 games
 - [ ] A smoother board on fast screens
 
 ## Later
