@@ -162,6 +162,7 @@ dependencies = [
  "games",
  "human",
  "library",
+ "net",
  "serde",
  "serde_json",
  "tauri",

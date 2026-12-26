@@ -9,7 +9,7 @@ use chess::Position;
 use human::{Guess, Human};
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 
-use crate::error::Error;
+use crate::{error::Error, tasks::progress};
 
 /// Loaded on first use, because that takes a second.
 #[derive(Default)]
@@ -38,13 +38,7 @@ pub fn has_people(app: AppHandle) -> Result<bool, Error> {
 
 #[tauri::command(async)]
 pub fn install_people(app: AppHandle, on_progress: Channel<f64>) -> Result<(), Error> {
-    let mut last = 0.0;
-    Ok(human::install(&folder(&app)?, |done| {
-        if done - last >= 0.01 {
-            last = done;
-            let _ = on_progress.send(done);
-        }
-    })?)
+    Ok(human::install(&folder(&app)?, progress(&app, "people", on_progress))?)
 }
 
 /// What people with this rating would play, the likeliest first.

@@ -251,6 +251,9 @@ export interface FoundGame {
   black: string;
   whiteElo: number | null;
   blackElo: number | null;
+  /** Such as `GM`. */
+  whiteTitle: string | null;
+  blackTitle: string | null;
   event: string;
   /** `2026-12-24 11:41:27` in UTC, or empty. */
   played: string;
@@ -305,9 +308,11 @@ export type Period = 'all' | 'year' | 'quarter';
 
 export interface DatabaseOffer {
   id: string;
-  collection: 'broadcasts' | 'elite';
-  /** `2026-11`. */
-  month: string;
+  collection: 'broadcasts' | 'twic' | 'elite';
+  /** What the database will be called. */
+  title: string;
+  /** `2026-11`, or `2026-11-23` for a week. */
+  date: string;
   games: number | null;
 }
 
@@ -560,6 +565,8 @@ export const syncAccounts = (first: number, onProgress: (reading: Reading) => vo
     first,
     onProgress: new Channel(onProgress),
   });
+/** The names are the ones `tasks` uses. */
+export const stopTask = (task: string) => invoke<void>('stop_task', { task });
 export const databaseOffers = () => invoke<DatabaseOffer[]>('database_offers');
 export const installDatabase = (id: string, onProgress: (done: number) => void) =>
   invoke<number>('install_database', { id, onProgress: new Channel(onProgress) });

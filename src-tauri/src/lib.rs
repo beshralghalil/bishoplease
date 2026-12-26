@@ -10,6 +10,7 @@ mod error;
 mod openings;
 mod people;
 mod review;
+mod tasks;
 mod workspace;
 
 use tauri::{Manager, RunEvent};
@@ -20,6 +21,7 @@ use config::Configuration;
 use engines::Engines;
 use people::People;
 use review::{Judges, Keeping};
+use tasks::Stopping;
 use workspace::Workspace;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -38,6 +40,7 @@ pub fn run() {
         .manage(Keeping::default())
         .manage(People::default())
         .manage(Syncing::default())
+        .manage(Stopping::default())
         .setup(|app| {
             app.state::<Configuration>().load(app.handle())?;
             #[cfg(mobile)]
@@ -133,6 +136,7 @@ pub fn run() {
             coach::next_review,
             coach::keep_review,
             coach::mistake_patterns,
+            tasks::stop_task,
             config::load_settings,
             config::save_settings,
             config::games_folder,

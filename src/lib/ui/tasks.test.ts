@@ -1,5 +1,8 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { tasks } from './tasks.svelte';
+
+const stopTask = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../api', () => ({ stopTask }));
 
 it('shows a task until it ends, and runs it once at a time', async () => {
   let finish = () => {};
@@ -19,4 +22,23 @@ it('forgets a task that failed', async () => {
   const failing = tasks.run('b', 'Bad', () => Promise.reject(new Error('no')));
   await expect(failing).rejects.toThrow('no');
   expect(tasks.of('b')).toBeUndefined();
+});
+
+it('ends quietly when stopped, whatever is reported until then', async () => {
+  let fail = (_: string) => {};
+  const stopped = tasks.run('c', 'Long', async (report) => {
+    await new Promise((_, reject) => {
+      fail = (error) => {
+        report(0.6);
+        expect(tasks.of('c')?.isStopping).toBe(true);
+        reject(error);
+      };
+    });
+  });
+  tasks.stop('c');
+  tasks.stop('c');
+  expect(stopTask.mock.calls).toEqual([['c']]);
+  fail('Stopped.');
+  expect(await stopped).toBeUndefined();
+  expect(tasks.of('c')).toBeUndefined();
 });

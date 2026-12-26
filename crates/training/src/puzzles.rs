@@ -139,7 +139,10 @@ impl Training {
     }
 
     /// Downloads puzzles, or gets newer ones. `on_progress` gets the share that is done.
-    pub fn install_puzzles(&self, on_progress: impl FnMut(f64)) -> Result<usize, Error> {
+    pub fn install_puzzles(
+        &self,
+        on_progress: impl FnMut(f64) -> Result<(), net::Error>,
+    ) -> Result<usize, Error> {
         let body = net::stream(URL, "*/*")?;
         self.read_puzzles(zstd::Decoder::new(body)?, WANTED, on_progress)
     }
@@ -149,7 +152,7 @@ impl Training {
         &self,
         csv: impl Read,
         wanted: usize,
-        mut on_progress: impl FnMut(f64),
+        mut on_progress: impl FnMut(f64) -> Result<(), net::Error>,
     ) -> Result<usize, Error> {
         fs::create_dir_all(self.folder())?;
         let new = self.folder().join("puzzles.new");
@@ -175,7 +178,7 @@ impl Training {
                 insert.execute(params![id, fen, moves, rating, themes])?;
                 count += 1;
                 if count % 1000 == 0 {
-                    on_progress(count as f64 / wanted as f64);
+                    on_progress(count as f64 / wanted as f64)?;
                 }
                 if count == wanted {
                     break;
@@ -272,7 +275,7 @@ PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,Open
 
     pub fn with_puzzles() -> (tempfile::TempDir, Training) {
         let (folder, training) = training();
-        let count = training.read_puzzles(CSV.as_bytes(), 10, |_| {}).unwrap();
+        let count = training.read_puzzles(CSV.as_bytes(), 10, |_| Ok(())).unwrap();
         // The last one is not liked enough.
         assert_eq!(count, 2);
         (folder, training)
@@ -318,7 +321,7 @@ PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,Open
     #[test]
     fn a_bad_download_keeps_the_old_puzzles() {
         let (_folder, training) = with_puzzles();
-        assert!(training.read_puzzles(&b"<html>"[..], 10, |_| {}).is_err());
+        assert!(training.read_puzzles(&b"<html>"[..], 10, |_| Ok(())).is_err());
         assert_eq!(training.totals().unwrap().puzzles, 2);
     }
 
@@ -327,7 +330,7 @@ PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,Open
     fn installs_puzzles() {
         let (_folder, training) = training();
         let start = std::time::Instant::now();
-        assert_eq!(training.install_puzzles(|_| {}).unwrap(), WANTED);
+        assert_eq!(training.install_puzzles(|_| Ok(())).unwrap(), WANTED);
         let size = fs::metadata(training.puzzle_file()).unwrap().len() / 1_000_000;
         println!("installed in {:?}, {size} MB", start.elapsed());
         for (themes, rating) in [(vec![], 1500), (vec!["zugzwang".into(), "fork".into()], 900)] {

@@ -1,11 +1,11 @@
 //! What engines said about positions, so nothing is worked out twice. Safe to delete.
 
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 use chess::{Eval, Position};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{Error, Games, Judged};
+use crate::{Error, Games, Judged, store::open};
 
 /// How much is kept after a cleanup, so the next one is not needed at once.
 const FULL: f64 = 0.9;
@@ -33,9 +33,7 @@ impl Cache {
         if let Some(folder) = self.path.parent() {
             std::fs::create_dir_all(folder)?;
         }
-        let connection = Connection::open(&self.path)?;
-        connection.busy_timeout(Duration::from_secs(30))?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
+        let connection = open(&self.path)?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS evals (

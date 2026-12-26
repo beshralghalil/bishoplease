@@ -206,7 +206,7 @@ fn has_avx2() -> bool {
 pub fn install(
     id: &str,
     folder: &Path,
-    on_progress: impl FnMut(f64),
+    on_progress: impl FnMut(f64) -> Result<(), net::Error>,
 ) -> Result<PathBuf, InstallError> {
     let offer = offers().into_iter().find(|offer| offer.id == id);
     let Offer { id, build, .. } = offer.ok_or(InstallError::Unavailable)?;

@@ -17,6 +17,8 @@ pub enum Error {
     #[error(transparent)]
     Human(#[from] human::Error),
     #[error(transparent)]
+    Net(#[from] net::Error),
+    #[error(transparent)]
     Training(#[from] training::Error),
     #[error("No engine is running. Install one in Settings, under Engines.")]
     NoEngine,

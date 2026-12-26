@@ -1,8 +1,6 @@
-use std::ops::ControlFlow;
-
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Games, Imported, Kind, Source};
+use crate::{Error, Games, Imported, Kind, Source, store::go_on};
 
 const PGN: &str = "application/x-chess-pgn";
 /// Everything but the variants.
@@ -73,7 +71,7 @@ impl Site {
         games: &Games,
         source: &Source,
         first: usize,
-        on_progress: impl FnMut(Reading),
+        on_progress: impl FnMut(Reading) -> Result<(), net::Error>,
     ) -> Result<usize, Error> {
         // Without a finished first time, start over. Known games are left out anyway.
         let since = if source.synced.is_some() { games.newest(source.id)? } else { None };
@@ -91,7 +89,7 @@ fn lichess(
     source: &Source,
     since: Option<i64>,
     first: usize,
-    mut on_progress: impl FnMut(Reading),
+    mut on_progress: impl FnMut(Reading) -> Result<(), net::Error>,
 ) -> Result<usize, Error> {
     let (range, expected) = match since {
         Some(time) => (format!("since={}", time * 1000), None),
@@ -106,13 +104,13 @@ fn lichess(
         "https://lichess.org/api/games/user/{}?{range}&perfType={LICHESS_SPEEDS}&opening=true&clocks=true",
         source.name
     );
+    let mut stopped = None;
     let done = games.import(source.id, net::stream(&url, PGN)?, |games| {
         // Variants are counted but not read, so it can end early.
         let done = expected.map(|expected| (games as f64 / expected.max(1) as f64).min(1.0));
-        on_progress(Reading { games, done });
-        ControlFlow::Continue(())
+        go_on(on_progress(Reading { games, done }), &mut stopped)
     })?;
-    Ok(done.added)
+    stopped.map_or(Ok(done.added), |error| Err(error.into()))
 }
 
 /// Chess.com has one file for each month.
@@ -121,7 +119,7 @@ fn chess_com(
     source: &Source,
     since: Option<i64>,
     first: usize,
-    mut on_progress: impl FnMut(Reading),
+    mut on_progress: impl FnMut(Reading) -> Result<(), net::Error>,
 ) -> Result<usize, Error> {
     #[derive(Deserialize)]
     struct Archives {
@@ -139,6 +137,7 @@ fn chess_com(
         .collect();
 
     let mut total = Imported::default();
+    let mut stopped = None;
     for (index, month) in months.iter().enumerate() {
         let pgn = net::stream(&format!("{player}/games/{month}/pgn"), PGN)?;
         let by_month = index as f64 / months.len() as f64;
@@ -146,9 +145,12 @@ fn chess_com(
             let games = total.read + read;
             // The first time it ends with the months or with enough games.
             let by_games = if oldest.is_none() { games as f64 / first.max(1) as f64 } else { 0.0 };
-            on_progress(Reading { games, done: Some(by_month.max(by_games).min(1.0)) });
-            ControlFlow::Continue(())
+            let reading = Reading { games, done: Some(by_month.max(by_games).min(1.0)) };
+            go_on(on_progress(reading), &mut stopped)
         })?;
+        if let Some(error) = stopped {
+            return Err(error.into());
+        }
         total.read += done.read;
         total.added += done.added;
         if oldest.is_none() && total.read >= first {
@@ -219,7 +221,10 @@ mod tests {
             let id = games.add_source(kind, &site.find(name).unwrap(), None).unwrap();
             let source = || games.sources().unwrap().into_iter().find(|s| s.id == id).unwrap();
             let last = std::cell::Cell::new(None);
-            let mut go_on = |reading: Reading| last.set(reading.done);
+            let mut go_on = |reading: Reading| {
+                last.set(reading.done);
+                Ok(())
+            };
             assert!(site.sync(&games, &source(), 20, &mut go_on).unwrap() > 5, "{name}");
             let first = last.get();
             // The second time there is little or nothing new.

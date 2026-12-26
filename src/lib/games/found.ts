@@ -16,11 +16,11 @@ export function showDay(played: string): string {
   return Number.isNaN(day.getTime()) ? played : DAY.format(day);
 }
 
-export const withRating = (name: string, rating: number | null) =>
-  rating ? `${name} (${rating})` : name;
+const player = (name: string, rating: number | null, title: string | null) =>
+  `${title ? `${title} ` : ''}${name}${rating ? ` (${rating})` : ''}`;
 
-export const titleOf = ({ white, black, whiteElo, blackElo }: FoundGame) =>
-  `${withRating(white, whiteElo)} – ${withRating(black, blackElo)}`;
+export const titleOf = (game: FoundGame) =>
+  `${player(game.white, game.whiteElo, game.whiteTitle)} – ${player(game.black, game.blackElo, game.blackTitle)}`;
 
 /** Every word is somewhere in the name or the players. */
 export function matchesGame({ name, white, black, date }: SavedGame, text: string): boolean {

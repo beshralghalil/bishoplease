@@ -54,7 +54,7 @@ class Collection {
       this.problems = result?.problems ?? [];
       const added = result?.added ?? 0;
       if (added) notices.tell(added === 1 ? 'Added 1 new game.' : `Added ${added} new games.`);
-      else if (!isQuiet && !this.problems.length) notices.tell('No new games.');
+      else if (result && !isQuiet && !this.problems.length) notices.tell('No new games.');
     } catch (error) {
       this.problems = [String(error)];
     }

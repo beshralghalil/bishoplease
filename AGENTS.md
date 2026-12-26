@@ -44,7 +44,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
 
-**Slow work** (downloads, imports, syncing) reports to `src/lib/ui/tasks.svelte.ts`, and `TaskBar.svelte` shows it wherever it matters.
+**Slow work** (downloads, imports, syncing) reports to `src/lib/ui/tasks.svelte.ts`, and `TaskBar.svelte` shows it wherever it matters, with a button to cancel. The command uses `src-tauri/src/tasks.rs` with the same task name, and leaves nothing half done when stopped.
 
 **A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte`, not with chess characters. They use small bitmaps (`board/icons.ts`), because masks and SVGs in long lists scroll badly.
 

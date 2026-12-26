@@ -5,7 +5,7 @@ use chess::{Document, Edit, ROOT};
 use tauri::{AppHandle, Manager, ipc::Channel};
 use training::{Exercise, Repertoire, Side};
 
-use crate::{coach, error::Error, workspace};
+use crate::{coach, error::Error, tasks::progress, workspace};
 
 fn book(app: &AppHandle) -> Result<Book, Error> {
     Ok(Book::new(&app.path().app_data_dir()?))
@@ -25,9 +25,7 @@ pub fn has_book(app: AppHandle) -> Result<bool, Error> {
 /// Returns the number of pages.
 #[tauri::command(async)]
 pub fn install_book(app: AppHandle, on_progress: Channel<f64>) -> Result<usize, Error> {
-    Ok(book(&app)?.install(|done| {
-        let _ = on_progress.send(done);
-    })?)
+    Ok(book(&app)?.install(progress(&app, "book", on_progress))?)
 }
 
 #[tauri::command(async)]

@@ -69,6 +69,8 @@ pub struct Found {
     pub black: String,
     pub white_elo: Option<u16>,
     pub black_elo: Option<u16>,
+    pub white_title: Option<String>,
+    pub black_title: Option<String>,
     pub event: String,
     /// `2026-12-24 11:41:27` in UTC, or empty.
     pub played: String,
@@ -189,6 +191,8 @@ fn found(row: &Row<'_>) -> rusqlite::Result<Found> {
         black: row.get("black")?,
         white_elo: row.get("white_elo")?,
         black_elo: row.get("black_elo")?,
+        white_title: row.get("white_title")?,
+        black_title: row.get("black_title")?,
         event: row.get("event")?,
         played: row.get("played")?,
         result: row.get("result")?,

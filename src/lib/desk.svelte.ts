@@ -261,8 +261,24 @@ export class Desk {
   }
 
   nameOf(side: Color): string {
+    // The game itself gets its names with the first move.
+    if (this.game.isOpen) return side === this.game.you ? 'You' : this.game.opponent;
     const name = this.study.headers[side === 'white' ? 'White' : 'Black'];
     return name && name !== '?' ? name : side === 'white' ? 'White' : 'Black';
+  }
+
+  /** What the game says about a player, such as `GM` and `2830`. */
+  standingOf(side: Color): { title?: string; rating?: string } {
+    const { headers } = this.study;
+    const [title, rating] =
+      side === 'white'
+        ? [headers.WhiteTitle, headers.WhiteElo]
+        : [headers.BlackTitle, headers.BlackElo];
+    // Files write `?`, `-` or `0` for unknown.
+    return {
+      title: /^[A-Z]{2,3}$/.test(title ?? '') ? title : undefined,
+      rating: /^[1-9]\d*$/.test(rating ?? '') ? rating : undefined,
+    };
   }
 
   replayMistakes(color: Color) {

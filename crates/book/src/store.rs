@@ -81,13 +81,16 @@ impl Book {
     }
 
     /// Downloads the book, or a newer one. Returns the number of pages.
-    pub fn install(&self, mut on_progress: impl FnMut(f64)) -> Result<usize, Error> {
+    pub fn install(
+        &self,
+        mut on_progress: impl FnMut(f64) -> Result<(), net::Error>,
+    ) -> Result<usize, Error> {
         let mut pages = Vec::new();
         let mut from = String::new();
         for _ in 0..REQUESTS {
             let Answer { query, more } = net::json(&format!("{URL}{from}"))?;
             pages.extend(read_export(&query.export));
-            on_progress((pages.len() as f64 / PAGES).min(0.99));
+            on_progress((pages.len() as f64 / PAGES).min(0.99))?;
             let Some(More { gapcontinue }) = more else { break };
             from = format!("&gapcontinue={}", encode(&gapcontinue));
         }
@@ -366,7 +369,7 @@ mod tests {
     fn reads_the_real_book() {
         let folder = tempfile::tempdir().unwrap();
         let book = Book::new(folder.path());
-        assert!(book.install(|_| ()).unwrap() > 1500);
+        assert!(book.install(|_| Ok(())).unwrap() > 1500);
         for name in ["King's Indian Defense", "London System"] {
             assert!(book.variations(name).unwrap().len() > 3);
         }

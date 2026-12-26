@@ -1,4 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
+import * as api from '../api';
+import { notices } from './notices.svelte';
 
 /** Something that takes a while, such as a download. */
 export interface Task {
@@ -8,6 +10,8 @@ export interface Task {
   done?: number;
   /** Such as `1,200 games`. */
   detail: string;
+  /** It ends as soon as Rust notices. */
+  isStopping: boolean;
 }
 
 export type Report = (done?: number, detail?: string) => void;
@@ -19,17 +23,28 @@ class Tasks {
 
   of = (id: string) => this.#running.get(id);
 
-  /** Returns nothing if it was already running. */
+  stop(id: string) {
+    const task = this.#running.get(id);
+    if (!task || task.isStopping) return;
+    this.#running.set(id, { ...task, isStopping: true });
+    void notices.attempt(() => api.stopTask(id));
+  }
+
+  /** Returns nothing if it was stopped or already running. */
   async run<T>(
     id: string,
     title: string,
     action: (report: Report) => Promise<T>,
   ): Promise<T | undefined> {
     if (this.#running.has(id)) return;
-    const show = (done?: number, detail = '') => this.#running.set(id, { id, title, done, detail });
+    const isStopping = () => this.#running.get(id)?.isStopping ?? false;
+    const show = (done?: number, detail = '') =>
+      this.#running.set(id, { id, title, done, detail, isStopping: isStopping() });
     show();
     try {
       return await action(show);
+    } catch (error) {
+      if (!isStopping()) throw error;
     } finally {
       this.#running.delete(id);
     }

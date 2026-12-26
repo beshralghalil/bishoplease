@@ -20,6 +20,9 @@ pub enum Error {
     TooMany,
     #[error("The download is damaged or was changed, so it was not used. Try again.")]
     Checksum,
+    /// What a progress callback returns to end the work.
+    #[error("Stopped.")]
+    Stopped,
     #[error("The download could not be saved: {0}.")]
     Io(#[from] io::Error),
 }
@@ -58,12 +61,13 @@ pub fn stream(url: &str, accept: &str) -> Result<impl Read + 'static, Error> {
     Ok(get(url, accept)?.into_reader())
 }
 
-/// Saves a file and checks it, if there is a checksum. `on_progress` gets the share that is done, from 0 to 1.
+/// Saves a file and checks it, if there is a checksum. `on_progress` gets the share that is done,
+/// from 0 to 1, and can stop it with an error.
 pub fn download(
     url: &str,
     sha256: Option<&str>,
     target: &Path,
-    on_progress: impl FnMut(f64),
+    on_progress: impl FnMut(f64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let body = get(url, "*/*")?;
     let size = body.content_length().unwrap_or(0);
@@ -75,7 +79,7 @@ fn save_checked(
     size: u64,
     sha256: Option<&str>,
     target: &Path,
-    mut on_progress: impl FnMut(f64),
+    mut on_progress: impl FnMut(f64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let mut file = File::create(target)?;
     let mut hash = Sha256::new();
@@ -89,7 +93,7 @@ fn save_checked(
         file.write_all(&buffer[..read])?;
         hash.update(&buffer[..read]);
         done += read as u64;
-        on_progress(done as f64 / size.max(done) as f64);
+        on_progress(done as f64 / size.max(done) as f64)?;
     }
     let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
     if sha256.is_none_or(|sha256| found == sha256) { Ok(()) } else { Err(Error::Checksum) }
@@ -105,9 +109,15 @@ mod tests {
         let target = folder.path().join("file");
         let right = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
         let mut last = 0.0;
-        save_checked(&b"hello"[..], 5, Some(right), &target, |done| last = done).unwrap();
+        save_checked(&b"hello"[..], 5, Some(right), &target, |done| {
+            last = done;
+            Ok(())
+        })
+        .unwrap();
         assert_eq!(last, 1.0);
-        let changed = save_checked(&b"hellO"[..], 5, Some(right), &target, |_| {});
+        let changed = save_checked(&b"hellO"[..], 5, Some(right), &target, |_| Ok(()));
         assert!(matches!(changed, Err(Error::Checksum)));
+        let stopped = save_checked(&b"hello"[..], 5, Some(right), &target, |_| Err(Error::Stopped));
+        assert!(matches!(stopped, Err(Error::Stopped)));
     }
 }

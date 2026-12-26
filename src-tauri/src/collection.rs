@@ -10,7 +10,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::{coach, error::Error};
+use crate::{
+    coach,
+    error::Error,
+    tasks::{progress, watch},
+};
 
 /// Held while accounts are read, because two rounds at once would only be slower.
 #[derive(Default)]
@@ -103,16 +107,19 @@ pub fn sync_accounts(
         Ok(running) => running,
     };
     let games = games(&app)?;
+    let check = watch(&app, "games");
     let mut done = Synced::default();
     for source in games.sources()? {
         let Some(site) = Site::of(source.kind) else { continue };
         let tell = |reading| {
             let _ = on_progress.send(Progress { source: source.id, reading });
+            check()
         };
-        tell(Reading { games: 0, done: None });
+        tell(Reading { games: 0, done: None })?;
         let result = site.sync(&games, &source, first, tell);
         match result {
             Ok(added) => done.added += added,
+            Err(games::Error::Net(error @ net::Error::Stopped)) => return Err(error.into()),
             Err(error) => done.problems.push(format!("{}: {error}", source.name)),
         }
     }
@@ -131,18 +138,7 @@ pub fn install_database(
     id: &str,
     on_progress: Channel<f64>,
 ) -> Result<usize, Error> {
-    Ok(games(&app)?.install(id, by_percent(on_progress))?.added)
-}
-
-/// A large import has news thousands of times.
-fn by_percent(channel: Channel<f64>) -> impl FnMut(f64) {
-    let mut last = 0.0;
-    move |done| {
-        if done - last >= 0.01 {
-            last = done;
-            let _ = channel.send(done);
-        }
-    }
+    Ok(games(&app)?.install(id, progress(&app, "database", on_progress))?.added)
 }
 
 /// Lets the person pick a PGN file of any size and adds it as a database.
@@ -151,7 +147,7 @@ pub fn import_database(app: AppHandle, on_progress: Channel<f64>) -> Result<usiz
     let picked = app.dialog().file().add_filter("Chess games", &["pgn"]).blocking_pick_file();
     let Some(picked) = picked else { return Ok(0) };
     let path = picked.into_path().map_err(|_| Error::File)?;
-    Ok(games(&app)?.add_file(&path, by_percent(on_progress))?.added)
+    Ok(games(&app)?.add_file(&path, progress(&app, "database", on_progress))?.added)
 }
 
 #[tauri::command(async)]

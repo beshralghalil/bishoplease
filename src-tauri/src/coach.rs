@@ -14,7 +14,7 @@ use training::{
     Totals, Training,
 };
 
-use crate::{collection, config::Configuration, error::Error, people::People};
+use crate::{collection, config::Configuration, error::Error, people::People, tasks::progress};
 
 /// The PGN tag that makes a saved game a repertoire. Its value is the side.
 const TAG: &str = "Repertoire";
@@ -95,9 +95,7 @@ pub fn theme_puzzles(
 /// Returns the number of puzzles.
 #[tauri::command(async)]
 pub fn install_puzzles(app: AppHandle, on_progress: Channel<f64>) -> Result<usize, Error> {
-    Ok(store(&app)?.install_puzzles(|done| {
-        let _ = on_progress.send(done);
-    })?)
+    Ok(store(&app)?.install_puzzles(progress(&app, "puzzles", on_progress))?)
 }
 
 #[tauri::command(async)]

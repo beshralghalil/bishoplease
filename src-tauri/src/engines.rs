@@ -16,6 +16,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::{
     config::{Configuration, EngineEntry},
     error::Error,
+    tasks::progress,
     workspace::Workspace,
 };
 
@@ -188,13 +189,8 @@ fn translate_line(position: &Position, line: Line) -> AnalysisLine {
 /// Downloads an engine and makes it ready. It becomes the active one if there is none.
 #[tauri::command(async)]
 pub fn install_engine(app: AppHandle, id: &str, on_progress: Channel<f64>) -> Result<(), Error> {
-    let mut last = 0.0;
-    let program = engine::install(id, &engines_folder(&app)?, |done| {
-        if done - last >= 0.01 || done >= 1.0 {
-            last = done;
-            let _ = on_progress.send(done);
-        }
-    })?;
+    let progress = progress(&app, "engine", on_progress);
+    let program = engine::install(id, &engines_folder(&app)?, progress)?;
     add(&app, id.to_owned(), program)
 }
 

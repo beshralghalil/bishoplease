@@ -7,19 +7,24 @@
 
   interface Props {
     name: string;
+    /** Such as `GM`. */
+    title?: string;
+    rating?: string;
     side: Color;
     fen: string;
     time?: number;
   }
 
-  let { name, side, fen, time }: Props = $props();
+  let { name, title, rating, side, fen, time }: Props = $props();
 
   const taken = $derived(captured(fen, side));
   const enemy = $derived(side === 'white' ? 'black' : 'white');
 </script>
 
 <div class="strip">
+  {#if title}<b class="title">{title}</b>{/if}
   <span class="name">{name}</span>
+  {#if rating}<span class="muted numbers">({rating})</span>{/if}
   {#if settings.values.captured}
     <span class="captured" role="img" aria-label="{taken.pieces.length} pieces captured">
       {#each taken.pieces as piece, index (index)}
@@ -50,6 +55,14 @@
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .title {
+    padding: 0 5px;
+    font-size: 0.8125rem;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-radius: 4px;
   }
 
   .captured {

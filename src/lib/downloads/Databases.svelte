@@ -3,7 +3,9 @@
   import type { DatabaseOffer } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { showDay } from '../games/found';
   import { Lookup } from '../ui/lookup.svelte';
+  import { tasks } from '../ui/tasks.svelte';
   import Row from './Row.svelte';
 
   const desk = getDesk();
@@ -13,6 +15,12 @@
       title: 'Tournaments',
       about:
         'Games of masters from tournaments all over the world, collected by Lichess (CC BY-SA 4.0). About 25 MB and 100 MB on your disk for each month.',
+    },
+    {
+      id: 'twic',
+      title: 'The Week in Chess',
+      about:
+        'Tournament games of each week with ratings and titles, collected by Mark Crowther. Free for personal use. About 3 MB and 40 MB on your disk for each week.',
     },
     {
       id: 'elite',
@@ -26,16 +34,16 @@
 
   let removing = $state<number>();
 
-  /** The names Rust gives them. */
-  const titleOf = ({ collection, month }: DatabaseOffer) =>
-    `${collection === 'elite' ? 'Lichess Elite' : 'Tournaments'} ${month}`;
-  const isInstalled = (offer: DatabaseOffer) =>
-    collection.databases.some(({ name }) => name === titleOf(offer));
+  const isInstalled = ({ title }: DatabaseOffer) =>
+    collection.databases.some(({ name }) => name === title);
+  /** A month, or the day a week came out. */
+  const nameOf = ({ date }: DatabaseOffer) =>
+    date.length > 7 ? showDay(date) : MONTH.format(new Date(`${date}-15`));
   const isBusy = $derived(collection.adding !== undefined);
 
   function years(id: DatabaseOffer['collection']) {
     const offers = (found.answer ?? []).filter((offer) => offer.collection === id);
-    return Object.entries(Object.groupBy(offers, ({ month }) => month.slice(0, 4))).reverse();
+    return Object.entries(Object.groupBy(offers, ({ date }) => date.slice(0, 4))).reverse();
   }
 </script>
 
@@ -68,6 +76,10 @@
       Add your own PGN file
     </button>
   </div>
+  <p class="muted">
+    Any collection in PGN works, such as Lumbra's Gigabase or the ones on ajedrezdata.com. Download
+    and unpack it, then add the file. A million games need about 3 GB on your disk.
+  </p>
 </section>
 
 {#if found.problem}
@@ -81,25 +93,35 @@
       <p>{about}</p>
       {#each years(id) as [year, offers = []], index (year)}
         <details open={index === 0}>
-          <summary><b>{year}</b> <span class="muted">{offers.length} months</span></summary>
+          <summary>
+            <b>{year}</b>
+            <span class="muted">{offers.length} {id === 'twic' ? 'weeks' : 'months'}</span>
+          </summary>
           <ul class="months">
             {#each offers as offer (offer.id)}
-              {const name = $derived(MONTH.format(new Date(`${offer.month}-15`)))}
+              {const name = $derived(nameOf(offer))}
               <li>
                 <span>{name}</span>
                 <small class="muted numbers">
                   {offer.games ? `${offer.games.toLocaleString()} games` : ''}
                 </small>
-                {#if collection.adding?.title === titleOf(offer)}
-                  <span class="on">Adding…</span>
+                {#if collection.adding?.title === offer.title}
+                  <button
+                    type="button"
+                    aria-label="Cancel: {offer.title}"
+                    disabled={collection.adding.isStopping}
+                    onclick={() => tasks.stop('database')}
+                  >
+                    Cancel
+                  </button>
                 {:else if isInstalled(offer)}
                   <b class="on">Added</b>
                 {:else}
                   <button
                     type="button"
-                    aria-label="Add {title}, {name} {year}"
+                    aria-label="Add {title}, {name}{id === 'twic' ? '' : ` ${year}`}"
                     disabled={isBusy}
-                    onclick={() => collection.install(offer.id, titleOf(offer))}
+                    onclick={() => collection.install(offer.id, offer.title)}
                   >
                     Add
                   </button>

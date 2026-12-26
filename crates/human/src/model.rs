@@ -29,7 +29,10 @@ pub fn is_installed(folder: &Path) -> bool {
 }
 
 /// Downloads the model. `on_progress` gets the share that is done.
-pub fn install(folder: &Path, on_progress: impl FnMut(f64)) -> Result<(), Error> {
+pub fn install(
+    folder: &Path,
+    on_progress: impl FnMut(f64) -> Result<(), net::Error>,
+) -> Result<(), Error> {
     fs::create_dir_all(folder)?;
     let new = folder.join(format!("{FILE}.new"));
     let done = net::download(URL, Some(SHA256), &new, on_progress);
@@ -130,7 +133,7 @@ mod tests {
     #[ignore = "downloads 21 MB"]
     fn plays_like_people() {
         let folder = tempfile::tempdir().unwrap();
-        install(folder.path(), |_| {}).unwrap();
+        install(folder.path(), |_| Ok(())).unwrap();
         let human = Human::load(folder.path()).unwrap();
         let start = human.guess(&Position::default(), 1500).unwrap();
         assert_eq!((start.len(), start[0].uci.as_str()), (20, "e2e4"));

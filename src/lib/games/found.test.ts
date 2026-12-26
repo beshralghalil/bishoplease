@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Color, FoundGame, SavedGame } from '../api';
-import { matchesGame, outcomeOf, ratingTrends, showDay } from './found';
+import { matchesGame, outcomeOf, ratingTrends, showDay, titleOf } from './found';
 
 it('tells your result from your side', () => {
   expect(outcomeOf('1-0', 'white')).toBe('Won');
@@ -8,6 +8,12 @@ it('tells your result from your side', () => {
   expect(outcomeOf('1/2-1/2', 'black')).toBe('Draw');
   expect(outcomeOf('0-1', null)).toBe('0-1');
   expect(outcomeOf('*', 'white')).toBe('');
+});
+
+it('names the players with what is known about them', () => {
+  const players = { white: 'Ann', whiteElo: 2500, whiteTitle: 'GM', black: 'Bo' };
+  const game = { ...players, blackElo: null, blackTitle: null } as FoundGame;
+  expect(titleOf(game)).toBe('GM Ann (2500) – Bo');
 });
 
 it('shows dates as far as they are known', () => {

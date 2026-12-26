@@ -3,6 +3,7 @@ use std::{
     io::Read,
     ops::ControlFlow,
     path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
     time::Duration,
 };
 
@@ -21,7 +22,7 @@ const BATCH: usize = 5_000;
 const TOLD: usize = 20;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
-const STEPS: [&str; 3] = [
+const STEPS: [&str; 4] = [
     "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
@@ -99,7 +100,20 @@ const STEPS: [&str; 3] = [
         SELECT sources.id FROM sources JOIN people ON people.id = person WHERE active
     );
     ",
+    "
+    ALTER TABLE games ADD COLUMN white_title TEXT;
+    ALTER TABLE games ADD COLUMN black_title TEXT;
+    ",
 ];
+
+/// An import only knows how to go on or stop, so the reason is kept beside it.
+pub(crate) fn go_on(
+    told: Result<(), net::Error>,
+    stopped: &mut Option<net::Error>,
+) -> ControlFlow<()> {
+    *stopped = told.err();
+    if stopped.is_some() { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+}
 
 /// Where games come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -184,9 +198,7 @@ impl Games {
 
     pub(crate) fn connect(&self) -> Result<Connection, Error> {
         std::fs::create_dir_all(self.folder())?;
-        let mut connection = Connection::open(&self.path)?;
-        connection.busy_timeout(Duration::from_secs(30))?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
+        let mut connection = open(&self.path)?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
         connection.pragma_update(None, "cache_size", -64_000)?;
@@ -329,7 +341,7 @@ impl Games {
     }
 
     pub fn game(&self, id: i64) -> Result<StoredGame, Error> {
-        let sql = "SELECT white, black, white_elo, black_elo, event, played, result, opening, link,
+        let sql = "SELECT white, black, white_elo, black_elo, white_title, black_title, event, played, result, opening, link,
                    fen, moves, saved, control, clocks
                    FROM games WHERE id = ?";
         let game = self.connect()?.query_row(sql, [id], |row| {
@@ -354,6 +366,17 @@ fn version(connection: &Connection) -> rusqlite::Result<usize> {
     connection.query_row("PRAGMA user_version", [], |row| row.get(0))
 }
 
+/// Several connections can read while one writes.
+pub(crate) fn open(path: &Path) -> Result<Connection, rusqlite::Error> {
+    /// SQLite does not wait for others while it changes the mode of a new file.
+    static OPENING: Mutex<()> = Mutex::new(());
+    let _turn = OPENING.lock().unwrap_or_else(PoisonError::into_inner);
+    let connection = Connection::open(path)?;
+    connection.busy_timeout(Duration::from_secs(30))?;
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    Ok(connection)
+}
+
 fn add(
     change: &Transaction<'_>,
     source: i64,
@@ -362,8 +385,8 @@ fn add(
 ) -> Result<usize, Error> {
     let mut insert = change.prepare_cached(
         "INSERT OR IGNORE INTO games (source, link, white, black, white_elo, black_elo, event,
-         played, result, speed, opening, family, you, fen, moves, control, clocks)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         played, result, speed, opening, family, you, fen, moves, control, clocks, white_title, black_title)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )?;
     let mut time = change.prepare_cached(
         "UPDATE games SET control = ?, clocks = ? WHERE source = ? AND link = ? AND clocks IS NULL",
@@ -400,6 +423,8 @@ fn add(
             record.moves.join(" "),
             control,
             clocks,
+            title(record, "WhiteTitle"),
+            title(record, "BlackTitle"),
         ])?;
         if new == 0 {
             if clocks.is_some() {
@@ -426,6 +451,13 @@ fn add(
         insert.execute(params![key, game, ply, san])?;
     }
     Ok(added)
+}
+
+/// `GM`, `WIM` and so on. Some files write anything there.
+fn title<'a>(record: &'a Record, tag: &str) -> Option<&'a str> {
+    record
+        .tag(tag)
+        .filter(|title| title.len() <= 3 && title.bytes().all(|b| b.is_ascii_uppercase()))
 }
 
 /// The address of the game. Without one, the same game can be added twice.
@@ -511,6 +543,8 @@ fn to_pgn(row: &Row<'_>) -> rusqlite::Result<String> {
     tag("Result", text("result")?);
     tag("WhiteElo", number("white_elo")?);
     tag("BlackElo", number("black_elo")?);
+    tag("WhiteTitle", text("white_title")?);
+    tag("BlackTitle", text("black_title")?);
     tag("Opening", text("opening")?);
     tag("TimeControl", text("control")?);
     tag("FEN", text("fen")?);
@@ -537,6 +571,8 @@ pub(crate) mod tests {
 [UTCDate \"2026.12.24\"]
 [UTCTime \"11:41:27\"]
 [WhiteElo \"1500\"]
+[WhiteTitle \"WGM\"]
+[BlackTitle \"Boss of all\"]
 [BlackElo \"1600\"]
 [TimeControl \"180+2\"]
 [Opening \"Sicilian Defense: Old Sicilian\"]
@@ -585,12 +621,28 @@ pub(crate) mod tests {
         let (_folder, games, _) = games();
         let old = "DROP VIEW own; ALTER TABLE sources DROP COLUMN person; DROP TABLE people;
                    ALTER TABLE games DROP COLUMN control; ALTER TABLE games DROP COLUMN clocks;
-                   DROP TABLE slips; DROP TABLE reviews; PRAGMA user_version = 1;";
+                   DROP TABLE slips; DROP TABLE reviews;
+                   ALTER TABLE games DROP COLUMN white_title; ALTER TABLE games DROP COLUMN black_title;
+                   PRAGMA user_version = 1;";
         games.connect().unwrap().execute_batch(old).unwrap();
         assert_eq!(games.patterns().unwrap().waiting, 2);
         let person = Person { id: 1, name: "bob".into(), active: true };
         assert_eq!(games.people().unwrap(), [person]);
         assert_eq!(games.sources().unwrap()[0].games, 2);
+    }
+
+    #[test]
+    fn a_new_file_can_be_opened_many_times_at_once() {
+        for _ in 0..20 {
+            let folder = tempfile::tempdir().unwrap();
+            let games = Games::new(folder.path().join("games.db"));
+            std::thread::scope(|scope| {
+                let opened: Vec<_> = (0..8).map(|_| scope.spawn(|| games.sources())).collect();
+                for sources in opened {
+                    assert_eq!(sources.join().unwrap().unwrap(), []);
+                }
+            });
+        }
     }
 
     #[test]
@@ -612,6 +664,9 @@ pub(crate) mod tests {
         let read = chess::read_games(&stored.pgn, 1).unwrap().remove(0);
         assert_eq!(read.game().header("Black"), Some("Cy \"C\""));
         assert_eq!(read.game().header("Date"), Some("2026.12.25"));
+        let titled = chess::read_games(&games.game(1).unwrap().pgn, 1).unwrap().remove(0);
+        assert_eq!(titled.game().header("WhiteTitle"), Some("WGM"));
+        assert_eq!(titled.game().header("BlackTitle"), None);
         assert_eq!(read.game().nodes().count(), 6);
         games.set_saved(2, "Mine").unwrap();
         games.rename_saved("Mine", "Folder/Mine").unwrap();
