@@ -8,6 +8,7 @@
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
   import IconButton from '../ui/IconButton.svelte';
+  import GameTitle from './GameTitle.svelte';
   import { themeNames } from './themes';
 
   const desk = getDesk();
@@ -48,12 +49,20 @@
   {#if state === 'done'}
     <section class="panel end">
       <h2>
-        {trainer.solved} of {trainer.solved + trainer.failed} right the first time
+        {#if trainer.solved + trainer.failed}
+          {trainer.solved} of {trainer.solved + trainer.failed} right the first time
+        {:else}
+          All skipped
+        {/if}
       </h2>
       <p>
-        {trainer.failed
-          ? 'The ones you missed come back soon.'
-          : 'They come back just before you would forget them.'}
+        {#if trainer.failed}
+          The ones you missed come back soon.
+        {:else if trainer.solved}
+          They come back just before you would forget them.
+        {:else}
+          They wait for another time.
+        {/if}
       </p>
       <button
         type="button"
@@ -71,6 +80,7 @@
           {node}
           position={trainer.position}
           {orientation}
+          isWrong={state === 'wrong'}
           movable={trainer.canMove ? side : undefined}
           arrows={[]}
           onmove={(uci) => trainer.try(uci)}
@@ -95,8 +105,8 @@
         <h2>{exercise.mistake ? 'Your mistake' : `${sideName} to move`}</h2>
         {#if exercise.mistake}
           <p>
-            In {exercise.title}, you played <b>{san(exercise.mistake.san)}</b>. Find something
-            better.
+            In <GameTitle title={exercise.title} />, you played
+            <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
           </p>
         {:else if exercise.kind === 'opening'}
           <p>
@@ -118,7 +128,7 @@
           {#if state === 'checking'}
             Checking…
           {:else if state === 'wrong'}
-            {san(tried?.san)} is not it. Try again.
+            {san(tried?.san)} is not it.
           {:else if state === 'shown'}
             {san(last?.san)} was the move.
           {:else if tried}
@@ -169,13 +179,19 @@
               Go on
             </button>
           {:else}
+            {#if state === 'wrong'}
+              <button type="button" class="primary" onclick={trainer.retry} {@attach focus}>
+                Retry
+              </button>
+            {/if}
             <button
               type="button"
-              disabled={!step || !trainer.canMove}
+              disabled={!step || !(trainer.canMove || state === 'wrong')}
               onclick={() => trainer.giveUp()}
             >
               Show the move
             </button>
+            <button type="button" onclick={trainer.skip}>Skip</button>
           {/if}
         </div>
       </section>
@@ -227,6 +243,10 @@
   .answer {
     min-height: 2.9em;
     font-weight: 600;
+  }
+
+  .move {
+    color: var(--danger);
   }
 
   .wrong {

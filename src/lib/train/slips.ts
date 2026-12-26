@@ -83,3 +83,10 @@ export function looseNode(played: Played, id: number): MoveNode {
 }
 
 export const isYourTurn = (fen: string, side: Color) => turnOf(fen) === side;
+
+/** Takes apart what Rust calls a game: `Ann vs Bob, 2026-12-24`. */
+export function readTitle(title: string) {
+  const [, players = title, played = ''] = /^(.*), ([\d-]*)$/.exec(title) ?? [];
+  const [white = '', ...black] = players.split(' vs ');
+  return { white, black: black.join(' vs '), played };
+}

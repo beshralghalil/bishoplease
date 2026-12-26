@@ -7,7 +7,7 @@ import { notices } from '../ui/notices.svelte';
 import { isYourTurn, looseNode } from './slips';
 
 /**
- * `watch`: the other side moves. `wrong`: try again. `shown`: you were told the move.
+ * `watch`: the other side moves. `wrong`: the move stays until you retry. `shown`: you were told the move.
  * `solved`: the end of an exercise.
  */
 type State = 'watch' | 'try' | 'checking' | 'wrong' | 'shown' | 'solved' | 'done';
@@ -39,6 +39,8 @@ export class Trainer {
   tried = $state.raw<Played>();
   node = $state.raw<MoveNode>();
   position = $state.raw<NodeState>();
+  /** Where the wrong move was played. */
+  #before: { node: MoveNode; position: NodeState } | undefined;
   /** The ones that come again. Their answers no longer count. */
   #again = new Set<number>();
   /** You got something wrong in this exercise, or were told a move. */
@@ -49,7 +51,7 @@ export class Trainer {
 
   readonly exercise = $derived<Exercise | undefined>(this.exercises[this.at]);
   readonly step = $derived<Step | undefined>(this.exercise?.steps[this.ply]);
-  readonly canMove = $derived(this.state === 'try' || this.state === 'wrong');
+  readonly canMove = $derived(this.state === 'try');
   /** Unknown when there are always more. */
   readonly total = $derived(this.#more ? undefined : this.exercises.length);
   readonly isLast = $derived(this.at + 1 === this.total);
@@ -85,8 +87,8 @@ export class Trainer {
 
   /** `text` can be a move from the board or a typed one. */
   async try(text: string) {
-    const { exercise, step, node } = this;
-    if (!exercise || !step || !node || !this.canMove) return;
+    const { exercise, step, node, position } = this;
+    if (!exercise || !step || !node || !position || !this.canMove) return;
     const run = this.#run;
     this.state = 'checking';
     const answer = await notices.attempt(async () => {
@@ -97,7 +99,7 @@ export class Trainer {
     if (!answer) {
       this.state = 'try';
       // The board still shows the piece where it was dropped.
-      if (this.position) this.position = { ...this.position };
+      this.position = { ...position };
       return;
     }
     const { played, isRight } = answer;
@@ -109,14 +111,30 @@ export class Trainer {
       return isEnd ? this.#finish(played) : this.#goOn();
     }
     this.#fail(step);
+    this.#before = { node, position };
+    this.#show(played);
     this.state = 'wrong';
-    if (this.position) this.position = { ...this.position };
   }
+
+  retry = () => {
+    if (this.state !== 'wrong' || !this.#before) return;
+    const { node, position } = this.#before;
+    this.node = node;
+    this.position = position;
+    this.tried = undefined;
+    this.state = 'try';
+  };
+
+  /** Goes on without an answer. It says nothing about what you know, so nothing is graded. */
+  skip = () => {
+    if (this.hasFailed && !this.#again.has(this.at)) this.failed += 1;
+    return this.next();
+  };
 
   /** Plays the move for you. */
   async giveUp() {
     const { step } = this;
-    if (!step || !this.canMove) return;
+    if (!step || !(this.canMove || this.state === 'wrong')) return;
     this.tried = undefined;
     this.#fail(step);
     this.#show(step);

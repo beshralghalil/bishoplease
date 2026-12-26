@@ -9,9 +9,9 @@
   import { notices } from './ui/notices.svelte';
 
   const desk = getDesk();
-  const { study, game } = desk;
+  const { study } = desk;
   const { values } = $derived(settings);
-  const isFree = $derived(!game.isPlaying && !desk.replay.isOn);
+  const isFree = $derived(!desk.replay.isOn);
   const isSimple = $derived(values.view === 'simple');
   /** Without the folder. */
   const title = $derived(study.name?.split('/').at(-1) ?? '');
@@ -50,7 +50,7 @@
       {desk.isCollected ? `${desk.nameOf('white')} – ${desk.nameOf('black')}` : 'New analysis'}
     </span>
   {/if}
-  {#if !game.isOpen}<GamePicker />{/if}
+  <GamePicker />
   <IconButton
     icon="undo"
     label="Undo"

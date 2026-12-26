@@ -106,18 +106,26 @@
   }
 </script>
 
+{#snippet player(side: Color, fen: string)}
+  <PlayerStrip
+    name={desk.nameOf(side)}
+    {...desk.standingOf(side)}
+    {side}
+    {fen}
+    time={game.isOpen ? game.time?.[side] : undefined}
+  />
+{/snippet}
+
 <div class="desk">
-  <TopBar />
+  {#if !game.isOpen}<TopBar />{/if}
 
   {#if node && shown}
-    <main style:--board-size={values.boardSize / 100}>
+    <main
+      class={{ game: game.isOpen, roomy: isSimple }}
+      style:--board-size={values.boardSize / 100}
+    >
       <div class="board">
-        <PlayerStrip
-          name={desk.nameOf(top)}
-          side={top}
-          fen={shown.fen}
-          time={game.isOpen ? game.time?.[top] : undefined}
-        />
+        {@render player(top, shown.fen)}
         <div class={['play', { side: isSideLine || demo.isOn }]}>
           {#if hasEvalBar}<EvalBar score={study.scoreOf(node)} {chances} {orientation} />{/if}
           <Board
@@ -128,16 +136,12 @@
             premoves={game.isPlaying && values.premoves}
             {arrows}
             {label}
+            isWrong={replay.isOn && replay.state === 'wrong'}
             onmove={play}
             ondraw={(shapes) => shown === node && isFree && study.annotate(node.id, { shapes })}
           />
         </div>
-        <PlayerStrip
-          name={desk.nameOf(orientation)}
-          side={orientation}
-          fen={shown.fen}
-          time={game.isOpen ? game.time?.[orientation] : undefined}
-        />
+        {@render player(orientation, shown.fen)}
         {#if demo.isOn}
           <div class="controls" role="group" aria-label={demo.title}>
             <IconButton icon="back" label="Back" onclick={() => demo.step(-1)} />
@@ -266,13 +270,28 @@
 
   main {
     /* The board is as large as the height allows, but leaves room for the map. */
-    --board: round(down, min(100dvh - 190px, 41vw) * var(--board-size), 8px);
+    --board: round(down, min(100dvh - var(--rest), var(--share)) * var(--board-size), 8px);
+    --rest: 190px;
+    --share: 41vw;
     display: grid;
     flex: 1;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 16px;
     min-height: 0;
     padding: 0 16px 16px;
+  }
+
+  /* No map beside the board. */
+  .roomy {
+    --share: 56vw;
+  }
+
+  .game {
+    --rest: 160px;
+    --share: 56vw;
+    grid-template-columns: auto minmax(0, 640px);
+    justify-content: center;
+    padding-top: 16px;
   }
 
   .board {
@@ -339,13 +358,12 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-width: 460px;
     min-height: 0;
   }
 
   @media (max-width: 1160px) {
     main {
-      --board: round(down, min(100dvh - 190px, 52vw) * var(--board-size), 8px);
+      --share: 52vw;
     }
   }
 

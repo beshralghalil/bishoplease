@@ -7,6 +7,7 @@
   import type { Color, MoveNode, NodeState, Shape } from '../api';
   import { turnOf } from '../moves/notation';
   import Badge from '../review/Badge.svelte';
+  import Icon from '../ui/Icon.svelte';
   import type { Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import './board.css';
@@ -24,6 +25,8 @@
     arrows: Shape[];
     /** How good the last move was, shown on its square. */
     label?: Label;
+    /** Marks the last move in red. */
+    isWrong?: boolean;
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
   }
@@ -36,6 +39,7 @@
     premoves = false,
     arrows,
     label,
+    isWrong = false,
     onmove,
     ondraw,
   }: Props = $props();
@@ -148,9 +152,17 @@
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
 
-<div class="frame">
+<div class={['frame', { wrong: isWrong }]}>
   <div class="board" {@attach chessground}></div>
-  {#if label && node.uci}
+  {#if isWrong && node.uci}
+    <div
+      class="label cross"
+      style:left="{(target.file + 1) * 12.5}%"
+      style:top="{target.row * 12.5}%"
+    >
+      <Icon name="close" />
+    </div>
+  {:else if label && node.uci}
     <div class="label" style:left="{(target.file + 1) * 12.5}%" style:top="{target.row * 12.5}%">
       <Badge {label} />
     </div>
@@ -205,6 +217,17 @@
       0 0 0 1.5px #ffffff,
       0 2px 5px rgb(0 0 0 / 45%);
     translate: -50% -50%;
+  }
+
+  .wrong :global(square.last-move) {
+    background: color-mix(in srgb, var(--blunder) 60%, transparent);
+  }
+
+  .cross {
+    display: grid;
+    place-items: center;
+    color: var(--on-quality);
+    background: var(--blunder);
   }
 
   .cancel,

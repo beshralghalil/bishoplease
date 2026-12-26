@@ -9,6 +9,7 @@
   import GameList from '../games/GameList.svelte';
   import { showSan, turnOf } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
+  import GameTitle from '../train/GameTitle.svelte';
   import { reviewer } from '../train/reviewer.svelte';
   import { Lookup } from '../ui/lookup.svelte';
 
@@ -76,7 +77,9 @@
     <h2>Find them in all your games</h2>
     {#if reviewer.current}
       {const { title, left, done } = $derived(reviewer.current)}
-      <p>Looking at {title}. {left.toLocaleString()} to go. You can do something else.</p>
+      <p>
+        Looking at <GameTitle {title} />. {left.toLocaleString()} to go. You can do something else.
+      </p>
       <progress value={done} aria-label="This game"></progress>
     {:else if waiting}
       <p>

@@ -8,6 +8,7 @@
   const { mistake, state, tried } = $derived(replay);
   const san = (text = '') => showSan(text, settings.values.notation === 'symbols');
   const side = $derived(replay.color === 'white' ? 'White' : 'Black');
+  const focus = (button: HTMLElement) => button.focus();
   const isLast = $derived(replay.at === replay.mistakes.length - 1);
 </script>
 
@@ -30,7 +31,7 @@
       {#if state === 'checking'}
         Checking…
       {:else if state === 'wrong' && tried}
-        {san(tried.san)} gives away {Math.round(tried.drop)}% of the winning chances. Try again.
+        {san(tried.san)} gives away {Math.round(tried.drop)}% of the winning chances.
       {:else if state === 'solved' && tried}
         {tried.san === mistake.verdict?.best
           ? `${san(tried.san)} is the best move.`
@@ -45,6 +46,11 @@
           {isLast ? 'Finish' : 'Next mistake'}
         </button>
       {:else}
+        {#if state === 'wrong'}
+          <button type="button" class="primary" onclick={replay.retry} {@attach focus}>
+            Retry
+          </button>
+        {/if}
         <button type="button" onclick={() => replay.giveUp()}>Show the move</button>
         <button type="button" onclick={replay.next}>Skip</button>
       {/if}

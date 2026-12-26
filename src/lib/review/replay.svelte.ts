@@ -20,13 +20,13 @@ export class Replay {
   readonly #study: Study;
 
   readonly mistake = $derived(this.mistakes[this.at]);
-  /** Shows a better move after you found one or gave up. */
+  /** The move you tried, right or wrong. */
   readonly node = $derived.by((): MoveNode | undefined => {
     const from = this.#study.current;
-    if (this.state === 'solved' && from && this.tried)
+    if ((this.state === 'solved' || this.state === 'wrong') && from && this.tried)
       return { ...from, ...this.tried, shapes: [] };
   });
-  readonly canMove = $derived(this.isOn && (this.state === 'try' || this.state === 'wrong'));
+  readonly canMove = $derived(this.isOn && this.state === 'try');
 
   constructor(study: Study) {
     this.#study = study;
@@ -72,6 +72,10 @@ export class Replay {
     // The board still shows the piece where it was dropped.
     this.#study.refresh();
   }
+
+  retry = () => {
+    if (this.state === 'wrong') this.state = 'try';
+  };
 
   giveUp() {
     this.state = 'shown';

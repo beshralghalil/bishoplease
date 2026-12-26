@@ -3,7 +3,7 @@ import type { Eval, Exercise } from '../api';
 import { DEFAULTS } from '../settings/definitions';
 import rust from '../../../crates/training/src/puzzles.rs?raw';
 import { describe as describeDay, planFor, streak } from './plan';
-import { looseNode, phaseOf, reasonOf, reviewOf } from './slips';
+import { looseNode, phaseOf, readTitle, reasonOf, reviewOf } from './slips';
 import { THEMES } from './themes';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -89,4 +89,13 @@ it('counts days in a row, and today is not lost yet', () => {
   expect(['x.xx', 'x.xx.', 'xx', '....', 'x..', ''].map((text) => streak(days(text)))).toEqual([
     2, 2, 2, 0, 0, 0,
   ]);
+});
+
+it('takes the name of a game apart', () => {
+  expect(readTitle('Ann vs Bob, 2026-12-24')).toEqual({
+    white: 'Ann',
+    black: 'Bob',
+    played: '2026-12-24',
+  });
+  expect(readTitle('Li, Wei vs Bo, ')).toEqual({ white: 'Li, Wei', black: 'Bo', played: '' });
 });

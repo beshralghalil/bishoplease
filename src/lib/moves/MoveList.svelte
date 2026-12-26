@@ -129,14 +129,14 @@
 
   li {
     display: grid;
-    grid-template-columns: 2.9rem 1fr 1fr;
+    grid-template-columns: 2.9rem repeat(2, minmax(0, 9rem));
     align-items: center;
-    min-height: 34px;
+    min-height: 32px;
     padding-right: 8px;
   }
 
   .timed li {
-    grid-template-columns: 2.9rem 1fr 1fr minmax(72px, 0.85fr);
+    grid-template-columns: 2.9rem repeat(2, minmax(0, 9rem)) minmax(72px, 1fr);
   }
 
   li:nth-child(even) {
@@ -156,7 +156,8 @@
     display: flex;
     gap: 6px;
     align-items: center;
-    justify-content: space-between;
+    justify-self: start;
+    max-width: 100%;
     margin-right: 6px;
     padding: 3px 8px;
     font-weight: 600;

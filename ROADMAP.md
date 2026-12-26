@@ -43,6 +43,9 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Compare two lines side by side
 - [ ] Your own clock settings for bot games
 - [ ] Explanations in plain language
+- [ ] More kinds of puzzles, such as puzzle rush
+- [ ] Analysis on a cloud engine
+- [ ] A smoother board on fast screens
 
 ## Later
 
