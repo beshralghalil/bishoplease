@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Eval, MoveNode } from '../api';
-import { buildReport, judge, moveAccuracy, type Earlier } from './judge';
+import { buildReport, judge, knownDrop, moveAccuracy, type Earlier } from './judge';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -17,6 +17,7 @@ const says = (value: number, best = '', depth = 20, second?: number): Eval => ({
   moves: best ? [best] : [],
   san: best ? [best.toUpperCase()] : [],
   second: second === undefined ? null : { kind: 'centipawns', value: second },
+  others: [],
 });
 
 it('labels a move by the winning chances it gives away', () => {
@@ -107,4 +108,20 @@ it('rates moves like Lichess', () => {
   expect(moveAccuracy(0)).toBe(100);
   expect(moveAccuracy(10)).toBeCloseTo(64.6, 0);
   expect(moveAccuracy(100)).toBe(0);
+});
+
+it('knows from the best moves what another one gives away', () => {
+  const line = (uci: string, value: number) => ({ uci, score: says(value).score });
+  const close = { ...says(100, 'e2e4'), others: [line('d2d4', 90), line('a2a4', -200)] };
+  const drop = (uci: string, before: Eval, san = 'x') => knownDrop(move(1, san, uci), before);
+  expect(drop('e2e4', close)).toEqual({ drop: 0, atLeast: false });
+  expect(drop('d2d4', close)?.drop).toBeLessThan(2);
+  expect(drop('a2a4', close)).toMatchObject({ atLeast: false });
+  // Worse than the third, which is already bad.
+  expect(drop('h2h4', close)).toMatchObject({ drop: drop('a2a4', close)!.drop, atLeast: true });
+  expect(drop('h2h4', close, 'Qh7#')?.drop).toBe(0);
+  // The third is still good, so the fourth may be too.
+  const open = { ...close, others: [line('d2d4', 90), line('c2c4', 85)] };
+  expect(drop('h2h4', open)).toBeUndefined();
+  expect(drop('h2h4', says(100, 'e2e4'))).toBeUndefined();
 });

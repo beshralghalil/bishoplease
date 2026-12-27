@@ -1,6 +1,6 @@
 //! What the engine found in your games, one after the other, and what they have in common.
 
-use chess::{Document, Eval, Played, Position, ROOT, Score};
+use chess::{Candidate, Document, Eval, Played, Position, ROOT, Score};
 use rusqlite::{OptionalExtension, ToSql, params, types::Assign};
 use serde::{Deserialize, Serialize};
 
@@ -100,17 +100,21 @@ pub struct Judged {
     pub moves: Vec<String>,
     #[serde(rename = "n", default)]
     pub second: Option<Score>,
+    /// Missing in answers from before they were kept.
+    #[serde(rename = "o", default)]
+    pub others: Option<Vec<Candidate>>,
 }
 
 impl Judged {
     pub(crate) fn new(position: &Position, eval: &Eval) -> Self {
-        let Eval { score, depth, moves, second, .. } = eval.clone();
-        Self { fen: position.fen(), score, depth, moves, second }
+        let Eval { score, depth, moves, second, others, .. } = eval.clone();
+        Self { fen: position.fen(), score, depth, moves, second, others: Some(others) }
     }
 
     pub(crate) fn eval(self, position: &Position) -> Eval {
-        let Self { score, depth, moves, second, .. } = self;
-        Eval { second, ..Eval::new(position, score, depth, moves) }
+        let Self { score, depth, moves, second, others, .. } = self;
+        let others = others.unwrap_or_default();
+        Eval { second, others, ..Eval::new(position, score, depth, moves) }
     }
 }
 
@@ -355,7 +359,7 @@ mod tests {
     fn judged() -> Judged {
         let score = Score::Centipawns(20);
         let (fen, moves) = (Position::default().fen(), vec!["e2e4".into()]);
-        Judged { fen, score, depth: 12, moves, second: Some(Score::Centipawns(18)) }
+        Judged { fen, score, depth: 12, moves, second: Some(Score::Centipawns(18)), others: None }
     }
 
     fn review(slips: Vec<Slip>) -> Review {

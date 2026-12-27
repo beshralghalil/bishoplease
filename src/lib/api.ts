@@ -31,6 +31,14 @@ export interface Eval {
   san: string[];
   /** The score of the second-best move, if the engine looked. */
   second: Score | null;
+  /** The next best moves, the best first. Empty if nobody kept them. */
+  others: Candidate[];
+}
+
+/** A move worth thinking about, as UCI. */
+export interface Candidate {
+  uci: string;
+  score: Score;
 }
 
 /** A move and the position it leads to. */
@@ -63,6 +71,8 @@ export interface GameView {
   game: {
     headers: Record<string, string>;
     nodes: MoveNode[];
+    /** Why the game is over at the end of its main line, if the rules say so. */
+    ending: Ending | null;
     canUndo: boolean;
     canRedo: boolean;
   };
@@ -341,6 +351,7 @@ export interface Mistake {
   best: string;
   score: Score;
   depth: number;
+  others: Candidate[];
   game: number;
   title: string;
 }

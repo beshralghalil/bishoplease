@@ -8,7 +8,7 @@ import { Course } from './learn/course.svelte';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
-import { isBlunt } from './review/judge';
+import { isBlunt, type Reviewed } from './review/judge';
 import { Replay } from './review/replay.svelte';
 import { Review } from './review/review.svelte';
 import { settings } from './settings/settings.svelte';
@@ -286,6 +286,11 @@ export class Desk {
       ({ color: mover, verdict }) => mover === color && verdict && isBlunt(verdict.label),
     );
     if (!mistakes.length) return notices.tell('No mistakes to replay in this game.');
+    this.retry(mistakes, color);
+  }
+
+  /** Lets you find a better move. */
+  retry(mistakes: Reviewed[], color: Color) {
     this.demo.stop();
     this.replay.start(mistakes, color);
   }

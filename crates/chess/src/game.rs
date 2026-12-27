@@ -135,6 +135,15 @@ impl Game {
         Ok(())
     }
 
+    /// The end of the main line.
+    pub fn last(&self) -> NodeId {
+        let mut last = ROOT;
+        while let Some(&child) = self.nodes.get(&last).and_then(|node| node.children.first()) {
+            last = child;
+        }
+        last
+    }
+
     /// Why the game is over at this move, if it is.
     pub fn ending(&self, id: NodeId) -> Result<Option<&'static str>, Error> {
         let node = self.node(id)?;

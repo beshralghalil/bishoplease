@@ -4,6 +4,7 @@
   import { moveNumber } from '../moves/notation';
   import San from '../moves/San.svelte';
   import { settings } from '../settings/settings.svelte';
+  import { describeResult } from '../play/endings';
   import Badge from './Badge.svelte';
   import Graph from './Graph.svelte';
   import { ALL_LABELS, isBlunt, LABELS } from './judge';
@@ -14,6 +15,7 @@
   const SIDES: Color[] = ['white', 'black'];
 
   const seconds = $derived(Math.ceil((study.nodes.size * settings.values.reportTime) / 1000));
+  const result = $derived(describeResult(study.headers, study.ending));
   const percent = (value: number | undefined) => (value === undefined ? '–' : value.toFixed(1));
   const mistakes = (color: Color) =>
     report.moments.filter(
@@ -39,6 +41,7 @@
     {@render graph(progress.total)}
     <button type="button" onclick={() => review.stop()}>Stop</button>
   {:else if review.isComplete}
+    {#if result}<p><b>{result}</b></p>{/if}
     {@render graph(report.moves.length)}
     <table class="numbers">
       <thead>

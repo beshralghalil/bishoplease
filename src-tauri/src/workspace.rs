@@ -170,13 +170,16 @@ pub fn open_collected(
 
 fn find_collected(app: &AppHandle, library: &Library, id: i64) -> Result<Open, Error> {
     let stored = collection::games(app)?.game(id)?;
+    let game = chess::read_games(&stored.pgn, 1)?.into_iter().next();
+    let game = game.ok_or(chess::Error::NoGame)?;
     let copy = stored.saved.and_then(|name| Some((library.open(&name).ok()?, name)));
     let (mut document, name) = match copy {
-        Some((document, name)) => (document, Some(name)),
-        None => {
-            let game = chess::read_games(&stored.pgn, 1)?.into_iter().next();
-            (game.ok_or(chess::Error::NoGame)?, None)
+        Some((mut document, name)) => {
+            // The copy may be older than what is known about the game now.
+            document.add_missing_headers(game.game());
+            (document, Some(name))
         }
+        None => (game, None),
     };
     // Reviewed before, so the report is ready.
     let fens: Vec<_> = document.game().nodes().map(|node| node.played.fen.clone()).collect();

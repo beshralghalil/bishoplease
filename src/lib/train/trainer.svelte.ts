@@ -1,7 +1,7 @@
 import * as api from '../api';
-import type { Eval, Exercise, MoveNode, NodeState, Played, Step } from '../api';
+import type { Eval, Exercise, Mistake, MoveNode, NodeState, Played, Step } from '../api';
 import { playSound } from '../board/sound';
-import { judge, LIMITS } from '../review/judge';
+import { judge, knownDrop, LIMITS } from '../review/judge';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
 import { isYourTurn, looseNode } from './slips';
@@ -39,7 +39,10 @@ export class Trainer {
   tried = $state.raw<Played>();
   node = $state.raw<MoveNode>();
   position = $state.raw<NodeState>();
-  /** Where the wrong move was played. */
+  #isReading = false;
+  /** What the engine says about the position of a mistake, with the next best moves. */
+  #known: Promise<Eval> | undefined;
+  /** Where the last move was tried. */
   #before: { node: MoveNode; position: NodeState } | undefined;
   /** The ones that come again. Their answers no longer count. */
   #again = new Set<number>();
@@ -88,39 +91,41 @@ export class Trainer {
   /** `text` can be a move from the board or a typed one. */
   async try(text: string) {
     const { exercise, step, node, position } = this;
-    if (!exercise || !step || !node || !position || !this.canMove) return;
+    if (!exercise || !step || !node || !position || !this.canMove || this.#isReading) return;
     const run = this.#run;
-    this.state = 'checking';
-    const answer = await notices.attempt(async () => {
-      const played = await api.tryMove(node.fen, text);
-      return { played, isRight: await this.#isRight(exercise, step, node, played) };
-    });
-    if (run !== this.#run) return;
-    if (!answer) {
-      this.state = 'try';
-      // The board still shows the piece where it was dropped.
-      this.position = { ...position };
-      return;
-    }
-    const { played, isRight } = answer;
-    this.tried = played.uci === step.uci ? undefined : played;
-    if (isRight) {
-      if (step.key) this.#grade(step.key, true);
-      // Any mate or good move ends it. In an opening the line goes on with its own move.
-      const isEnd = exercise.kind !== 'opening' && played.uci !== step.uci;
-      return isEnd ? this.#finish(played) : this.#goOn();
-    }
-    this.#fail(step);
+    this.#isReading = true;
+    const played = await notices.attempt(() => api.tryMove(node.fen, text));
+    this.#isReading = false;
+    if (run !== this.#run || !this.canMove) return;
     this.#before = { node, position };
+    // The board still shows the piece where it was dropped.
+    if (!played) return this.retry();
+    const isExpected = played.uci === step.uci;
+    const isOther = step.others.includes(played.uci);
+    this.tried = isExpected ? undefined : played;
+    if (isExpected || isOther) {
+      if (step.key) this.#grade(step.key, true);
+      // An opening goes on with its own move.
+      this.#show(step);
+      this.ply += 1;
+      return this.#play(run);
+    }
     this.#show(played);
+    this.state = 'checking';
+    const isRight = await notices.attempt(() => this.#isRight(exercise, step, node, played));
+    if (run !== this.#run) return;
+    if (isRight === undefined) return this.retry();
+    // Any mate or good move ends it.
+    if (isRight) return this.#finish();
+    this.#fail(step);
     this.state = 'wrong';
   }
 
   retry = () => {
-    if (this.state !== 'wrong' || !this.#before) return;
+    if (!this.#before) return;
     const { node, position } = this.#before;
     this.node = node;
-    this.position = position;
+    this.position = { ...position };
     this.tried = undefined;
     this.state = 'try';
   };
@@ -157,17 +162,11 @@ export class Trainer {
       return;
     }
     this.state = 'watch';
+    this.#before = undefined;
+    this.#known = exercise.mistake ? this.#look(exercise.mistake) : undefined;
     const { fen } = exercise;
     this.#show({ san: '', uci: '', fen, sacrifice: false, opening: null });
     await this.#play(run);
-  }
-
-  /** Your move was right. */
-  async #goOn() {
-    if (!this.step) return;
-    this.#show(this.step);
-    this.ply += 1;
-    await this.#play(this.#run);
   }
 
   /** Shows moves until it is your turn or the exercise ends. */
@@ -189,8 +188,7 @@ export class Trainer {
     return this.ply >= from && this.node !== undefined && isYourTurn(this.node.fen, side);
   }
 
-  #finish(played?: Played) {
-    if (played) this.#show(played);
+  #finish() {
     const { exercise } = this;
     if (exercise?.key && !this.hasFailed) this.#grade(exercise.key, true);
     if (!this.#again.has(this.at)) {
@@ -221,16 +219,23 @@ export class Trainer {
   }
 
   async #isRight({ kind, mistake }: Exercise, step: Step, node: MoveNode, played: Played) {
-    if (played.uci === step.uci || step.others.includes(played.uci)) return true;
     // More than one mate can end a puzzle.
     if (kind === 'puzzle') return played.san.endsWith('#') && step.san.endsWith('#');
-    if (!mistake || played.san === mistake.san) return false;
-    const { score, depth, best } = mistake;
-    const before: Eval = { score, depth, moves: [best], san: [step.san], second: null };
-    const { reportTime } = settings.values;
-    const after = await api.judgePosition(played.fen, reportTime, false);
+    const before = await this.#known;
+    if (!mistake || !before || played.san === mistake.san) return false;
+    const known = knownDrop(played, before);
+    if (known) return known.drop < LIMITS.inaccuracy;
+    const after = await api.judgePosition(played.fen, settings.values.reportTime, false);
     const verdict = judge({ ...node, ...played }, before, after ?? undefined);
     return (verdict?.drop ?? 100) < LIMITS.inaccuracy;
+  }
+
+  /** Older mistakes lack the next best moves. The engine finds them while you think. */
+  async #look({ fen, score, depth, best, others }: Mistake): Promise<Eval> {
+    const kept: Eval = { score, depth, moves: [best], san: [], second: null, others };
+    if (others.length) return kept;
+    const found = api.judgePosition(fen, settings.values.reportTime, false);
+    return (await found.catch(() => null)) ?? kept;
   }
 
   #show(played: Played) {

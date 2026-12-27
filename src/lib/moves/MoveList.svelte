@@ -5,6 +5,7 @@
   import Badge from '../review/Badge.svelte';
   import { isBad, isKey, type Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
+  import { describeResult } from '../play/endings';
   import type { Study } from '../study.svelte';
   import Icon from '../ui/Icon.svelte';
   import { moveNumber, symbolText } from './notation';
@@ -33,6 +34,7 @@
   const opening = $derived(
     line.findLast((node) => node.opening)?.opening ?? study.headers.Opening ?? '',
   );
+  const result = $derived(describeResult(study.headers, study.ending));
   const spent = $derived(
     settings.values.moveTimes ? timesSpent(line, study.headers.TimeControl) : new Map(),
   );
@@ -100,6 +102,7 @@
       <li class="empty muted">No moves yet</li>
     {/each}
   </ol>
+  {#if result}<p class="result">{result}</p>{/if}
 </section>
 
 <style>
@@ -125,6 +128,12 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .result {
+    padding: 8px 14px;
+    font-weight: 600;
+    border-top: 1px solid var(--border);
   }
 
   li {

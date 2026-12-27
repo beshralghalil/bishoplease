@@ -1,6 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import * as api from './api';
-import type { Annotation, Edit, Eval, GameView, MoveNode, NodeState, Score } from './api';
+import type { Annotation, Edit, Ending, Eval, GameView, MoveNode, NodeState, Score } from './api';
 import { playSound } from './board/sound';
 import { branchOf, countMoves, nextAlternative, pathTo, type Nodes } from './map/lines';
 import { settings } from './settings/settings.svelte';
@@ -14,6 +14,8 @@ export class Study {
   name = $state<string | null>(null);
   headers = $state.raw<Record<string, string>>({});
   nodes = $state.raw<Nodes>(new Map());
+  /** Why the game is over at the end of its main line, if the rules say so. */
+  ending = $state<Ending | null>(null);
   currentId = $state(0);
   canUndo = $state(false);
   canRedo = $state(false);
@@ -177,6 +179,7 @@ export class Study {
   #show({ name, game, saveError }: GameView) {
     this.name = name;
     this.headers = game.headers;
+    this.ending = game.ending;
     this.nodes = new Map(game.nodes.map((node) => [node.id, node]));
     this.canUndo = game.canUndo;
     this.canRedo = game.canRedo;

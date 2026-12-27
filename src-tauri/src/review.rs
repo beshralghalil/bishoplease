@@ -6,7 +6,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use chess::{Eval, Played, Position, Score};
+use chess::{Candidate, Eval, Played, Position, Score};
 use engine::{Analyst, Limit, Search};
 use games::{Cache, Limits};
 use tauri::{AppHandle, Manager, State};
@@ -124,8 +124,8 @@ impl Judge {
             let mut config = engines::launch(&engine);
             let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
             config.options.retain(|(name, _)| !is_extra(name));
-            // The second line tells whether there was only one good move.
-            config.options.push(("MultiPV".into(), "2".into()));
+            // The next lines tell which other moves are good, so trying one needs no engine.
+            config.options.push(("MultiPV".into(), "3".into()));
             *analyst = Some(Analyst::start(&config)?);
         }
         let limit = Limit::Milliseconds(milliseconds);
@@ -138,10 +138,13 @@ impl Judge {
         let (lines, _) = answer?;
         let mut lines = lines.into_iter();
         let best = lines.next();
-        let second = lines.next().map(|line| engines::translate_score(position, line.score));
+        let others = lines.filter_map(|line| {
+            let score = engines::translate_score(position, line.score);
+            Some(Candidate { uci: line.moves.into_iter().next()?, score })
+        });
         let eval = best.map(|best| {
             let score = engines::translate_score(position, best.score);
-            Eval { second, ..Eval::new(position, score, best.depth, best.moves) }
+            Eval::new(position, score, best.depth, best.moves).with_others(others.collect())
         });
         if let (Some(cache), Some(eval)) = (&cache, &eval) {
             cache.keep(position, &engine.name, milliseconds, eval)?;

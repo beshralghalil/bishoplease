@@ -7,7 +7,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use chess::{Eval, Position, Score};
+use chess::{Candidate, Eval, Position, Score};
 use engine::{Engine, EngineConfig, Limit, Line, Offer, OptionKind, Search, Update};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
@@ -155,8 +155,11 @@ fn translate(app: &AppHandle, update: Update) -> AnalysisUpdate {
     if let Some(best) = lines.first()
         && depth > 0
     {
-        let second = lines.get(1).map(|line| line.score);
-        let eval = Eval { second, ..Eval::new(&position, best.score, depth, best.moves.clone()) };
+        let others = lines.iter().skip(1).filter_map(|line| {
+            Some(Candidate { uci: line.moves.first()?.clone(), score: line.score })
+        });
+        let eval = Eval::new(&position, best.score, depth, best.moves.clone())
+            .with_others(others.collect());
         app.state::<Workspace>().record(&fen, eval);
     }
     AnalysisUpdate::Lines { fen, depth, nps, lines }

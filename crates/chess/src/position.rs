@@ -54,6 +54,13 @@ pub enum Score {
     Mate(i32),
 }
 
+/// A move worth thinking about, and its score.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Candidate {
+    pub uci: String,
+    pub score: Score,
+}
+
 /// What an engine said about a position.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Eval {
@@ -64,18 +71,25 @@ pub struct Eval {
     pub san: Vec<String>,
     /// The score of the second-best move, if there is one and the engine looked.
     pub second: Option<Score>,
+    /// The next best moves, the best first. Empty in games that come from a file.
+    pub others: Vec<Candidate>,
 }
 
 impl Eval {
     /// Long enough to show why a move fails.
     const LINE_LENGTH: usize = 10;
 
+    /// Keeps the lines after the best one: their first moves and scores.
+    pub fn with_others(self, others: Vec<Candidate>) -> Self {
+        Self { second: others.first().map(|other| other.score), others, ..self }
+    }
+
     /// Drops the moves from the first one that is not legal.
     pub fn new(position: &Position, score: Score, depth: u32, mut moves: Vec<String>) -> Self {
         moves.truncate(Self::LINE_LENGTH);
         let san = position.to_san(&moves);
         moves.truncate(san.len());
-        Self { score, depth, moves, san, second: None }
+        Self { score, depth, moves, san, second: None, others: Vec::new() }
     }
 }
 

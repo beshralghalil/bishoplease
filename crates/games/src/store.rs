@@ -22,7 +22,7 @@ const BATCH: usize = 5_000;
 const TOLD: usize = 20;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
-const STEPS: [&str; 4] = [
+const STEPS: [&str; 5] = [
     "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
@@ -103,6 +103,11 @@ const STEPS: [&str; 4] = [
     "
     ALTER TABLE games ADD COLUMN white_title TEXT;
     ALTER TABLE games ADD COLUMN black_title TEXT;
+    ",
+    "
+    ALTER TABLE games ADD COLUMN termination TEXT;
+    -- So the next round reads the known games again and adds how they ended.
+    UPDATE sources SET synced = NULL WHERE kind <> 'database';
     ",
 ];
 
@@ -342,7 +347,7 @@ impl Games {
 
     pub fn game(&self, id: i64) -> Result<StoredGame, Error> {
         let sql = "SELECT white, black, white_elo, black_elo, white_title, black_title, event, played, result, opening, link,
-                   fen, moves, saved, control, clocks
+                   fen, moves, saved, control, clocks, termination
                    FROM games WHERE id = ?";
         let game = self.connect()?.query_row(sql, [id], |row| {
             Ok(StoredGame { pgn: to_pgn(row)?, saved: row.get("saved")? })
@@ -385,11 +390,14 @@ fn add(
 ) -> Result<usize, Error> {
     let mut insert = change.prepare_cached(
         "INSERT OR IGNORE INTO games (source, link, white, black, white_elo, black_elo, event,
-         played, result, speed, opening, family, you, fen, moves, control, clocks, white_title, black_title)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         played, result, speed, opening, family, you, fen, moves, control, clocks, white_title, black_title,
+         termination)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )?;
-    let mut time = change.prepare_cached(
-        "UPDATE games SET control = ?, clocks = ? WHERE source = ? AND link = ? AND clocks IS NULL",
+    let mut fill = change.prepare_cached(
+        "UPDATE games SET control = coalesce(control, ?), clocks = coalesce(clocks, ?),
+         termination = coalesce(termination, ?)
+         WHERE source = ? AND link = ? AND (clocks IS NULL OR termination IS NULL)",
     )?;
     let mut positions = Vec::new();
     let mut added = 0;
@@ -405,6 +413,7 @@ fn add(
         let control = record.tag("TimeControl");
         let clocks: Vec<_> = record.clocks.iter().map(u32::to_string).collect();
         let clocks = (!clocks.is_empty()).then(|| clocks.join(" "));
+        let termination = record.tag("Termination");
         let new = insert.execute(params![
             source,
             link(record),
@@ -425,11 +434,12 @@ fn add(
             clocks,
             title(record, "WhiteTitle"),
             title(record, "BlackTitle"),
+            termination,
         ])?;
         if new == 0 {
-            if clocks.is_some() {
-                // It came from an older version, which did not keep the time.
-                time.execute(params![control, clocks, source, link(record)])?;
+            if clocks.is_some() || termination.is_some() {
+                // It came from an older version, which did not keep all of it.
+                fill.execute(params![control, clocks, termination, source, link(record)])?;
             }
             continue;
         }
@@ -547,6 +557,7 @@ fn to_pgn(row: &Row<'_>) -> rusqlite::Result<String> {
     tag("BlackTitle", text("black_title")?);
     tag("Opening", text("opening")?);
     tag("TimeControl", text("control")?);
+    tag("Termination", text("termination")?);
     tag("FEN", text("fen")?);
     let (moves, clocks) = (text("moves")?, text("clocks")?);
     let mut clocks = clocks.split(' ').filter_map(|clock| clock.parse().ok());
@@ -623,6 +634,7 @@ pub(crate) mod tests {
                    ALTER TABLE games DROP COLUMN control; ALTER TABLE games DROP COLUMN clocks;
                    DROP TABLE slips; DROP TABLE reviews;
                    ALTER TABLE games DROP COLUMN white_title; ALTER TABLE games DROP COLUMN black_title;
+                   ALTER TABLE games DROP COLUMN termination;
                    PRAGMA user_version = 1;";
         games.connect().unwrap().execute_batch(old).unwrap();
         assert_eq!(games.patterns().unwrap().waiting, 2);
@@ -646,15 +658,17 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn known_games_get_the_clocks_they_lack() {
+    fn known_games_get_the_clocks_and_the_ending_they_lack() {
         let (_folder, games, bob) = games();
         let timed = TWO_GAMES.replace("1. e4 c5", "1. e4 {[%clk 0:02:59]} c5 {[%clk 0:02:58.5]}");
+        let timed = timed.replace("[UTCTime", "[Termination \"Ann won on time\"]\n[UTCTime");
         let done = games.import(bob, timed.as_bytes(), |_| ControlFlow::Continue(())).unwrap();
         assert_eq!(done.added, 0);
         let read = chess::read_games(&games.game(1).unwrap().pgn, 1).unwrap().remove(0);
         let clocks: Vec<_> = read.game().nodes().map(|node| node.clock).collect();
         assert_eq!(clocks, [None, Some(179_000), Some(178_500), None, None]);
         assert_eq!(read.game().header("TimeControl"), Some("180+2"));
+        assert_eq!(read.game().header("Termination"), Some("Ann won on time"));
     }
 
     #[test]

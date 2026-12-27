@@ -60,7 +60,7 @@
           </button>
         {/if}
         {#if reviewed && isBlunt(label)}
-          <button type="button" onclick={() => desk.replay.start([reviewed], color)}>Retry</button>
+          <button type="button" onclick={() => desk.retry([reviewed], color)}>Retry</button>
         {/if}
         {#if review.isComplete}
           <button

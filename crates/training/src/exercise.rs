@@ -1,4 +1,4 @@
-use chess::{Played, Position, Score};
+use chess::{Candidate, Played, Position, Score};
 use rusqlite::{
     ToSql,
     types::{Assign, FromSql, FromSqlError, FromSqlResult, ValueRef},
@@ -106,6 +106,9 @@ pub struct Mistake {
     /// Before the move.
     pub score: Score,
     pub depth: u32,
+    /// The next best moves. Empty in mistakes from before they were kept.
+    #[serde(default)]
+    pub others: Vec<Candidate>,
     pub game: i64,
     pub title: String,
 }

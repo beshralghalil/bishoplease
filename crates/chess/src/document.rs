@@ -55,6 +55,8 @@ pub struct Document {
 pub struct GameView<'a> {
     pub headers: HashMap<&'a str, &'a str>,
     pub nodes: Vec<NodeView<'a>>,
+    /// Why the game is over at the end of its main line, if the rules say so.
+    pub ending: Option<&'static str>,
     pub can_undo: bool,
     pub can_redo: bool,
 }
@@ -86,8 +88,18 @@ impl Document {
         GameView {
             headers: self.game.headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect(),
             nodes: nodes.collect(),
+            ending: self.game.ending(self.game.last()).unwrap_or_default(),
             can_undo: !self.undo.is_empty(),
             can_redo: !self.redo.is_empty(),
+        }
+    }
+
+    /// Takes over what the same game says elsewhere and this copy does not. Nothing to undo.
+    pub fn add_missing_headers(&mut self, from: &Game) {
+        for (name, value) in &from.headers {
+            if self.game.header(name).is_none() {
+                self.game.set_header(name, value);
+            }
         }
     }
 
@@ -177,6 +189,32 @@ mod tests {
 
     fn play(moves: &[&str]) -> Edit {
         Edit::Play { node: ROOT, moves: moves.iter().map(ToString::to_string).collect() }
+    }
+
+    #[test]
+    fn says_why_the_main_line_is_over() {
+        let mut document = Document::default();
+        document.edit(ROOT, play(&["e2e4", "e7e5"])).unwrap();
+        assert_eq!(document.view().ending, None);
+        // Not from a side line.
+        document.edit(ROOT, play(&["f2f3", "e7e5", "g2g4", "d8h4"])).unwrap();
+        assert_eq!(document.view().ending, None);
+        document.edit(ROOT, Edit::Delete { node: 1 }).unwrap();
+        assert_eq!(document.view().ending, Some("blackMates"));
+    }
+
+    #[test]
+    fn missing_headers_are_added_and_others_stay() {
+        let game = |headers: &[(&str, &str)]| {
+            let mut game = Game::default();
+            headers.iter().for_each(|(name, value)| game.set_header(name, value));
+            game
+        };
+        let mut document = Document::new(game(&[("White", "Mine")]));
+        document.add_missing_headers(&game(&[("White", "Ann"), ("Termination", "Normal")]));
+        assert_eq!(document.game().header("White"), Some("Mine"));
+        assert_eq!(document.game().header("Termination"), Some("Normal"));
+        assert!(!document.view().can_undo);
     }
 
     #[test]

@@ -74,10 +74,11 @@ export class Analysis {
       this.#finished = update.fen;
     } else {
       this.#latest = update;
-      const best = update.lines[0];
-      const second = update.lines[1]?.score ?? null;
+      const [best, ...next] = update.lines;
       if (best && update.depth > 0) {
-        this.#onEval(update.fen, { ...best, second, depth: update.depth });
+        const others = next.flatMap(({ moves: [uci], score }) => (uci ? { uci, score } : []));
+        const second = others[0]?.score ?? null;
+        this.#onEval(update.fen, { ...best, second, others, depth: update.depth });
       }
     }
   }

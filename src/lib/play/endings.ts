@@ -17,3 +17,29 @@ export function describeEnding(ending: Ending): string {
   if (winner === 'draw') return `Draw ${reason}`;
   return `${winner === 'white' ? 'White' : 'Black'} wins ${reason}`;
 }
+
+/** Who won and why, from what the game says and how it ended on the board. */
+export function describeResult(
+  { Result, Termination, Site }: Record<string, string>,
+  ending: Ending | null,
+): string | undefined {
+  const winner = (['white', 'black', 'draw'] as const).find((side) => RESULTS[side] === Result);
+  if (!winner) return ending ? describeEnding(ending) : undefined;
+  const start = winner === 'draw' ? 'Draw' : `${winner === 'white' ? 'White' : 'Black'} wins`;
+  const reason = (): string => {
+    // Chess.com writes a sentence: `Ann won by resignation`.
+    const told = /\b(?:won|drawn) ((?:by|on) .+?)\.?$/.exec(Termination ?? '')?.[1];
+    if (told) return told;
+    if (/abandoned/i.test(Termination ?? '')) return 'because the other side left';
+    if (Termination === 'Time forfeit') {
+      return winner === 'draw' ? 'by timeout vs insufficient material' : 'on time';
+    }
+    if (ending && ENDINGS[ending].winner === winner) return ENDINGS[ending].reason;
+    // Games on Lichess that are over without mate or a lost clock were given up or agreed.
+    if (Termination === 'Normal' && /^https:\/\/lichess\.org\/(game\/)?\w+$/.test(Site ?? '')) {
+      return winner === 'draw' ? 'by agreement' : 'by resignation';
+    }
+    return '';
+  };
+  return `${start} ${reason()}`.trim();
+}

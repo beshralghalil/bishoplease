@@ -29,9 +29,10 @@
     </p>
     <p class="answer" aria-live="polite">
       {#if state === 'checking'}
-        Checking…
+        Analysing…
       {:else if state === 'wrong' && tried}
-        {san(tried.san)} gives away {Math.round(tried.drop)}% of the winning chances.
+        {san(tried.san)} gives away {tried.atLeast ? 'at least ' : ''}{Math.round(tried.drop ?? 0)}%
+        of the winning chances.
       {:else if state === 'solved' && tried}
         {tried.san === mistake.verdict?.best
           ? `${san(tried.san)} is the best move.`

@@ -126,7 +126,7 @@
           aria-live="polite"
         >
           {#if state === 'checking'}
-            Checking…
+            Analysing…
           {:else if state === 'wrong'}
             {san(tried?.san)} is not it.
           {:else if state === 'shown'}

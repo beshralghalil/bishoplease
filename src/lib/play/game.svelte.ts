@@ -130,7 +130,7 @@ export class BotGame {
     this.#clock?.start(this.you, performance.now());
   }
 
-  resign = () => this.#finish(other(this.you), 'You resigned');
+  resign = () => this.#finish(other(this.you), 'You resigned', 'by resignation');
 
   /** Ends the game if it is still going, and frees the board. */
   leave() {
@@ -183,7 +183,8 @@ export class BotGame {
     return Object.entries(headers).map(([name, value]) => ({ kind: 'header', name, value }));
   }
 
-  async #finish(winner: Winner, outcome: string) {
+  /** `reason`: what the last position does not show. */
+  async #finish(winner: Winner, outcome: string, reason?: string) {
     if (!this.isPlaying) return;
     this.#turn += 1;
     this.isThinking = false;
@@ -191,7 +192,12 @@ export class BotGame {
     this.#clock?.stop(performance.now());
     clearInterval(this.#timer);
     if (this.#tip === 0) return;
-    await this.#study.edit([{ kind: 'header', name: 'Result', value: RESULTS[winner] }], false);
+    const headers: Edit[] = [{ kind: 'header', name: 'Result', value: RESULTS[winner] }];
+    if (reason && winner !== 'draw') {
+      const name = winner === this.you ? 'You' : this.opponent;
+      headers.push({ kind: 'header', name: 'Termination', value: `${name} won ${reason}` });
+    }
+    await this.#study.edit(headers, false);
   }
 
   #tick() {
@@ -201,6 +207,6 @@ export class BotGame {
     const flagged = this.#clock.flagged(now);
     if (!flagged) return;
     const text = flagged === this.you ? 'You ran out of time' : 'The bot ran out of time';
-    void this.#finish(other(flagged), text);
+    void this.#finish(other(flagged), text, 'on time');
   }
 }
