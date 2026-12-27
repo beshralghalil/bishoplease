@@ -159,6 +159,9 @@
         selectable: { enabled: values.moveBy !== 'drag' },
       });
       ground.redrawAll();
+      // The old board may still have a drawing to do. It would mark new arrows as drawn, and this
+      // board would never show them.
+      requestAnimationFrame(() => (ground.state.drawable.prevSvgHash = 'unknown'));
     });
     $effect(show);
     $effect(() => ground.setAutoShapes(arrows.map(toDrawn)));

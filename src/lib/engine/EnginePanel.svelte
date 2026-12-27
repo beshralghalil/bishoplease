@@ -20,6 +20,7 @@
 
   const isOn = $derived(settings.values.engineOn);
   const isThreat = $derived(settings.values.threat);
+  const hasArrow = $derived(settings.values.engineArrows);
   const thinking = $derived(analysis.thinking);
   const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
 
@@ -57,6 +58,15 @@
         >
           Threat
         </button>{/if}
+      <button
+        type="button"
+        class="quiet"
+        aria-pressed={hasArrow}
+        title="Show the best move on the board"
+        onclick={() => settings.set('engineArrows', !hasArrow)}
+      >
+        Arrow
+      </button>
       <label>
         <input
           type="checkbox"

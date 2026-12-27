@@ -6,7 +6,7 @@ import type { Values } from '../settings/definitions';
 import { settings } from '../settings/settings.svelte';
 import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
-import { Clock, thinkingTime } from './clock';
+import { chosenClock, Clock, thinkingTime } from './clock';
 import { ENDINGS, RESULTS, type Winner } from './endings';
 
 const TICK = 100;
@@ -90,8 +90,8 @@ export class BotGame {
     this.isOpen = true;
     if (opening.length) await this.#move({ kind: 'play', node: 0, moves: opening });
     const turn = turnOf(this.#study.nodes.get(this.#tip)?.fen ?? '');
-    const [minutes, increment] = values.botClock.split('+').map(Number);
-    this.#clock = increment === undefined ? undefined : new Clock(minutes ?? 0, increment);
+    const clock = chosenClock(values);
+    this.#clock = clock && new Clock(...clock);
     if (this.#clock) {
       this.#clock.start(turn, performance.now());
       this.#timer = setInterval(() => this.#tick(), TICK);

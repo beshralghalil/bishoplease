@@ -1,4 +1,14 @@
 import type { Color } from '../api';
+import type { Values } from '../settings/definitions';
+
+/** Minutes and extra seconds of the chosen clock, if there is one. */
+export function chosenClock(
+  values: Pick<Values, 'botClock' | 'botMinutes' | 'botIncrement'>,
+): [minutes: number, increment: number] | undefined {
+  if (values.botClock === 'custom') return [values.botMinutes, values.botIncrement];
+  const [minutes, increment] = values.botClock.split('+').map(Number);
+  return minutes && increment !== undefined ? [minutes, increment] : undefined;
+}
 
 /** Chess clock arithmetic. The caller says what time it is, so it is easy to test. */
 export class Clock {

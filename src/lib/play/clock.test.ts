@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Clock, formatTime, thinkingTime } from './clock';
+import { chosenClock, Clock, formatTime, thinkingTime } from './clock';
 
 describe('Clock', () => {
   it('counts only the side to move and adds the increment', () => {
@@ -33,6 +33,13 @@ it.each([
   [0, '0:00.0'],
 ])('shows %i ms as %s', (time, text) => {
   expect(formatTime(time)).toBe(text);
+});
+
+it('knows the chosen clock', () => {
+  const own = { botMinutes: 45, botIncrement: 0 };
+  expect(chosenClock({ ...own, botClock: 'none' })).toBeUndefined();
+  expect(chosenClock({ ...own, botClock: '5+3' })).toEqual([5, 3]);
+  expect(chosenClock({ ...own, botClock: 'custom' })).toEqual([45, 0]);
 });
 
 it('leaves the bot time for the rest of the game', () => {

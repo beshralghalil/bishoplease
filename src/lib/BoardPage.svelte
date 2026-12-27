@@ -77,10 +77,11 @@
   const chances = $derived(values.evalStyle === 'chances' && !isThreat ? best?.chances : undefined);
   const arrows = $derived.by((): Shape[] => {
     const move = best?.moves[0];
-    if (!move || !values.engineArrows || game.isPlaying || demo.isOn) return [];
+    if (!move || game.isPlaying || demo.isOn) return [];
     // In check there is no threat to show, so Rust analyses the position itself.
-    const color = isThreat && analysis.target !== node?.fen ? 'red' : 'blue';
-    return [{ color, from: move.slice(0, 2), to: move.slice(2, 4) }];
+    const isOfThreat = isThreat && analysis.target !== node?.fen;
+    if (!isOfThreat && !values.engineArrows) return [];
+    return [{ color: isOfThreat ? 'red' : 'blue', from: move.slice(0, 2), to: move.slice(2, 4) }];
   });
 
   // Keeps the engine on the position you are looking at.

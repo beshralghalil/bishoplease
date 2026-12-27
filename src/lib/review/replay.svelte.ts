@@ -1,5 +1,6 @@
 import * as api from '../api';
 import type { Color, MoveNode, Played } from '../api';
+import { playSound } from '../board/sound';
 import { settings } from '../settings/settings.svelte';
 import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
@@ -14,18 +15,17 @@ export class Replay {
   at = $state(0);
   state = $state<State>('done');
   solved = $state(0);
-  /** The last move you tried, and what it gives away once that is known. */
+  /** The move on the board: the last one you tried, or the one you were shown. */
   tried = $state.raw<Played & { drop?: number; atLeast?: boolean }>();
   isOn = $state(false);
   readonly #study: Study;
   #isReading = false;
 
   readonly mistake = $derived(this.mistakes[this.at]);
-  /** The move you tried, right or wrong. */
+  /** The position after that move. */
   readonly node = $derived.by((): MoveNode | undefined => {
     const from = this.#study.current;
-    if (this.state !== 'try' && this.state !== 'shown' && from && this.tried)
-      return { ...from, ...this.tried, shapes: [] };
+    if (this.state !== 'try' && from && this.tried) return { ...from, ...this.tried, shapes: [] };
   });
   readonly canMove = $derived(this.isOn && this.state === 'try');
 
@@ -90,7 +90,16 @@ export class Replay {
     if (this.state === 'wrong') this.state = 'try';
   };
 
-  giveUp() {
+  /** Plays the best move for you. */
+  async giveUp() {
+    const { mistake } = this;
+    const from = this.#study.nodes.get(mistake?.node.parent ?? -1);
+    const best = mistake?.verdict?.best;
+    if (!from || !best) return;
+    const played = await notices.attempt(() => api.tryMove(from.fen, best));
+    if (!played || this.mistake !== mistake || this.state === 'solved') return;
+    playSound(played.san);
+    this.tried = played;
     this.state = 'shown';
   }
 
