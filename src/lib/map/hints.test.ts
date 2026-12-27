@@ -18,7 +18,7 @@ const blunder = (node: MoveNode): Reviewed => ({
   verdict: { label: 'blunder' } as Verdict,
 });
 const wants = (uci: string): Eval => ({
-  ...{ score: { kind: 'centipawns', value: 30 }, depth: 12, second: null, others: [] },
+  ...{ score: { kind: 'centipawns', value: 30 }, depth: 12, second: null },
   ...{ moves: [uci], san: [uci] },
 });
 

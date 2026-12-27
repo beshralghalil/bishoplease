@@ -48,8 +48,7 @@ impl Cache {
         Ok(connection)
     }
 
-    /// The answer this engine gave with at least this much time, in milliseconds. Not one from
-    /// before the next best moves were kept.
+    /// The answer this engine gave with at least this much time, in milliseconds.
     pub fn find(
         &self,
         position: &Position,
@@ -60,9 +59,7 @@ impl Cache {
         let connection = self.connect()?;
         let found = connection
             .query_row(sql, params![position.key(), engine, time], |row| row.get::<_, String>(0));
-        let found = found.optional()?.map(|text| read(&connection, position, &text)).transpose()?;
-        let found = found.flatten().filter(|judged| judged.others.is_some());
-        Ok(found.map(|judged| judged.eval(position)))
+        found.optional()?.map_or(Ok(None), |text| read(&connection, position, &text))
     }
 
     /// Every answer there is, whichever engine gave it.
@@ -71,8 +68,7 @@ impl Cache {
         let mut query = connection.prepare("SELECT eval FROM evals WHERE key = ?")?;
         let mut find = |position: &Position| {
             let found = query.query_row([position.key()], |row| row.get::<_, String>(0));
-            let found = found.optional()?.map(|text| read(&connection, position, &text));
-            Ok(found.transpose()?.flatten().map(|judged| judged.eval(position)))
+            found.optional()?.map_or(Ok(None), |text| read(&connection, position, &text))
         };
         positions.iter().map(&mut find).collect()
     }
@@ -153,14 +149,14 @@ impl Cache {
     }
 }
 
-fn read(connection: &Connection, position: &Position, text: &str) -> Result<Option<Judged>, Error> {
+fn read(connection: &Connection, position: &Position, text: &str) -> Result<Option<Eval>, Error> {
     // Not on every use, because writing is slower than reading.
     connection.execute(
         "UPDATE evals SET used = unixepoch() WHERE key = ? AND used < unixepoch() - 86400",
         [position.key()],
     )?;
     // Something unreadable is as good as nothing.
-    Ok(serde_json::from_str(text).ok())
+    Ok(serde_json::from_str::<Judged>(text).ok().map(|judged| judged.eval(position)))
 }
 
 fn shrink(connection: &Connection) -> Result<(), Error> {
@@ -170,7 +166,7 @@ fn shrink(connection: &Connection) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
-    use chess::{Candidate, Score};
+    use chess::Score;
 
     use super::*;
 
@@ -205,22 +201,6 @@ mod tests {
         cache.keep(&start, ENGINE, 100, &Eval { depth: 3, ..eval(&start) }).unwrap();
         assert_eq!(cache.find(&start, ENGINE, 200).unwrap(), Some(eval(&start)));
         assert_eq!(cache.find_all(&positions()).unwrap().iter().flatten().count(), 1);
-    }
-
-    #[test]
-    fn asks_again_where_the_next_best_moves_are_missing() {
-        let (_folder, cache) = cache();
-        let start = Position::default();
-        let next = Candidate { uci: "d2d4".into(), score: Score::Centipawns(18) };
-        let full = eval(&start).with_others(vec![next]);
-        cache.keep(&start, ENGINE, 200, &full).unwrap();
-        assert_eq!(cache.find(&start, ENGINE, 200).unwrap(), Some(full));
-        let old = "UPDATE evals SET eval = json_remove(eval, '$.o')";
-        cache.connect().unwrap().execute(old, []).unwrap();
-        assert_eq!(cache.find(&start, ENGINE, 200).unwrap(), None);
-        // Good enough for a report.
-        let known = cache.find_all(&[start]).unwrap().remove(0).unwrap();
-        assert_eq!(known.second, Some(Score::Centipawns(18)));
     }
 
     #[test]

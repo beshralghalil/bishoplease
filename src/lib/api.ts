@@ -31,14 +31,6 @@ export interface Eval {
   san: string[];
   /** The score of the second-best move, if the engine looked. */
   second: Score | null;
-  /** The next best moves, the best first. Empty if nobody kept them. */
-  others: Candidate[];
-}
-
-/** A move worth thinking about, as UCI. */
-export interface Candidate {
-  uci: string;
-  score: Score;
 }
 
 /** A move and the position it leads to. */
@@ -351,7 +343,6 @@ export interface Mistake {
   best: string;
   score: Score;
   depth: number;
-  others: Candidate[];
   game: number;
   title: string;
 }

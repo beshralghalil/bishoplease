@@ -17,7 +17,6 @@ const says = (value: number, best = '', depth = 20, second?: number): Eval => ({
   moves: best ? [best] : [],
   san: best ? [best.toUpperCase()] : [],
   second: second === undefined ? null : { kind: 'centipawns', value: second },
-  others: [],
 });
 
 it('labels a move by the winning chances it gives away', () => {
@@ -110,18 +109,18 @@ it('rates moves like Lichess', () => {
   expect(moveAccuracy(100)).toBe(0);
 });
 
-it('knows from the best moves what another one gives away', () => {
-  const line = (uci: string, value: number) => ({ uci, score: says(value).score });
-  const close = { ...says(100, 'e2e4'), others: [line('d2d4', 90), line('a2a4', -200)] };
-  const drop = (uci: string, before: Eval, san = 'x') => knownDrop(move(1, san, uci), before);
-  expect(drop('e2e4', close)).toEqual({ drop: 0, atLeast: false });
-  expect(drop('d2d4', close)?.drop).toBeLessThan(2);
-  expect(drop('a2a4', close)).toMatchObject({ atLeast: false });
-  // Worse than the third, which is already bad.
-  expect(drop('h2h4', close)).toMatchObject({ drop: drop('a2a4', close)!.drop, atLeast: true });
-  expect(drop('h2h4', close, 'Qh7#')?.drop).toBe(0);
-  // The third is still good, so the fourth may be too.
-  const open = { ...close, others: [line('d2d4', 90), line('c2c4', 85)] };
-  expect(drop('h2h4', open)).toBeUndefined();
+it('knows from the second best move that others are bad', () => {
+  const drop = (uci: string, before: Eval, ask = false, san = 'x') =>
+    knownDrop(move(1, san, uci), before, ask);
+  const only = says(100, 'e2e4', 20, -200);
+  expect(drop('e2e4', only)).toEqual({ drop: 0, atLeast: false });
+  expect(drop('h2h4', only)?.atLeast).toBe(true);
+  expect(drop('h2h4', only)?.drop).toBeGreaterThan(20);
+  expect(drop('h2h4', only, false, 'Qh7#')?.drop).toBe(0);
+  // The second is good too, so a third may be.
+  expect(drop('h2h4', says(100, 'e2e4', 20, 90))).toBeUndefined();
   expect(drop('h2h4', says(100, 'e2e4'))).toBeUndefined();
+  // Someone who wants the engine to look at every move.
+  expect(drop('h2h4', only, true)).toBeUndefined();
+  expect(drop('e2e4', only, true)?.drop).toBe(0);
 });

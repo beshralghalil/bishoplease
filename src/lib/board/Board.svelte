@@ -11,6 +11,7 @@
   import type { Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import './board.css';
+  import { bendArrows } from './knight';
 
   interface Props {
     node: MoveNode;
@@ -85,6 +86,9 @@
   }
 
   function chessground(element: HTMLElement) {
+    const drawn = new MutationObserver(
+      ([change]) => change && bendArrows(change.target as Element),
+    );
     const ground = Chessground(element, {
       // So nothing flies in from the usual start.
       fen: untrack(() => node.fen),
@@ -104,7 +108,20 @@
         },
       },
       drawable: { brushes: BRUSHES, onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
+      events: {
+        // Called again whenever the whole board is drawn again.
+        insert: ({ shapes }) => {
+          const group = shapes?.querySelector('g');
+          if (!group) return;
+          drawn.disconnect();
+          drawn.observe(group, { childList: true });
+          bendArrows(group);
+        },
+      },
     });
+    // The board library only notices a new size. When something beside the board comes or goes,
+    // the board moves, and clicks would land on the square next to it.
+    element.addEventListener('pointerdown', () => ground.state.dom.bounds.clear(), true);
 
     // Reading a prop here would build a new board on every move.
     let shown: number | undefined;
@@ -146,7 +163,10 @@
     $effect(show);
     $effect(() => ground.setAutoShapes(arrows.map(toDrawn)));
 
-    return () => ground.destroy();
+    return () => {
+      drawn.disconnect();
+      ground.destroy();
+    };
   }
 </script>
 

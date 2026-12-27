@@ -1,5 +1,5 @@
 import * as api from '../api';
-import type { Color, Eval, MoveNode, Played } from '../api';
+import type { Color, MoveNode, Played } from '../api';
 import { settings } from '../settings/settings.svelte';
 import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
@@ -18,8 +18,6 @@ export class Replay {
   tried = $state.raw<Played & { drop?: number; atLeast?: boolean }>();
   isOn = $state(false);
   readonly #study: Study;
-  /** What the engine says about the position, with the next best moves. */
-  #before: Promise<Eval | undefined> = Promise.resolve(undefined);
   #isReading = false;
 
   readonly mistake = $derived(this.mistakes[this.at]);
@@ -80,20 +78,12 @@ export class Replay {
 
   async #dropOf(from: MoveNode, played: Played, { node, verdict }: Reviewed) {
     if (played.uci === node.uci && verdict) return { drop: verdict.drop, atLeast: false };
-    const before = await this.#before;
-    const known = before && knownDrop(played, before);
+    const before = this.#study.evalOf(from);
+    const known = before && knownDrop(played, before, settings.values.analyseTries);
     if (known) return known;
     const after = await api.evaluate(played.fen, settings.values.reportTime);
     const judged = judge({ ...from, ...played }, before, after ?? undefined);
     return { drop: judged?.drop ?? 0, atLeast: false };
-  }
-
-  /** Games from a file lack the next best moves. The engine finds them while you think. */
-  async #look(from: MoveNode): Promise<Eval | undefined> {
-    const known = this.#study.evalOf(from);
-    if (known?.others.length) return known;
-    const found = api.judgePosition(from.fen, settings.values.reportTime, false);
-    return (await found.catch(() => null)) ?? known;
   }
 
   retry = () => {
@@ -109,9 +99,6 @@ export class Replay {
     this.tried = undefined;
     const parent = this.mistake?.node.parent;
     this.state = parent == null ? 'done' : 'try';
-    const from = this.#study.nodes.get(parent ?? -1);
-    if (!from) return;
-    this.#before = this.#look(from);
-    void this.#study.select(from.id, false);
+    if (parent != null) void this.#study.select(parent, false);
   }
 }

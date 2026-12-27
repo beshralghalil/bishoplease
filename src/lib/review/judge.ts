@@ -149,20 +149,20 @@ export function judge(
 }
 
 /**
- * What a move gives away, as far as the best moves tell. `atLeast`: it is not one of them, so it
- * is no better than the last. Nothing if only the engine can say.
+ * What a move gives away, as far as the kept scores tell: any other move is at least as bad as the
+ * second best. Nothing if only the engine can say. `ask`: leave everything to the engine but the
+ * best move.
  */
 export function knownDrop(
   { fen, san, uci }: Played,
   before: Eval,
+  ask: boolean,
 ): { drop: number; atLeast: boolean } | undefined {
   if (san.endsWith('#') || uci === before.moves[0]) return { drop: 0, atLeast: false };
+  if (ask || !before.second) return undefined;
   const { color } = moveNumber(fen);
-  const known = before.others.find((other) => other.uci === uci);
-  const limit = known ?? before.others.at(-1);
-  if (!limit) return undefined;
-  const drop = Math.max(0, chances(before.score, color) - chances(limit.score, color));
-  return known || drop >= LIMITS.inaccuracy ? { drop, atLeast: !known } : undefined;
+  const drop = chances(before.score, color) - chances(before.second, color);
+  return drop >= LIMITS.inaccuracy ? { drop, atLeast: true } : undefined;
 }
 
 /** `line` starts with the start position. Stops where a score is missing. */

@@ -40,7 +40,7 @@ export class Trainer {
   node = $state.raw<MoveNode>();
   position = $state.raw<NodeState>();
   #isReading = false;
-  /** What the engine says about the position of a mistake, with the next best moves. */
+  /** What the engine says about the position of a mistake, with the second best score. */
   #known: Promise<Eval> | undefined;
   /** Where the last move was tried. */
   #before: { node: MoveNode; position: NodeState } | undefined;
@@ -223,18 +223,18 @@ export class Trainer {
     if (kind === 'puzzle') return played.san.endsWith('#') && step.san.endsWith('#');
     const before = await this.#known;
     if (!mistake || !before || played.san === mistake.san) return false;
-    const known = knownDrop(played, before);
+    const known = knownDrop(played, before, settings.values.analyseTries);
     if (known) return known.drop < LIMITS.inaccuracy;
     const after = await api.judgePosition(played.fen, settings.values.reportTime, false);
     const verdict = judge({ ...node, ...played }, before, after ?? undefined);
     return (verdict?.drop ?? 100) < LIMITS.inaccuracy;
   }
 
-  /** Older mistakes lack the next best moves. The engine finds them while you think. */
-  async #look({ fen, score, depth, best, others }: Mistake): Promise<Eval> {
-    const kept: Eval = { score, depth, moves: [best], san: [], second: null, others };
-    if (others.length) return kept;
-    const found = api.judgePosition(fen, settings.values.reportTime, false);
+  /** Kept from the review with the second best score. If not, the engine looks while you think. */
+  async #look({ fen, score, depth, best }: Mistake): Promise<Eval> {
+    const kept: Eval = { score, depth, moves: [best], san: [], second: null };
+    const { reportTime, reviewTime } = settings.values;
+    const found = api.judgePosition(fen, Math.min(reportTime, reviewTime), false);
     return (await found.catch(() => null)) ?? kept;
   }
 

@@ -69,8 +69,8 @@ export function reviewOf(
     const slip: Slip = { fen, san: node.san, best: bestSan, phase, reason: 'other' };
     slip.reason = reasonOf(node, before, after);
     review.slips.push(slip);
-    const { score, depth, others } = before;
-    mistakes.push({ fen, san: node.san, best, score, depth, others, game, title });
+    const { score, depth } = before;
+    mistakes.push({ fen, san: node.san, best, score, depth, game, title });
   }
   return { review, mistakes };
 }

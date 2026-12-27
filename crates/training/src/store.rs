@@ -284,7 +284,6 @@ pub(crate) mod tests {
             best: best.to_owned(),
             score: Score::Centipawns(20),
             depth: 12,
-            others: Vec::new(),
             game: 7,
             title: "Ann vs Bob".into(),
         }

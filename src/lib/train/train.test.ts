@@ -15,7 +15,6 @@ const says = (kind: 'centipawns' | 'mate', value: number, uci = '', san = ''): E
   moves: uci ? [uci] : [],
   san: san ? [san] : [],
   second: null,
-  others: [],
 });
 const played = (san: string, uci: string, fen: string) => ({
   ...{ san, uci, fen },

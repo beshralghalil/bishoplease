@@ -38,7 +38,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Labels and accuracy** are worked out in `src/lib/review/judge.ts` from the evaluations Rust stores. Nothing else decides what a blunder is.
 
-**Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size. The three best moves are kept, so most tried moves are judged without the engine (`knownDrop` in `judge.ts`).
+**Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size. The second-best score is kept too, so many tried moves are judged without the engine (`knownDrop` in `judge.ts`).
 
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
 

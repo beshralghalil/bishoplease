@@ -520,6 +520,14 @@ export const DEFINITIONS = [
     ],
   },
   {
+    key: 'analyseTries',
+    area: 'Training',
+    label: 'Always analyse the moves you try',
+    help: 'When you retry your mistakes. Slower, but says exactly what a move gives away. Otherwise the engine is only asked when the review cannot tell.',
+    kind: 'toggle',
+    value: false,
+  },
+  {
     key: 'reviewAuto',
     area: 'Training',
     label: 'Review your games before you open them',
