@@ -50,11 +50,10 @@
     return () => clearTimeout(timer);
   });
 
-  // Accounts are read when the app opens, and again as often as you like.
+  // Each account says how often it wants to be read.
   $effect(() => {
-    const minutes = Number(settings.values.syncEvery);
-    if (!isReady || !minutes) return;
-    const timer = setInterval(() => void collection.sync(true), minutes * 60_000);
+    if (!isReady) return;
+    const timer = setInterval(() => void collection.syncDue(), 60_000);
     return () => clearInterval(timer);
   });
 
@@ -82,7 +81,7 @@
       book.refresh(),
     ]);
     if (analysis.list?.engines.length === 0 || isAskedForAccounts()) desk.dialog = 'setup';
-    if (settings.values.syncEvery !== 'never') await collection.sync(true);
+    await collection.syncDue(true);
   });
 
   /** Once, for people who had the app before it could link accounts. */

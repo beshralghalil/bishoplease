@@ -5,7 +5,9 @@
   import { getDesk } from '../desk.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
+  import AccountRules from './AccountRules.svelte';
   import LinkAccount from './LinkAccount.svelte';
+  import { describeRules } from './rules';
 
   let { person }: { person: Person } = $props();
 
@@ -14,6 +16,8 @@
 
   let isRenaming = $state(false);
   let isLinking = $state(false);
+  /** The account whose rules are open. */
+  let ruling = $state<number>();
   /** What waits for a second click: an account, or 0 for the person. */
   let removing = $state<number>();
   const accounts = $derived(collection.accountsOf(person));
@@ -72,7 +76,9 @@
   </header>
 
   <ul>
-    {#each accounts as { id, name, kind, games, ratings } (id)}
+    {#each accounts as account (account.id)}
+      {const { id, name, kind, games, hidden, ratings, rules } = $derived(account)}
+      {const wishes = $derived(describeRules(rules))}
       <li>
         <div class="account">
           <b>{name}</b>
@@ -86,6 +92,12 @@
               {games.toLocaleString()} games
             </button>
           {/if}
+          <IconButton
+            icon="settings"
+            label="What to keep from {name}"
+            aria-expanded={ruling === id}
+            onclick={() => (ruling = ruling === id ? undefined : id)}
+          />
           {#if removing === id}
             <button type="button" class="danger" onclick={() => collection.remove(id)}>
               Unlink
@@ -102,6 +114,13 @@
           <TaskBar task={collection.syncing} />
         {:else if collection.syncing && !games}
           <p class="muted">Waiting for its turn…</p>
+        {/if}
+        {#if ruling === id}
+          <AccountRules {account} ondone={() => (ruling = undefined)} />
+        {:else if wishes}
+          <p class="muted">
+            {wishes}{hidden ? `. ${hidden.toLocaleString()} others hidden` : ''}
+          </p>
         {/if}
         {#if ratings.length}
           <dl class="numbers">

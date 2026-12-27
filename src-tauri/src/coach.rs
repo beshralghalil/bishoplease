@@ -10,8 +10,8 @@ use games::{Patterns, Pending, Review, Scope};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use training::{
-    Answer, Day, Departure, Exercise, Gap, Kind, Mistake, Plan, Repertoire, Reply, Session, Side,
-    Totals, Training,
+    Answer, Best, Day, Departure, Exercise, Gap, Kind, Mistake, Mode, Plan, Repertoire, Reply,
+    Session, Side, Totals, Training,
 };
 
 use crate::{collection, config::Configuration, error::Error, people::People, tasks::progress};
@@ -22,7 +22,9 @@ const TAG: &str = "Repertoire";
 const ENOUGH_GAMES: u64 = 20;
 
 pub fn store(app: &AppHandle) -> Result<Training, Error> {
-    Ok(Training::new(app.path().app_data_dir()?, collection::games(app)?.own_accounts()?))
+    let games = collection::games(app)?;
+    let folder = app.path().app_data_dir()?;
+    Ok(Training::new(folder, games.own_accounts()?, games.hidden_games()?))
 }
 
 /// Makes a game a repertoire.
@@ -104,6 +106,17 @@ pub fn record_answer(app: AppHandle, answer: Answer) -> Result<(), Error> {
     Ok(store(&app)?.answer(&answer, now.as_secs().cast_signed())?)
 }
 
+/// The best score in each kind of puzzle rush.
+#[tauri::command(async)]
+pub fn rush_bests(app: AppHandle) -> Result<Vec<Best>, Error> {
+    Ok(store(&app)?.rush_bests()?)
+}
+
+#[tauri::command(async)]
+pub fn keep_rush(app: AppHandle, mode: Mode, score: u32) -> Result<(), Error> {
+    Ok(store(&app)?.keep_rush(mode, score)?)
+}
+
 #[tauri::command(async)]
 pub fn list_repertoires(app: AppHandle) -> Result<Vec<RepertoireEntry>, Error> {
     let entry = |Repertoire { name, side, document }| {
@@ -165,8 +178,12 @@ pub fn check_openings(app: AppHandle) -> Result<Vec<Departure>, Error> {
 }
 
 #[tauri::command(async)]
-pub fn next_review(app: AppHandle, among: Option<usize>) -> Result<Option<Pending>, Error> {
-    Ok(collection::games(&app)?.next_review(among)?)
+pub fn next_review(
+    app: AppHandle,
+    among: Option<usize>,
+    is_automatic: bool,
+) -> Result<Option<Pending>, Error> {
+    Ok(collection::games(&app)?.next_review(among, is_automatic)?)
 }
 
 /// Keeps what the engine found in a game, and the mistakes to practise.

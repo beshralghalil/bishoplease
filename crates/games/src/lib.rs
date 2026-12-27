@@ -6,6 +6,7 @@ mod endgame;
 mod people;
 mod profile;
 mod reviews;
+mod rules;
 mod search;
 mod sites;
 mod store;
@@ -16,6 +17,7 @@ pub use endgame::{Endgame, Verdict, endgame};
 pub use people::Person;
 pub use profile::{Period, Profile};
 pub use reviews::{Judged, OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
+pub use rules::{Every, Keep, Rules};
 pub use search::{Found, Next, Outcome, Page, Query, Scope};
 pub use sites::{Reading, Site};
 pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
@@ -34,6 +36,8 @@ pub enum Error {
     Known,
     #[error("Choose a name with up to 60 letters.")]
     Name,
+    #[error("Choose at least one game, a full date and speeds from the list.")]
+    Rules,
     #[error("This database is no longer offered.")]
     Unavailable,
     #[error("This game is no longer in the database.")]

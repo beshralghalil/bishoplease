@@ -9,11 +9,12 @@
   import { showKey } from '../settings/shortcuts';
   import IconButton from '../ui/IconButton.svelte';
   import GameTitle from './GameTitle.svelte';
+  import RushPanel from './RushPanel.svelte';
   import { themeNames } from './themes';
 
   const desk = getDesk();
   const { trainer } = desk;
-  const { exercise, step, tried, node, state } = $derived(trainer);
+  const { exercise, step, tried, node, state, rush } = $derived(trainer);
   const { values } = $derived(settings);
 
   const san = (text = '') => showSan(text, values.notation === 'symbols');
@@ -36,17 +37,22 @@
 <div class="page">
   <header>
     <h1>{trainer.title}</h1>
-    {#if exercise}
+    {#if exercise && !rush}
       <span class="muted numbers">
         {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
       </span>
     {/if}
-    <button type="button" onclick={() => desk.go(desk.trainedFrom)}>
+    <button
+      type="button"
+      onclick={() => (rush && !rush.isOver ? rush.finish() : desk.go(desk.trainedFrom))}
+    >
       {state === 'done' ? 'Back' : 'Stop'}
     </button>
   </header>
 
-  {#if state === 'done'}
+  {#if state === 'done' && rush}
+    <div class="end"><RushPanel {rush} /></div>
+  {:else if state === 'done'}
     <section class="panel end">
       <h2>
         {#if trainer.solved + trainer.failed}
@@ -101,100 +107,104 @@
         </div>
       </div>
 
-      <section class="panel" aria-label="Exercise">
-        <h2>{exercise.mistake ? 'Your mistake' : `${sideName} to move`}</h2>
-        {#if exercise.mistake}
-          <p>
-            In <GameTitle title={exercise.title} />, you played
-            <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
-          </p>
-        {:else if exercise.kind === 'opening'}
-          <p>
-            {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
-              .split('/')
-              .at(-1)}”?
-          </p>
-        {:else}
-          <p>Find the best move.</p>
-        {/if}
-
-        <p
-          class={[
-            'answer',
-            { wrong: state === 'wrong', solved: state === 'solved' && !trainer.hasFailed },
-          ]}
-          aria-live="polite"
-        >
-          {#if state === 'checking'}
-            Analysing…
-          {:else if state === 'wrong'}
-            {san(tried?.san)} is not it.
-          {:else if state === 'shown'}
-            {san(last?.san)} was the move.
-          {:else if tried}
-            {#if exercise.kind === 'opening'}
-              {san(tried.san)} is right too. This line goes on with another move.
-            {:else}
-              {san(tried.san)} works too.
-              {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
-            {/if}
-          {:else if state === 'solved'}
-            {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
-          {:else if trainer.ply > exercise.from && state === 'try'}
-            Right. Go on.
-          {/if}
-        </p>
-
-        {#if state === 'solved'}
-          {#if exercise.kind !== 'opening'}
-            {const at = $derived(exercise.from)}
-            <Finds
-              fen={exercise.steps[at - 1]?.fen ?? exercise.fen}
-              best={exercise.steps[at]?.san ?? ''}
-            />
-          {/if}
-          {#if themes.length || exercise.rating}
-            <p class="muted">
-              {themes.join(', ')}{exercise.rating
-                ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
-                : ''}
+      {#if rush}
+        <RushPanel {rush} />
+      {:else}<section class="panel" aria-label="Exercise">
+          <h2>{exercise.mistake ? 'Your mistake' : `${sideName} to move`}</h2>
+          {#if exercise.mistake}
+            <p>
+              In <GameTitle title={exercise.title} />, you played
+              <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
             </p>
-          {/if}
-        {/if}
-
-        <div class="actions">
-          {#if state === 'solved'}
-            <button type="button" class="primary" onclick={trainer.next} {@attach focus}>
-              {trainer.isLast ? 'Finish' : 'Next'}
-            </button>
-            {#if exercise.path.length}
-              <button type="button" onclick={() => desk.playOn(exercise)}>Play on from here</button>
-            {/if}
-            {#if exercise.mistake}
-              {const { game } = $derived(exercise.mistake)}
-              <button type="button" onclick={() => desk.openFound(game)}>Open the game</button>
-            {/if}
-          {:else if state === 'shown'}
-            <button type="button" class="primary" onclick={trainer.goOn} {@attach focus}>
-              Go on
-            </button>
+          {:else if exercise.kind === 'opening'}
+            <p>
+              {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
+                .split('/')
+                .at(-1)}”?
+            </p>
           {:else}
-            {#if state === 'wrong'}
-              <button type="button" class="primary" onclick={trainer.retry} {@attach focus}>
-                Retry
-              </button>
-            {/if}
-            <button
-              type="button"
-              disabled={!step || !(trainer.canMove || state === 'wrong')}
-              onclick={() => trainer.giveUp()}
-            >
-              Show the move
-            </button>
-            <button type="button" onclick={trainer.skip}>Skip</button>
+            <p>Find the best move.</p>
           {/if}
-        </div>
-      </section>
+
+          <p
+            class={[
+              'answer',
+              { wrong: state === 'wrong', solved: state === 'solved' && !trainer.hasFailed },
+            ]}
+            aria-live="polite"
+          >
+            {#if state === 'checking'}
+              Analysing…
+            {:else if state === 'wrong'}
+              {san(tried?.san)} is not it.
+            {:else if state === 'shown'}
+              {san(last?.san)} was the move.
+            {:else if tried}
+              {#if exercise.kind === 'opening'}
+                {san(tried.san)} is right too. This line goes on with another move.
+              {:else}
+                {san(tried.san)} works too.
+                {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
+              {/if}
+            {:else if state === 'solved'}
+              {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
+            {:else if trainer.ply > exercise.from && state === 'try'}
+              Right. Go on.
+            {/if}
+          </p>
+
+          {#if state === 'solved'}
+            {#if exercise.kind !== 'opening'}
+              {const at = $derived(exercise.from)}
+              <Finds
+                fen={exercise.steps[at - 1]?.fen ?? exercise.fen}
+                best={exercise.steps[at]?.san ?? ''}
+              />
+            {/if}
+            {#if themes.length || exercise.rating}
+              <p class="muted">
+                {themes.join(', ')}{exercise.rating
+                  ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
+                  : ''}
+              </p>
+            {/if}
+          {/if}
+
+          <div class="actions">
+            {#if state === 'solved'}
+              <button type="button" class="primary" onclick={trainer.next} {@attach focus}>
+                {trainer.isLast ? 'Finish' : 'Next'}
+              </button>
+              {#if exercise.path.length}
+                <button type="button" onclick={() => desk.playOn(exercise)}>
+                  Play on from here
+                </button>
+              {/if}
+              {#if exercise.mistake}
+                {const { game } = $derived(exercise.mistake)}
+                <button type="button" onclick={() => desk.openFound(game)}>Open the game</button>
+              {/if}
+            {:else if state === 'shown'}
+              <button type="button" class="primary" onclick={trainer.goOn} {@attach focus}>
+                Go on
+              </button>
+            {:else}
+              {#if state === 'wrong'}
+                <button type="button" class="primary" onclick={trainer.retry} {@attach focus}>
+                  Retry
+                </button>
+              {/if}
+              <button
+                type="button"
+                disabled={!step || !(trainer.canMove || state === 'wrong')}
+                onclick={() => trainer.giveUp()}
+              >
+                Show the move
+              </button>
+              <button type="button" onclick={trainer.skip}>Skip</button>
+            {/if}
+          </div>
+        </section>{/if}
     </main>
   {/if}
 </div>

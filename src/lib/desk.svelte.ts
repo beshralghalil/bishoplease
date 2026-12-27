@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 import * as api from './api';
-import type { Color, Exercise, GameQuery, GameView, Opening } from './api';
+import type { Color, Exercise, GameQuery, GameView, Opening, RushMode } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
@@ -14,11 +14,14 @@ import { Review } from './review/review.svelte';
 import { settings } from './settings/settings.svelte';
 import { Study } from './study.svelte';
 import { planFor, puzzleRating } from './train/plan';
+import { ratingAt, Rush, RUSHES } from './train/rush.svelte';
 import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
 
 /** Things to solve, fetched at a time. */
 const BATCH = 20;
+/** Small, because each batch is harder than the last. */
+const RUSH_BATCH = 5;
 
 export type Page =
   'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'downloads';
@@ -205,6 +208,19 @@ export class Desk {
     const keys = new Set(first.map(({ key }) => key));
     const rest = exercises.filter(({ key }) => !keys.has(key));
     this.solve({ title: 'Puzzles', exercises: [...first, ...rest], more });
+  }
+
+  /** As many puzzles as you can, each harder than the last. */
+  async rush(mode: RushMode) {
+    const seen = new Set<string>();
+    const more = async () => {
+      const found = await api.themePuzzles([], ratingAt(seen.size), RUSH_BATCH);
+      const fresh = found.filter(({ key }) => !seen.has(key));
+      for (const { key } of fresh) seen.add(key);
+      return fresh.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
+    };
+    const exercises = await notices.attempt(more);
+    if (exercises) this.solve({ title: RUSHES[mode].name, exercises, more, rush: new Rush(mode) });
   }
 
   /** Failed puzzles or mistakes, before they are due. */

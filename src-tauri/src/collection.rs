@@ -3,8 +3,8 @@
 use std::sync::{Mutex, TryLockError};
 
 use games::{
-    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Reading, Scope, Site,
-    Source,
+    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Reading, Rules, Scope,
+    Site, Source,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
@@ -86,6 +86,12 @@ pub fn link_account(app: AppHandle, person: i64, kind: Kind, name: &str) -> Resu
     Ok(())
 }
 
+/// What to keep from an account, and how often to read it.
+#[tauri::command(async)]
+pub fn set_rules(app: AppHandle, id: i64, rules: Rules) -> Result<(), Error> {
+    Ok(games(&app)?.set_rules(id, &rules)?)
+}
+
 /// Forgets an account or a database, with its games and your mistakes in them. Your saved copies stay.
 #[tauri::command(async)]
 pub fn remove_source(app: AppHandle, id: i64) -> Result<(), Error> {
@@ -93,11 +99,12 @@ pub fn remove_source(app: AppHandle, id: i64) -> Result<(), Error> {
     Ok(coach::store(&app)?.forget(id)?)
 }
 
-/// Adds new games from every account. Returns nothing if it is already running.
+/// Adds new games from these accounts. Returns nothing if it is already running.
 #[tauri::command(async)]
 pub fn sync_accounts(
     app: AppHandle,
     syncing: State<'_, Syncing>,
+    accounts: Vec<i64>,
     first: usize,
     on_progress: Channel<Progress>,
 ) -> Result<Option<Synced>, Error> {
@@ -109,7 +116,7 @@ pub fn sync_accounts(
     let games = games(&app)?;
     let check = watch(&app, "games");
     let mut done = Synced::default();
-    for source in games.sources()? {
+    for source in games.sources()?.into_iter().filter(|source| accounts.contains(&source.id)) {
         let Some(site) = Site::of(source.kind) else { continue };
         let tell = |reading| {
             let _ = on_progress.send(Progress { source: source.id, reading });

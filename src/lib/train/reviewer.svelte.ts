@@ -14,18 +14,21 @@ class Reviewer {
   /** Only the newest run may go on. */
   #run = 0;
 
-  /** `among` leaves out the older games. A quiet run says nothing at the end. */
-  async start(among?: number, isQuiet = false) {
+  /**
+   * `among` leaves out the older games. A run that starts by itself says nothing at the end, and
+   * leaves out accounts that do not want it.
+   */
+  async start(among?: number, isAutomatic = false) {
     if (this.isOn) return;
     this.isOn = true;
     const run = ++this.#run;
     const isDone = await notices.attempt(async () => {
-      while (await this.#reviewNext(run, among));
+      while (await this.#reviewNext(run, among, isAutomatic));
       return run === this.#run;
     });
     if (run !== this.#run) return;
     this.stop();
-    if (isDone && !isQuiet) notices.tell('All your games are reviewed.');
+    if (isDone && !isAutomatic) notices.tell('All your games are reviewed.');
   }
 
   stop() {
@@ -36,8 +39,12 @@ class Reviewer {
   }
 
   /** Returns whether to go on. */
-  async #reviewNext(run: number, among?: number): Promise<boolean> {
-    const game = await api.nextReview(among);
+  async #reviewNext(
+    run: number,
+    among: number | undefined,
+    isAutomatic: boolean,
+  ): Promise<boolean> {
+    const game = await api.nextReview(among, isAutomatic);
     if (!game || run !== this.#run) return false;
     const { id, title, left, you } = game;
     const line = game.line.map(looseNode);

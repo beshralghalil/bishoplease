@@ -206,6 +206,9 @@ export interface Source {
   kind: 'lichess' | 'chessCom' | 'database';
   name: string;
   games: number;
+  /** Games its rules leave out. */
+  hidden: number;
+  rules: Rules;
   /** Seconds since 1970. Missing until the first time. */
   synced: number | null;
   /** Whose account it is. */
@@ -213,6 +216,25 @@ export interface Source {
   /** After the last game at each speed. */
   ratings: { speed: string; rating: number }[];
 }
+
+export type RushMode = 'three' | 'five' | 'survival' | 'streak';
+
+/** What to take from an account. `null` and empty follow the general settings. */
+export interface Rules {
+  keep:
+    | { kind: 'all' }
+    | { kind: 'newest'; value: number }
+    /** From this day on, such as `2026-01-31`. */
+    | { kind: 'since'; value: string }
+    | null;
+  /** Empty for all of them. */
+  speeds: Speed[];
+  ratedOnly: boolean;
+  every: 'never' | 'start' | '10' | '60' | null;
+  /** Its games are not reviewed by themselves. */
+  skipReviews: boolean;
+}
+export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
 
 /** Statistics and training are about the active one. */
 export interface Person {
@@ -560,10 +582,17 @@ export const usePerson = (id: number) => invoke<void>('use_person', { id });
 export const removePerson = (id: number) => invoke<void>('remove_person', { id });
 export const linkAccount = (person: number, kind: Source['kind'], name: string) =>
   invoke<void>('link_account', { person, kind, name });
+export const setRules = (id: number, rules: Rules) => invoke<void>('set_rules', { id, rules });
 export const removeSource = (id: number) => invoke<void>('remove_source', { id });
 /** Returns nothing if it was already running. */
-export const syncAccounts = (first: number, onProgress: (reading: Reading) => void) =>
+/** `first`: how many games to get the first time, if the rules do not say. */
+export const syncAccounts = (
+  accounts: number[],
+  first: number,
+  onProgress: (reading: Reading) => void,
+) =>
   invoke<{ added: number; problems: string[] } | null>('sync_accounts', {
+    accounts,
     first,
     onProgress: new Channel(onProgress),
   });
@@ -600,6 +629,10 @@ export const practise = (kind: ExerciseKind, count: number) =>
   invoke<Exercise[]>('practise', { kind, count });
 export const themePuzzles = (themes: string[], rating: number, count: number) =>
   invoke<Exercise[]>('theme_puzzles', { themes, rating, count });
+/** The best score in each kind of puzzle rush. */
+export const rushBests = () => invoke<{ mode: RushMode; score: number }[]>('rush_bests');
+export const keepRush = (mode: RushMode, score: number) =>
+  invoke<void>('keep_rush', { mode, score });
 export const listOpenings = () => invoke<Opening[]>('list_openings');
 /** Whether the plans and main lines are downloaded. */
 export const hasBook = () => invoke<boolean>('has_book');
@@ -632,9 +665,9 @@ export const repertoireGaps = (name: string, rating: number) =>
   invoke<Gap[]>('repertoire_gaps', { name, rating });
 export const checkOpenings = () => invoke<Departure[]>('check_openings');
 
-/** `among` leaves out the older games. */
-export const nextReview = (among?: number) =>
-  invoke<PendingReview | null>('next_review', { among });
+/** `among` leaves out the older games, `isAutomatic` accounts that are not reviewed by themselves. */
+export const nextReview = (among: number | undefined, isAutomatic: boolean) =>
+  invoke<PendingReview | null>('next_review', { among, isAutomatic });
 export const keepReview = (
   { id, source }: PendingReview,
   review: GameReview,

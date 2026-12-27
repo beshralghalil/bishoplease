@@ -14,7 +14,7 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
+use crate::{Error, Rules, rules};
 
 /// Games written in one step. More is faster but needs more memory.
 const BATCH: usize = 5_000;
@@ -22,7 +22,7 @@ const BATCH: usize = 5_000;
 const TOLD: usize = 20;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
-const STEPS: [&str; 5] = [
+const STEPS: [&str; 6] = [
     "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
@@ -109,6 +109,18 @@ const STEPS: [&str; 5] = [
     -- So the next round reads the known games again and adds how they ended.
     UPDATE sources SET synced = NULL WHERE kind <> 'database';
     ",
+    // What each account keeps. `rated` is empty where nobody said.
+    "
+    ALTER TABLE sources ADD COLUMN rules TEXT;
+    ALTER TABLE games ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE games ADD COLUMN rated INTEGER;
+    UPDATE games SET rated = 0 WHERE event LIKE 'casual %'
+        AND source IN (SELECT id FROM sources WHERE kind = 'lichess');
+    DROP VIEW own;
+    CREATE VIEW own AS SELECT * FROM games WHERE you IS NOT NULL AND NOT hidden AND source IN (
+        SELECT sources.id FROM sources JOIN people ON people.id = person WHERE active
+    );
+    ",
 ];
 
 /// An import only knows how to go on or stop, so the reason is kept beside it.
@@ -156,10 +168,13 @@ pub struct Source {
     pub kind: Kind,
     pub name: String,
     pub games: i64,
+    /// Games its rules leave out.
+    pub hidden: i64,
     /// When it was last brought up to date, in seconds since 1970.
     pub synced: Option<i64>,
     /// Whose account it is. Databases belong to nobody.
     pub person: Option<i64>,
+    pub rules: Rules,
     /// Of an account, the highest first.
     pub ratings: Vec<Rating>,
 }
@@ -223,8 +238,9 @@ impl Games {
     pub fn sources(&self) -> Result<Vec<Source>, Error> {
         let connection = self.connect()?;
         let mut query = connection.prepare(
-            "SELECT id, kind, name, synced, person,
-                 (SELECT count(*) FROM games WHERE source = sources.id)
+            "SELECT id, kind, name, synced, person, rules,
+                 (SELECT count(*) FROM games WHERE source = sources.id AND NOT hidden),
+                 (SELECT count(*) FROM games WHERE source = sources.id AND hidden)
              FROM sources ORDER BY id",
         )?;
         let sources = query.query_map([], |row| {
@@ -234,7 +250,9 @@ impl Games {
                 name: row.get(2)?,
                 synced: row.get(3)?,
                 person: row.get(4)?,
-                games: row.get(5)?,
+                rules: rules::read(row.get(5)?),
+                games: row.get(6)?,
+                hidden: row.get(7)?,
                 ratings: Vec::new(),
             })
         })?;
@@ -243,7 +261,8 @@ impl Games {
         // SQLite takes the other columns from the row that has the maximum.
         let mut ratings = connection.prepare(
             "SELECT speed, iif(you = 'white', white_elo, black_elo) AS rating, max(played)
-             FROM games WHERE source = ? AND you IS NOT NULL AND rating IS NOT NULL AND speed <> ''
+             FROM games WHERE source = ? AND NOT hidden AND you IS NOT NULL AND rating IS NOT NULL
+                 AND speed <> ''
              GROUP BY speed ORDER BY rating DESC",
         )?;
         for source in sources.iter_mut().filter(|source| source.kind != Kind::Database) {
@@ -281,6 +300,18 @@ impl Games {
     pub(crate) fn mark_synced(&self, id: i64) -> Result<(), Error> {
         self.connect()?.execute("UPDATE sources SET synced = unixepoch() WHERE id = ?", [id])?;
         Ok(())
+    }
+
+    /// The id of the last game that was added.
+    pub(crate) fn last_id(&self) -> Result<i64, Error> {
+        let sql = "SELECT coalesce(max(id), 0) FROM games";
+        Ok(self.connect()?.query_row(sql, [], |row| row.get(0))?)
+    }
+
+    /// How many games came after another and are not left out.
+    pub(crate) fn added_since(&self, source: i64, id: i64) -> Result<usize, Error> {
+        let sql = "SELECT count(*) FROM games WHERE source = ? AND id > ? AND NOT hidden";
+        Ok(self.connect()?.query_row(sql, [source, id], |row| row.get(0))?)
     }
 
     /// When the newest game of an account was played, in seconds since 1970.
@@ -391,8 +422,8 @@ fn add(
     let mut insert = change.prepare_cached(
         "INSERT OR IGNORE INTO games (source, link, white, black, white_elo, black_elo, event,
          played, result, speed, opening, family, you, fen, moves, control, clocks, white_title, black_title,
-         termination)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         termination, rated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )?;
     let mut fill = change.prepare_cached(
         "UPDATE games SET control = coalesce(control, ?), clocks = coalesce(clocks, ?),
@@ -435,6 +466,7 @@ fn add(
             title(record, "WhiteTitle"),
             title(record, "BlackTitle"),
             termination,
+            rated(text("Event")),
         ])?;
         if new == 0 {
             if clocks.is_some() || termination.is_some() {
@@ -468,6 +500,15 @@ fn title<'a>(record: &'a Record, tag: &str) -> Option<&'a str> {
     record
         .tag(tag)
         .filter(|title| title.len() <= 3 && title.bytes().all(|b| b.is_ascii_uppercase()))
+}
+
+/// Lichess writes `rated blitz game` or `casual blitz game`. Others do not say.
+fn rated(event: &str) -> Option<bool> {
+    let first = event.split(' ').next()?;
+    if first.eq_ignore_ascii_case("rated") {
+        return Some(true);
+    }
+    first.eq_ignore_ascii_case("casual").then_some(false)
 }
 
 /// The address of the game. Without one, the same game can be added twice.
@@ -634,7 +675,8 @@ pub(crate) mod tests {
                    ALTER TABLE games DROP COLUMN control; ALTER TABLE games DROP COLUMN clocks;
                    DROP TABLE slips; DROP TABLE reviews;
                    ALTER TABLE games DROP COLUMN white_title; ALTER TABLE games DROP COLUMN black_title;
-                   ALTER TABLE games DROP COLUMN termination;
+                   ALTER TABLE games DROP COLUMN termination; ALTER TABLE games DROP COLUMN hidden;
+                   ALTER TABLE games DROP COLUMN rated; ALTER TABLE sources DROP COLUMN rules;
                    PRAGMA user_version = 1;";
         games.connect().unwrap().execute_batch(old).unwrap();
         assert_eq!(games.patterns().unwrap().waiting, 2);

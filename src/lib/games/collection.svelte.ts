@@ -1,5 +1,6 @@
 import * as api from '../api';
-import type { Color, Person, Source } from '../api';
+import type { Color, Person, Rules, Source } from '../api';
+import { isDue } from '../accounts/rules';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks, type Report } from '../ui/tasks.svelte';
@@ -21,6 +22,9 @@ class Collection {
   /** A database on its way in. */
   readonly adding = $derived(tasks.of('database'));
 
+  /** When each account was last read, in seconds since 1970. Also if it failed. */
+  readonly #tried = new Map<number, number>();
+
   readonly accounts = $derived(this.sources.filter(({ kind }) => kind !== 'database'));
   /** The one the statistics and the training are about. */
   readonly person = $derived(this.people.find(({ active }) => active));
@@ -39,13 +43,25 @@ class Collection {
     this.version += 1;
   }
 
+  /** Reads the accounts whose turn it is. */
+  syncDue(isStart = false) {
+    const now = Date.now() / 1000;
+    const general = settings.values.syncEvery;
+    const due = this.accounts.filter((account) => {
+      return isDue(account, general, now, this.#tried.get(account.id), isStart);
+    });
+    return this.sync(true, due);
+  }
+
   /** Rounds that start by themselves do not interrupt with errors. */
-  async sync(isQuiet = false) {
-    if (!this.accounts.length || this.syncing) return;
+  async sync(isQuiet = false, accounts = this.accounts) {
+    if (!accounts.length || this.syncing) return;
+    for (const { id } of accounts) this.#tried.set(id, Date.now() / 1000);
     const { syncFirst } = settings.values;
+    const ids = accounts.map(({ id }) => id);
     try {
       const result = await tasks.run('games', 'New games', (report) =>
-        api.syncAccounts(syncFirst, ({ source, games, done }) => {
+        api.syncAccounts(ids, syncFirst, ({ source, games, done }) => {
           this.reading = source;
           const name = this.accounts.find(({ id }) => id === source)?.name ?? '';
           report(done ?? undefined, `${name}: ${games.toLocaleString()} games`);
@@ -71,7 +87,7 @@ class Collection {
     });
     if (!isLinked) return false;
     await this.refresh();
-    void this.sync();
+    void this.#syncNew();
     return true;
   }
 
@@ -86,8 +102,31 @@ class Collection {
     if (!isAdded && id !== undefined) await notices.attempt(() => api.removePerson(id!));
     if (isAdded && id !== undefined) await notices.attempt(() => api.usePerson(id!));
     await this.refresh();
-    if (isAdded) void this.sync();
+    if (isAdded) void this.#syncNew();
     return isAdded ?? false;
+  }
+
+  /** Accounts that were never read to the end. */
+  #syncNew() {
+    return this.sync(
+      false,
+      this.accounts.filter(({ synced }) => synced === null),
+    );
+  }
+
+  /** Games that are left out are only hidden, so changing it back loses nothing. */
+  async setRules(id: number, rules: Rules): Promise<boolean> {
+    const isKept = await notices.attempt(async () => {
+      await api.setRules(id, rules);
+      return true;
+    });
+    if (!isKept) return false;
+    await this.refresh();
+    void this.sync(
+      true,
+      this.accounts.filter((account) => account.id === id && account.synced === null),
+    );
+    return true;
   }
 
   async change(action: () => Promise<unknown>) {

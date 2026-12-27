@@ -12,7 +12,9 @@ use crate::{Error, Exercise, Kind, Mistake, puzzles::Puzzle};
 
 pub(crate) const DAY: i64 = 86_400;
 
-const SCHEMA: &str = "
+/// Each one brings the file from one version to the next. Only ever add to the end.
+const STEPS: [&str; 2] = [
+    "
     CREATE TABLE cards (
         id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -35,8 +37,9 @@ const SCHEMA: &str = "
         fresh INTEGER NOT NULL
     );
     CREATE INDEX answers_at ON answers (at);
-    PRAGMA user_version = 1;
-";
+    ",
+    "CREATE TABLE rushes (mode TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL)",
+];
 
 /// Your progress, in one SQLite file. Puzzles are in a second one that can be replaced.
 #[derive(Debug, Clone)]
@@ -44,6 +47,8 @@ pub struct Training {
     folder: PathBuf,
     /// The accounts whose mistakes to train.
     accounts: Vec<i64>,
+    /// Games in them that are left out.
+    hidden: Vec<i64>,
 }
 
 /// How you did on a card. The first answer of the day counts.
@@ -79,14 +84,19 @@ struct Card {
 }
 
 impl Training {
-    pub fn new(folder: PathBuf, accounts: Vec<i64>) -> Self {
-        Self { folder, accounts }
+    pub fn new(folder: PathBuf, accounts: Vec<i64>, hidden: Vec<i64>) -> Self {
+        Self { folder, accounts, hidden }
     }
 
-    /// An SQL condition: mistakes only from these accounts.
+    /// An SQL condition: mistakes only from these accounts, and not from hidden games.
     fn own(&self) -> String {
-        let accounts: Vec<_> = self.accounts.iter().map(i64::to_string).collect();
-        format!("(kind <> 'mistake' OR source IN ({}))", accounts.join(","))
+        let list = |ids: &[i64]| ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        format!(
+            "CASE WHEN kind = 'mistake' THEN source IN ({})
+                 AND content ->> 'game' NOT IN ({}) ELSE TRUE END",
+            list(&self.accounts),
+            list(&self.hidden)
+        )
     }
 
     pub(crate) fn folder(&self) -> &Path {
@@ -100,15 +110,16 @@ impl Training {
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         let version = |connection: &Connection| {
-            connection.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+            connection.query_row("PRAGMA user_version", [], |row| row.get::<_, usize>(0))
         };
-        if version(&connection)? == 0 {
+        if version(&connection)? < STEPS.len() {
             let change =
                 connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            // Two connections may get here together.
-            if version(&change)? == 0 {
-                change.execute_batch(SCHEMA)?;
+            // Read again, because two connections may get here together.
+            for step in STEPS.iter().skip(version(&change)?) {
+                change.execute_batch(step)?;
             }
+            change.pragma_update(None, "user_version", STEPS.len())?;
             change.commit()?;
         }
         Ok(connection)
@@ -273,7 +284,7 @@ pub(crate) mod tests {
 
     pub fn training() -> (tempfile::TempDir, Training) {
         let folder = tempfile::tempdir().unwrap();
-        let training = Training::new(folder.path().join("data"), vec![1]);
+        let training = Training::new(folder.path().join("data"), vec![1], vec![]);
         (folder, training)
     }
 
@@ -314,6 +325,18 @@ pub(crate) mod tests {
         answer(&training, Kind::Opening, "white:1", false, now);
         let wait = due_in_days(&training, "white:1", now);
         assert!(wait < waits[3] / 4, "{wait} after {waits:?}");
+    }
+
+    #[test]
+    fn mistakes_in_hidden_games_are_not_asked() {
+        let (_folder, mut training) = training();
+        let fen = Position::default().fen();
+        training.add_mistakes(1, &[mistake(&fen, "e2e4")]).unwrap();
+        answer(&training, Kind::Opening, "white:1", true, NOW);
+        assert_eq!(training.totals().unwrap().mistakes, 1);
+        training.hidden = vec![7];
+        assert_eq!(training.totals().unwrap().mistakes, 0);
+        assert!(training.practise(Kind::Mistake, 5).unwrap().is_empty());
     }
 
     #[test]

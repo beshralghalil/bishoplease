@@ -5,6 +5,7 @@
   import { settings } from '../settings/settings.svelte';
   import { firstFen, puzzleRating } from '../train/plan';
   import { puzzles } from '../train/puzzles.svelte';
+  import RushPicks from '../train/RushPicks.svelte';
   import { themeNames } from '../train/themes';
   import { Lookup } from '../ui/lookup.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
@@ -66,6 +67,7 @@
     </div>
   {/if}
 </section>
+{#if totals.answer?.puzzles}<RushPicks />{/if}
 
 <style>
   .boards {

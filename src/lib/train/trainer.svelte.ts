@@ -4,6 +4,7 @@ import { playSound } from '../board/sound';
 import { judge, knownDrop, LIMITS } from '../review/judge';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
+import type { Rush } from './rush.svelte';
 import { isYourTurn, looseNode } from './slips';
 
 /**
@@ -13,6 +14,8 @@ import { isYourTurn, looseNode } from './slips';
 type State = 'watch' | 'try' | 'checking' | 'wrong' | 'shown' | 'solved' | 'done';
 
 const PAUSE = 500;
+/** In a rush, between a puzzle and the next. Long enough to see what was wrong. */
+const RUSH_PAUSE = { right: 250, wrong: 900 };
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 
@@ -21,12 +24,15 @@ export interface Training {
   exercises: Exercise[];
   /** Gets more when they run out. Without it, failed ones come again at the end. */
   more?: () => Promise<Exercise[]>;
+  /** Counts the answers. Each puzzle is asked once, and nothing is graded. */
+  rush?: Rush;
 }
 
 /** Asks one exercise after the other: openings, puzzles and mistakes alike. */
 export class Trainer {
   #more = $state.raw<Training['more']>();
   title = $state('');
+  rush = $state.raw<Rush>();
   exercises = $state.raw<Exercise[]>([]);
   at = $state(0);
   state = $state<State>('done');
@@ -59,22 +65,42 @@ export class Trainer {
   readonly total = $derived(this.#more ? undefined : this.exercises.length);
   readonly isLast = $derived(this.at + 1 === this.total);
 
-  async start({ title, exercises, more }: Training) {
+  async start({ title, exercises, more, rush }: Training) {
+    this.rush?.stop();
+    this.rush = rush;
     this.title = title;
     this.exercises = exercises;
     this.#more = more;
     this.#again.clear();
     this.solved = 0;
     this.failed = 0;
+    rush?.start(() => this.#end());
     await this.#begin(0);
   }
 
   stop() {
     if (!this.exercises.length) return;
+    this.rush?.stop();
     this.#run += 1;
     this.exercises = [];
     this.state = 'done';
     void notices.attempt(api.stopJudge);
+  }
+
+  /** A rush is over. */
+  #end() {
+    this.#run += 1;
+    this.state = 'done';
+  }
+
+  /** In a rush the next puzzle comes by itself. */
+  async #rushOn(rush: Rush, exercise: Exercise, isRight: boolean) {
+    const run = this.#run;
+    const goesOn = rush.count(exercise, isRight);
+    await wait(isRight ? RUSH_PAUSE.right : RUSH_PAUSE.wrong);
+    if (run !== this.#run) return;
+    if (goesOn) await this.next();
+    else rush.finish();
   }
 
   next = async () => {
@@ -117,8 +143,12 @@ export class Trainer {
     if (isRight === undefined) return this.retry();
     // Any mate or good move ends it.
     if (isRight) return this.#finish();
-    this.#fail(step);
     this.state = 'wrong';
+    if (this.rush) {
+      void this.#rushOn(this.rush, exercise, false);
+      return;
+    }
+    this.#fail(step);
   }
 
   retry = () => {
@@ -159,6 +189,7 @@ export class Trainer {
     const { exercise } = this;
     if (!exercise) {
       this.state = 'done';
+      this.rush?.finish();
       return;
     }
     this.state = 'watch';
@@ -190,6 +221,11 @@ export class Trainer {
 
   #finish() {
     const { exercise } = this;
+    if (this.rush && exercise) {
+      this.state = 'solved';
+      void this.#rushOn(this.rush, exercise, true);
+      return;
+    }
     if (exercise?.key && !this.hasFailed) this.#grade(exercise.key, true);
     if (!this.#again.has(this.at)) {
       if (this.hasFailed) this.failed += 1;

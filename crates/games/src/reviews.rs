@@ -178,18 +178,26 @@ impl Games {
         Ok(games.collect::<Result<_, _>>()?)
     }
 
-    /// The newest of your games without a review. `among` leaves out the older games.
-    pub fn next_review(&self, among: Option<usize>) -> Result<Option<Pending>, Error> {
+    /// The newest of your games without a review. `among` leaves out the older games, and
+    /// `is_automatic` the accounts that are not reviewed by themselves.
+    pub fn next_review(
+        &self,
+        among: Option<usize>,
+        is_automatic: bool,
+    ) -> Result<Option<Pending>, Error> {
         // SQLite reads a negative limit as none.
         let among = among.map_or(-1, |among| i64::try_from(among).unwrap_or(i64::MAX));
         loop {
             let connection = self.connect()?;
             let sql = format!(
                 "SELECT id, source, you, white || ' vs ' || black || ', ' || substr(played, 1, 10),
-                 count(*) OVER () FROM (SELECT * FROM own ORDER BY played DESC, id DESC LIMIT ?)
+                 count(*) OVER () FROM (
+                     SELECT * FROM own WHERE NOT (?2 AND source IN (
+                         SELECT id FROM sources WHERE rules ->> 'skipReviews'))
+                     ORDER BY played DESC, id DESC LIMIT ?1)
                  WHERE {WAITS} ORDER BY played DESC, id DESC LIMIT 1"
             );
-            let next = connection.query_row(&sql, [among], |row| {
+            let next = connection.query_row(&sql, params![among, is_automatic], |row| {
                 Ok(Pending {
                     id: row.get(0)?,
                     source: row.get(1)?,
@@ -365,18 +373,18 @@ mod tests {
     #[test]
     fn hands_out_every_long_game_once() {
         let (_folder, games, ann) = long_games();
-        let first = games.next_review(None).unwrap().unwrap();
+        let first = games.next_review(None, false).unwrap().unwrap();
         assert_eq!((first.source, first.you.as_str(), first.left), (ann, "white", 3));
         assert_eq!(first.title, "Ann vs Bob, 2026-12-03");
         assert_eq!((first.line.len(), first.line[1].san.as_str()), (25, "Nf3"));
         // The newest game is a short one.
-        assert!(games.next_review(Some(1)).unwrap().is_none());
-        assert_eq!(games.next_review(Some(3)).unwrap().unwrap().left, 2);
+        assert!(games.next_review(Some(1), false).unwrap().is_none());
+        assert_eq!(games.next_review(Some(3), false).unwrap().unwrap().left, 2);
         for _ in 0..3 {
-            let id = games.next_review(None).unwrap().unwrap().id;
+            let id = games.next_review(None, false).unwrap().unwrap().id;
             assert!(games.keep_review(id, &review(vec![])).unwrap());
         }
-        assert!(games.next_review(None).unwrap().is_none());
+        assert!(games.next_review(None, false).unwrap().is_none());
         assert_eq!(games.patterns().unwrap().games, 3);
         assert!(!games.keep_review(99, &review(vec![])).unwrap());
     }
@@ -384,7 +392,7 @@ mod tests {
     #[test]
     fn old_evals_move_to_the_cache() {
         let (folder, games, _) = long_games();
-        let id = games.next_review(None).unwrap().unwrap().id;
+        let id = games.next_review(None, false).unwrap().unwrap().id;
         games.keep_review(id, &review(vec![])).unwrap();
         let old = serde_json::to_string(&[judged()]).unwrap();
         games.connect().unwrap().execute("UPDATE reviews SET evals = ?", [old]).unwrap();
@@ -402,7 +410,7 @@ mod tests {
             vec![slip(Phase::Opening, Reason::LostPiece), slip(Phase::Middlegame, Reason::Other)],
             vec![slip(Phase::Opening, Reason::LostPiece)],
         ] {
-            let id = games.next_review(None).unwrap().unwrap().id;
+            let id = games.next_review(None, false).unwrap().unwrap().id;
             games.keep_review(id, &review(slips)).unwrap();
         }
         let patterns = games.patterns().unwrap();

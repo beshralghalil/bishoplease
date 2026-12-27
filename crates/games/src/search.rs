@@ -103,7 +103,7 @@ impl Games {
     /// Newest first, a page at a time.
     pub fn search(&self, query: &Query) -> Result<Page, Error> {
         let any = query.source.map(|_| "TRUE");
-        let mut conditions = vec![any.unwrap_or_else(|| query.scope.condition())];
+        let mut conditions = vec!["NOT hidden", any.unwrap_or_else(|| query.scope.condition())];
         let mut values: Vec<Box<dyn ToSql>> = Vec::new();
         let mut add = |condition, value: Box<dyn ToSql>| {
             conditions.push(condition);
@@ -162,7 +162,7 @@ impl Games {
             "SELECT san, sum(result = '1-0'), sum(result = '1/2-1/2'), sum(result = '0-1'),
                  CAST(avg((white_elo + black_elo) / 2) AS INTEGER)
              FROM positions JOIN games ON games.id = game
-             WHERE key = ? AND san <> '' AND {} GROUP BY san ORDER BY count(*) DESC",
+             WHERE key = ? AND san <> '' AND NOT hidden AND {} GROUP BY san ORDER BY count(*) DESC",
             scope.condition()
         ))?;
         let moves = moves.query_map([key], |row| {

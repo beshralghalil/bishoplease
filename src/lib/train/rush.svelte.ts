@@ -1,0 +1,78 @@
+import * as api from '../api';
+import type { Exercise, RushMode } from '../api';
+import { notices } from '../ui/notices.svelte';
+
+const MINUTE = 60_000;
+const TICK = 100;
+
+export const RUSHES: Record<
+  RushMode,
+  { name: string; about: string; time?: number; misses: number }
+> = {
+  three: { name: '3 minutes', about: 'Three misses end it', time: 3 * MINUTE, misses: 3 },
+  five: { name: '5 minutes', about: 'Three misses end it', time: 5 * MINUTE, misses: 3 },
+  survival: { name: 'Survival', about: 'No clock, three misses', misses: 3 },
+  streak: { name: 'Streak', about: 'No clock, no misses', misses: 1 },
+};
+
+/** The same for everybody, so scores can be compared. There are few puzzles above the last. */
+export const ratingAt = (index: number) => Math.min(2500, 500 + 40 * index);
+
+/** Counts one run. The trainer asks the puzzles. */
+export class Rush {
+  readonly mode: RushMode;
+  score = $state(0);
+  misses = $state(0);
+  missed = $state.raw<Exercise[]>([]);
+  /** Milliseconds. Missing without a clock. */
+  left = $state<number>();
+  /** Before this run. Missing until it is known. */
+  best = $state<number>();
+  isOver = $state(false);
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #onend = () => {};
+
+  constructor(mode: RushMode) {
+    this.mode = mode;
+    this.left = RUSHES[mode].time;
+  }
+
+  start(onend: () => void) {
+    this.#onend = onend;
+    const { time } = RUSHES[this.mode];
+    void notices.attempt(async () => {
+      const bests = await api.rushBests();
+      this.best = bests.find(({ mode }) => mode === this.mode)?.score ?? 0;
+    });
+    if (time === undefined) return;
+    const end = performance.now() + time;
+    this.#timer = setInterval(() => {
+      this.left = Math.max(0, end - performance.now());
+      if (this.left === 0) this.finish();
+    }, TICK);
+  }
+
+  /** Returns whether there is a next puzzle. */
+  count(exercise: Exercise, isRight: boolean): boolean {
+    if (isRight) this.score += 1;
+    else {
+      this.misses += 1;
+      this.missed = [...this.missed, exercise];
+    }
+    return this.misses < RUSHES[this.mode].misses;
+  }
+
+  /** Ends the run and keeps the score. */
+  finish = () => {
+    if (this.isOver) return;
+    this.stop();
+    this.#onend();
+    if (this.score) void notices.attempt(() => api.keepRush(this.mode, this.score));
+  };
+
+  /** Ends it without a score. */
+  stop() {
+    clearInterval(this.#timer);
+    this.isOver = true;
+  }
+}

@@ -41,11 +41,11 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [ ] An engine that explores the map with moves people really play
 - [ ] Compare two lines side by side
-- [ ] Your own clock settings for bot games
+- [x] Your own clock settings for bot games
 - [ ] Explanations in plain language
-- [ ] More kinds of puzzles, such as puzzle rush
+- [x] More kinds of puzzles, such as puzzle rush
 - [ ] Analysis on a cloud engine
-- [ ] Sync settings for each account, such as only the latest 300 games
+- [x] Sync settings for each account, such as only the latest 300 games
 - [ ] A smoother board on fast screens
 
 ## Later
