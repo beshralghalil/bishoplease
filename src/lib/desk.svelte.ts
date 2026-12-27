@@ -5,6 +5,7 @@ import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
 import { Course } from './learn/course.svelte';
+import { grow } from './map/grow';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
@@ -17,6 +18,7 @@ import { planFor, puzzleRating } from './train/plan';
 import { ratingAt, Rush, RUSHES } from './train/rush.svelte';
 import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
+import { tasks } from './ui/tasks.svelte';
 
 /** Things to solve, fetched at a time. */
 const BATCH = 20;
@@ -276,6 +278,50 @@ export class Desk {
     await this.study.edit([{ kind: 'play', node: from.id, moves: line }]);
   }
 
+  /** Adds the best moves for one side from here on, and what people at your rating reply. */
+  async grow(side: Color) {
+    const { study } = this;
+    const node = study.current;
+    if (!node) return;
+    if (!this.analysis.active) return (this.dialog = 'setup');
+    if (!people.isInstalled) {
+      const action = { label: 'Get it', run: () => this.download('people') };
+      return notices.tell('This needs the model of how people play.', action);
+    }
+    const { reportTime, yourRating, mapGrow } = settings.values;
+    const judge = async (fen: string) => {
+      const found = await api.evaluate(fen, reportTime);
+      // Any error ends a stopped task quietly.
+      if (tasks.of('grow')?.isStopping) throw new Error('Stopped.');
+      if (found) study.recordEval(fen, found);
+      return found;
+    };
+    const lines = await notices.attempt(() =>
+      tasks.run('grow', 'Exploring', (report) =>
+        grow(
+          node.fen,
+          side,
+          mapGrow,
+          {
+            judge,
+            guess: (fen) => api.guessMoves(fen, yourRating),
+            play: async (fen, uci) => (await api.tryMove(fen, uci)).fen,
+          },
+          (count) => report(count / mapGrow, `${count} of ${mapGrow}`),
+        ),
+      ),
+    );
+    if (!this.review.progress) void notices.attempt(api.stopJudge);
+    if (!lines) return;
+    const before = study.nodes.size;
+    const edits = lines.map((moves) => ({ kind: 'play' as const, node: node.id, moves }));
+    if (!(await study.edit(edits, false))) return;
+    const added = study.nodes.size - before;
+    if (!added) return notices.tell('Nothing new to add here.');
+    const undo = { label: 'Undo', run: () => void study.undo() };
+    notices.tell(`Added ${added} ${added === 1 ? 'move' : 'moves'}.`, undo);
+  }
+
   nameOf(side: Color): string {
     // The game itself gets its names with the first move.
     if (this.game.isOpen) return side === this.game.you ? 'You' : this.game.opponent;
@@ -323,6 +369,7 @@ export class Desk {
     this.demo.stop();
     this.replay.stop();
     if (this.review.progress) this.review.stop();
+    tasks.stop('grow');
     this.game.leave();
   }
 }

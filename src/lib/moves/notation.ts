@@ -72,6 +72,9 @@ export const splitSan = (san: string): { text: string; piece?: string }[] =>
 
 export const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
+/** Positions are the same when only the move counters differ. */
+export const positionKey = (fen: string) => fen.split(' ', 4).join(' ');
+
 /** `12.` or `12...` for the move that led to this position. */
 export function moveNumber(fen: string): { number: number; color: Color } {
   const next = Number(fen.split(' ')[5]) || 1;

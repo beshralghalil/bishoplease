@@ -67,7 +67,7 @@
       label: 'Downloads',
       command: 'keyDownloads',
       isHere: desk.page === 'downloads',
-      task: tasks.list[0],
+      task: tasks.downloads[0],
       go: () => desk.go('downloads'),
     },
   ]);

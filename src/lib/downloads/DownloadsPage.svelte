@@ -26,9 +26,9 @@
 
 <main class="page">
   <h1>Downloads</h1>
-  {#if tasks.list.length}
+  {#if tasks.downloads.length}
     <section class="panel running" aria-label="Running now">
-      {#each tasks.list as task (task.id)}<TaskBar {task} isTitled />{/each}
+      {#each tasks.downloads as task (task.id)}<TaskBar {task} isTitled />{/each}
     </section>
   {/if}
   <div class="tabs">

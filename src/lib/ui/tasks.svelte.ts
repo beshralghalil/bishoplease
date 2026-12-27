@@ -19,7 +19,8 @@ export type Report = (done?: number, detail?: string) => void;
 /** Everything that is running. It goes on when you leave the page. */
 class Tasks {
   readonly #running = new SvelteMap<string, Task>();
-  readonly list = $derived([...this.#running.values()]);
+  /** Exploring the map is no download, and shows itself there. */
+  readonly downloads = $derived([...this.#running.values()].filter(({ id }) => id !== 'grow'));
 
   of = (id: string) => this.#running.get(id);
 

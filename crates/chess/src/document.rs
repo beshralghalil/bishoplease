@@ -117,8 +117,13 @@ impl Document {
 
     /// Applies a change and returns the move to show. A failed edit changes nothing.
     pub fn edit(&mut self, at: NodeId, edit: Edit) -> Result<NodeId, Error> {
+        self.edit_all(at, vec![edit])
+    }
+
+    /// Several changes that are undone together. If one fails, none is made.
+    pub fn edit_all(&mut self, at: NodeId, edits: Vec<Edit>) -> Result<NodeId, Error> {
         let mut game = self.game.clone();
-        let show = apply(&mut game, at, edit)?;
+        let show = edits.into_iter().try_fold(at, |at, edit| apply(&mut game, at, edit))?;
         if game != self.game {
             let before = std::mem::replace(&mut self.game, game);
             self.undo.push((before, at));
@@ -237,6 +242,18 @@ mod tests {
         assert_eq!(document.game().nodes().count(), 1);
         document.edit(ROOT, Edit::Rename { node: ROOT, name: " ".into() }).unwrap();
         assert!(!document.view().can_undo);
+    }
+
+    #[test]
+    fn edits_made_together_are_undone_together() {
+        let mut document = Document::default();
+        document.edit_all(ROOT, vec![play(&["e2e4"]), play(&["d2d4"])]).unwrap();
+        assert_eq!(document.game().nodes().count(), 3);
+        document.undo(ROOT);
+        assert_eq!(document.game().nodes().count(), 1);
+
+        assert!(document.edit_all(ROOT, vec![play(&["e2e4"]), play(&["e2e5"])]).is_err());
+        assert_eq!(document.game().nodes().count(), 1);
     }
 
     #[test]

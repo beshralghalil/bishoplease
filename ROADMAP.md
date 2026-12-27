@@ -39,7 +39,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: deeper analysis
 
-- [ ] An engine that explores the map with moves people really play
+- [x] An engine that explores the map with moves people really play
 - [ ] Compare two lines side by side
 - [x] Your own clock settings for bot games
 - [ ] Explanations in plain language

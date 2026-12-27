@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Color, MoveNode } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
+  import { getDesk } from '../desk.svelte';
   import { moveNumber, symbolText } from '../moves/notation';
   import San from '../moves/San.svelte';
   import Badge from '../review/Badge.svelte';
@@ -11,6 +12,8 @@
   import type { Study } from '../study.svelte';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
+  import TaskBar from '../ui/TaskBar.svelte';
+  import { tasks } from '../ui/tasks.svelte';
   import type { Dot } from './graph';
   import { lineScore } from './lines';
   import ScoreChip from './ScoreChip.svelte';
@@ -18,6 +21,9 @@
 
   let { study, review, orientation }: { study: Study; review: Review; orientation: Color } =
     $props();
+
+  const desk = getDesk();
+  const growing = $derived(tasks.of('grow'));
 
   // One map per study, for as long as it is on screen.
   // svelte-ignore state_referenced_locally
@@ -166,6 +172,17 @@
     <button type="button" class="quiet all" aria-pressed={showsAll} onclick={toggleAll}>
       Unfold all
     </button>
+    <button
+      type="button"
+      class="quiet all explore"
+      title="Adds the best moves for {orientation === 'white'
+        ? 'White'
+        : 'Black'} from here on, and what players rated {values.yourRating} reply"
+      disabled={growing !== undefined || review.progress !== undefined}
+      onclick={() => desk.grow(orientation)}
+    >
+      Explore
+    </button>
     <IconButton
       icon="name"
       label={study.branch ? 'Name this side line' : 'Name this move'}
@@ -186,6 +203,7 @@
       onclick={() => study.delete(study.currentId)}
     />
   </header>
+  {#if growing}<div class="growing"><TaskBar task={growing} isTitled /></div>{/if}
   {#if naming && named}
     <form onsubmit={rename}>
       <input
@@ -377,10 +395,18 @@
   }
 
   .all {
-    margin-right: auto;
     padding-inline: 10px;
     font-size: 0.875rem;
     white-space: nowrap;
+  }
+
+  /* The buttons with only an icon go to the other end. */
+  .explore {
+    margin-right: auto;
+  }
+
+  .growing {
+    padding: 4px 12px 8px;
   }
 
   form {

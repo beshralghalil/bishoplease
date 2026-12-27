@@ -216,7 +216,7 @@ pub fn edit_game(
     edits: Vec<Edit>,
 ) -> Result<Response, Error> {
     let mut open = workspace.open();
-    let show = edits.into_iter().try_fold(at, |at, edit| open.document.edit(at, edit))?;
+    let show = open.document.edit_all(at, edits)?;
     open.changed(&app, show)
 }
 

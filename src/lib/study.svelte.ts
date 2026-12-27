@@ -3,11 +3,9 @@ import * as api from './api';
 import type { Annotation, Edit, Ending, Eval, GameView, MoveNode, NodeState, Score } from './api';
 import { playSound } from './board/sound';
 import { branchOf, countMoves, nextAlternative, pathTo, type Nodes } from './map/lines';
+import { positionKey } from './moves/notation';
 import { settings } from './settings/settings.svelte';
 import { notices } from './ui/notices.svelte';
-
-/** Positions are the same when only the move counters differ. */
-const positionKey = (fen: string) => fen.split(' ', 4).join(' ');
 
 /** The open game: its moves, where you are in it, and every way to change it. */
 export class Study {

@@ -311,6 +311,18 @@ export const DEFINITIONS = [
     kind: 'toggle',
     value: true,
   },
+  {
+    key: 'mapGrow',
+    area: 'Analysis map',
+    label: 'Moves to add when exploring',
+    help: 'The engine takes the thinking time of a review for each of them.',
+    kind: 'range',
+    value: 30,
+    min: 10,
+    max: 100,
+    step: 10,
+    unit: '',
+  },
   { key: 'mapScores', area: 'Analysis map', label: 'Show scores', kind: 'toggle', value: true },
   {
     key: 'mapComments',
