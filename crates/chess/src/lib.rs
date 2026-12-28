@@ -1,6 +1,7 @@
 //! Chess rules, positions, move trees and PGN.
 
 mod document;
+mod explain;
 mod game;
 mod merge;
 mod openings;
@@ -11,6 +12,7 @@ mod sacrifice;
 mod sample;
 
 pub use document::{Document, Edit, GameView, NodeView};
+pub use explain::{Gain, Loot, Target, Trick, explain};
 pub use game::{Annotation, Game, Node, NodeId, ROOT, Shape};
 pub use merge::merge;
 pub use openings::{named_lines, opening};

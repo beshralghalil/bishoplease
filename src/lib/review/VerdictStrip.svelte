@@ -9,6 +9,7 @@
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
   import Badge from './Badge.svelte';
+  import Reasons from './Reasons.svelte';
   import { isBlunt, SENTENCES } from './judge';
 
   let { node }: { node: MoveNode } = $props();
@@ -19,6 +20,8 @@
   const verdict = $derived(review.verdictOf(node));
   const from = $derived(study.nodes.get(node.parent ?? -1));
   const score = $derived(study.scoreOf(node));
+  const had = $derived(from && study.evalOf(from));
+  const has = $derived(study.evalOf(node));
   const { number, color } = $derived(moveNumber(node.fen));
   const reviewed = $derived(review.report.moves.find((move) => move.node.id === node.id));
 </script>
@@ -48,6 +51,9 @@
           The engine would play this too.
         {/if}
       </p>
+      {#if from && had && has && label !== 'book'}
+        <Reasons {from} {node} {label} before={had} after={has} />
+      {/if}
       {#if from && best}<Finds fen={from.fen} {best} played={node.san} />{/if}
       <Chances fen={node.fen} />
       <div class="actions">

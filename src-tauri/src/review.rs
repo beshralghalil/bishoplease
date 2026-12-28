@@ -6,7 +6,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use chess::{Eval, Played, Position, Score};
+use chess::{Eval, Gain, Played, Position, Score, explain};
 use engine::{Analyst, Limit, Search};
 use games::{Cache, Limits};
 use tauri::{AppHandle, Manager, State};
@@ -190,6 +190,12 @@ pub fn stop_judge(judges: State<'_, Judges>, background: bool) {
 #[tauri::command]
 pub fn play_line(fen: &str, moves: Vec<String>) -> Result<Vec<Played>, Error> {
     Ok(Position::from_fen(fen)?.line(&moves))
+}
+
+/// What a line wins, to explain a move.
+#[tauri::command]
+pub fn explain_line(fen: &str, moves: Vec<String>) -> Result<Option<Gain>, Error> {
+    Ok(explain(&Position::from_fen(fen)?, &moves))
 }
 
 /// Tries a move without adding it to the game. Accepts the same text as the move box.

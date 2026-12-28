@@ -5,7 +5,7 @@ use shakmaty::{Chess, Move, Position as _, Role, Square};
 /// The least a sacrifice gives up, in pawns. Two is a rook for a knight or a bishop.
 const LEAST: i32 = 2;
 
-fn value(role: Role) -> i32 {
+pub(crate) fn value(role: Role) -> i32 {
     match role {
         Role::Pawn => 1,
         Role::Knight | Role::Bishop => 3,

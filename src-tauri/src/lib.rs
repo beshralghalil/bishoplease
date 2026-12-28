@@ -100,6 +100,7 @@ pub fn run() {
             review::cache_size,
             review::clear_cache,
             review::play_line,
+            review::explain_line,
             review::try_move,
             collection::list_sources,
             collection::list_people,

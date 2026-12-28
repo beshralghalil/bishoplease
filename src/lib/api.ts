@@ -33,6 +33,30 @@ export interface Eval {
   second: Score | null;
 }
 
+export type Loot =
+  | { kind: 'pawns'; count: number }
+  | { kind: 'piece'; role: string }
+  | { kind: 'exchange' | 'promotion' | 'material' };
+
+export interface Target {
+  role: string;
+  square: string;
+}
+
+export type Trick =
+  | { kind: 'fork'; targets: Target[] }
+  | { kind: 'loose'; target: Target }
+  | { kind: 'pin'; target: Target; behind: string };
+
+/** What a line wins, for the side that moves first (`yours`) or the other. */
+export interface Gain {
+  yours: boolean;
+  loot: Loot;
+  /** The first move of the side that wins. */
+  san: string;
+  trick: Trick | null;
+}
+
 /** A move and the position it leads to. */
 export interface Played {
   san: string;
@@ -567,6 +591,9 @@ export const limitCache = (days: number, megabytes: number) =>
 /** In bytes. */
 export const cacheSize = () => invoke<number>('cache_size');
 export const clearCache = () => invoke<void>('clear_cache');
+/** What a line wins. `null` if nothing, or if it stops in the middle of a trade. */
+export const explainLine = (fen: string, moves: string[]) =>
+  invoke<Gain | null>('explain_line', { fen, moves });
 export const playLine = (fen: string, moves: string[]) =>
   invoke<Played[]>('play_line', { fen, moves });
 
