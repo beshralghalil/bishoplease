@@ -72,6 +72,11 @@ pub fn explain(start: &Position, line: &[String]) -> Option<Gain> {
     };
     let winner = if yours { you } else { !you };
     let key = steps.iter().position(|step| step.before.turn() == winner)?;
+    // Something won much later is not what this move is about.
+    let mut soon = steps[key..].iter().step_by(2).take(2);
+    if !soon.any(|step| step.played.is_capture() || step.played.is_promotion()) {
+        return None;
+    }
     let san = start.to_san(line).into_iter().nth(key)?;
     Some(Gain { yours, loot, san, trick: trick(&steps[key..]) })
 }
@@ -250,6 +255,15 @@ mod tests {
         assert_eq!(at(trade, "b5c6 d7c6 e1g1 g8f6"), None);
         assert_eq!(at(trade, "b5c6"), None);
         assert_eq!(at(trade, "d2d3 g8f6"), None);
+    }
+
+    #[test]
+    fn a_gain_far_away_says_nothing() {
+        let fen = "4k3/8/8/4n3/8/8/3P4/4K3 w - - 0 1";
+        let line = "e1e2 e8e7 e2e3 e7e6 d2d4 e6d6 d4e5 d6e7";
+        assert_eq!(at(fen, line), None);
+        let soon = at(fen, "d2d4 e8e7 d4e5 e7e6").unwrap();
+        assert_eq!(soon.loot, Loot::Piece { role: "knight" });
     }
 
     #[test]

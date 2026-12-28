@@ -40,11 +40,13 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 ## Next: deeper analysis
 
 - [x] An engine that explores the map with moves people really play
-- [ ] Compare two lines side by side
+- [x] Compare two lines side by side
 - [x] Your own clock settings for bot games
-- [ ] Explanations in plain language
+- [x] Explanations in plain language
 - [x] More kinds of puzzles, such as puzzle rush
-- [ ] Analysis on a cloud engine
+- [x] Analysis on another computer, or with two engines at once
+- [x] Known evaluations from Lichess
+- [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games
 - [ ] A smoother board on fast screens
 

@@ -82,9 +82,8 @@ export async function saveAnimation(desk: Desk): Promise<boolean> {
   const context = paper(ANIMATION);
   const draw = await painter(desk.orientation === 'black');
   const pixels = () => context.getImageData(0, 0, ANIMATION, ANIMATION).data;
-  // Every frame has the same colours, and the second also has those of the last move.
-  const sample = line[1] ?? start;
-  draw(context, sample.fen, sample.uci);
+  // Every frame has the same colours. These two squares show those of a last move.
+  draw(context, start.fen, 'd4d5');
   const palette = quantize(pixels(), 256);
 
   const gif = GIFEncoder();

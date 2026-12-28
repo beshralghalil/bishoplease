@@ -66,7 +66,9 @@ export function reasonsFor(facts: Facts, show: (san: string) => string): string[
   const mate = mateFor(after, color);
   if (!facts.isBad) {
     if (mate) return [`${NAMES[color]} mates in ${mate}.`];
-    return done?.yours && !facts.isAnswer ? [explainGain(done, color, show)] : [];
+    // A pawn for lost time, as in a gambit, is no reason to call a move good.
+    const isAhead = after.kind === 'centipawns' && after.value * (color === 'white' ? 1 : -1) >= 50;
+    return done?.yours && isAhead && !facts.isAnswer ? [explainGain(done, color, show)] : [];
   }
 
   const reasons = [];

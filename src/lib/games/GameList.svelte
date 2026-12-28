@@ -27,7 +27,7 @@
         </span>
         {#if game.accuracy !== null}
           <span class="accuracy numbers" title="Your accuracy">
-            {Math.round(game.accuracy)}%<span class="visually-hidden"> accuracy</span>
+            {Math.round(game.accuracy)}% <span class="visually-hidden">accuracy</span>
           </span>
         {/if}
         <span class="muted day">{showDay(game.played)}</span>

@@ -55,12 +55,16 @@ it('speaks of mate before anything else', () => {
 
 it('calls taking back what it is', () => {
   expect(reasons({ isAnswer: true, best: gain(true, 'Nf3') })).toEqual(['Nf3 wins back a knight.']);
-  expect(reasons({ isBad: false, isAnswer: true, done: gain(true, 'Nxd5') })).toEqual([]);
+  expect(
+    reasons({ isBad: false, after: pawns(300), isAnswer: true, done: gain(true, 'Nxd5') }),
+  ).toEqual([]);
 });
 
 it('says what a good move wins', () => {
   const trick = { kind: 'loose', target: { role: 'knight', square: 'd5' } } as const;
-  expect(reasons({ isBad: false, done: gain(true, 'Bxd5', { trick }) })).toEqual([
+  const good = { isBad: false, done: gain(true, 'Bxd5', { trick }) };
+  expect(reasons({ ...good, after: pawns(310) })).toEqual([
     'Nothing protects the knight on d5. Bxd5 wins a knight.',
   ]);
+  expect(reasons({ ...good, after: pawns(10) })).toEqual([]);
 });

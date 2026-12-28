@@ -149,6 +149,7 @@
 
 <style>
   section {
+    container-type: inline-size;
     padding: 10px 16px 12px;
   }
 
@@ -173,6 +174,17 @@
 
   h3 span {
     font-weight: 400;
+  }
+
+  /* One letter of the name helps nobody. */
+  @container (width < 340px) {
+    header h2 {
+      display: none;
+    }
+
+    header label {
+      margin-left: auto;
+    }
   }
 
   label {

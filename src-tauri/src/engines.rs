@@ -257,7 +257,7 @@ fn translate_line(position: &Position, line: Line) -> AnalysisLine {
 pub fn install_engine(app: AppHandle, id: &str, on_progress: Channel<f64>) -> Result<(), Error> {
     let progress = progress(&app, "engine", on_progress);
     let program = engine::install(id, &engines_folder(&app)?, progress)?;
-    add(&app, id.to_owned(), EngineConfig { program, ..EngineConfig::default() })
+    add(&app, id.to_owned(), EngineConfig { program, ..EngineConfig::default() }, None)
 }
 
 /// Lets the person pick a program. It is added only if it answers like an engine.
@@ -266,7 +266,7 @@ pub fn add_engine(app: AppHandle) -> Result<bool, Error> {
     let Some(picked) = app.dialog().file().blocking_pick_file() else { return Ok(false) };
     let program = picked.into_path().map_err(|_| Error::File)?;
     let id = program.to_string_lossy().into_owned();
-    add(&app, id, EngineConfig { program, ..EngineConfig::default() })?;
+    add(&app, id, EngineConfig { program, ..EngineConfig::default() }, None)?;
     Ok(true)
 }
 
@@ -279,13 +279,13 @@ pub fn add_remote_engine(app: AppHandle, address: &str, program: &str) -> Result
     let mut options = vec![("Hash".to_owned(), "512".to_owned())];
     options.extend(threads.map(|cores| ("Threads".to_owned(), cores.to_string())));
     let setup = EngineConfig { program: engine::SSH.into(), args, options };
-    add(&app, format!("{address}:{program}"), setup).map_err(|error| match error {
+    add(&app, format!("{address}:{program}"), setup, Some(address)).map_err(|error| match error {
         Error::Engine(_) => Error::Remote(address.to_owned()),
         error => error,
     })
 }
 
-fn add(app: &AppHandle, id: String, setup: EngineConfig) -> Result<(), Error> {
+fn add(app: &AppHandle, id: String, setup: EngineConfig, place: Option<&str>) -> Result<(), Error> {
     let probe = Engine::start(&setup, |_| {})?;
     let identity = probe.identity().clone();
     drop(probe);
@@ -299,7 +299,10 @@ fn add(app: &AppHandle, id: String, setup: EngineConfig) -> Result<(), Error> {
             let known = setup.options.into_iter().filter(|(name, _)| is_known(name));
             (known.collect(), Limit::default())
         });
-        let name = if identity.name.is_empty() { id.clone() } else { identity.name };
+        let mut name = if identity.name.is_empty() { id.clone() } else { identity.name };
+        if let Some(place) = place {
+            name = format!("{name} on {place}");
+        }
         let (program, args) = (setup.program, setup.args);
         let entry = EngineEntry { id: id.clone(), name, program, args, available, options, limit };
         config.engines.push(entry);
@@ -414,7 +417,7 @@ pub fn add_bundled(app: &AppHandle) -> Result<(), Error> {
         .find(|path| path.ends_with("libbishoplease_lib.so"))
         .map(|path| path.with_file_name("libstockfish.so"))
         .ok_or(Error::NoEngine)?;
-    add(app, "stockfish".into(), EngineConfig { program, ..EngineConfig::default() })
+    add(app, "stockfish".into(), EngineConfig { program, ..EngineConfig::default() }, None)
 }
 
 #[cfg(test)]

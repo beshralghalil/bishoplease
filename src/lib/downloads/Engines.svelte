@@ -26,12 +26,12 @@
             <b class="on">In use</b>
           {:else}
             <button type="button" onclick={() => run(() => api.useEngine(id))}>
-              Use<span class="visually-hidden"> {name}</span>
+              Use <span class="visually-hidden">{name}</span>
             </button>
           {/if}
           <button type="button" onclick={() => openSettings('Engines')}>Settings</button>
           <button type="button" onclick={() => run(() => api.removeEngine(id))}>
-            Remove<span class="visually-hidden"> {name}</span>
+            Remove <span class="visually-hidden">{name}</span>
           </button>
         </Row>
       {/each}

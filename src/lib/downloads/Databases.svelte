@@ -64,7 +64,7 @@
     {#each collection.databases as { id, name, games } (id)}
       <Row title={name} about="{games.toLocaleString()} games">
         <button type="button" onclick={() => desk.findGames({ scope: 'databases', source: id })}>
-          Search<span class="visually-hidden"> {name}</span>
+          Search <span class="visually-hidden">{name}</span>
         </button>
         {#if removing === id}
           <button type="button" class="danger" onclick={() => collection.remove(id)}>
@@ -72,7 +72,7 @@
           </button>
         {:else}
           <button type="button" onclick={() => (removing = id)}>
-            Remove<span class="visually-hidden"> {name}</span>
+            Remove <span class="visually-hidden">{name}</span>
           </button>
         {/if}
       </Row>

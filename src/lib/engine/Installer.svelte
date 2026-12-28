@@ -87,7 +87,7 @@
           disabled={installing !== undefined}
           onclick={() => install(offer)}
         >
-          Install<span class="visually-hidden"> {offer.name}</span>
+          Install <span class="visually-hidden">{offer.name}</span>
         </button>
       {/if}
     </li>

@@ -401,6 +401,7 @@
 
   header {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
     align-items: center;
     padding: 4px 6px;

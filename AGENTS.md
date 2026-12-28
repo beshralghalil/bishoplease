@@ -30,6 +30,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
 | `src/lib/downloads` | One page for everything that can be downloaded | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
+| `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
@@ -40,6 +41,12 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size. The second-best score is kept too, so many tried moves are judged without the engine (`knownDrop` in `judge.ts`).
 
+**Explanations** say only what the engine's line proves. `crates/chess/src/explain.rs` finds what a line wins and how, `src/lib/review/reasons.ts` puts it into words. No sure fact means no sentence.
+
+**The second engine** is only shown. Its scores are never kept, because engines count depth in their own way.
+
+**An engine on another computer** is `ssh` with arguments. `crates/engine/src/remote.rs` checks the address and the program, because both end up in a shell.
+
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
 
 **A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
@@ -48,7 +55,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte`, not with chess characters. They use small bitmaps (`board/icons.ts`), because masks and SVGs in long lists scroll badly.
 
-**Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. A new kind needs a `Kind` and a place in `session.rs`.
+**Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. `Master` is a game to guess and is not graded. A new kind needs a `Kind` and a place in `session.rs`.
 
 **Adding a command** needs an entry in `src/lib/settings/shortcuts.ts` and what it does in `src/lib/commands/commands.ts`. Settings and the search box pick it up.
 
