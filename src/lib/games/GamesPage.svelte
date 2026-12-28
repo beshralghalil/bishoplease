@@ -3,6 +3,7 @@
   import * as api from '../api';
   import type { SavedGame, Source } from '../api';
   import { getDesk } from '../desk.svelte';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { notices } from '../ui/notices.svelte';
@@ -66,12 +67,19 @@
   const isFrom = (id: number) => place.kind === 'found' && place.source?.id === id;
   const focus = (input: HTMLInputElement) => input.focus();
 
-  let list: HTMLElement;
+  /** On a small screen, the places come up from the bottom. */
+  const id = $props.id();
+  let isOpening = $state(false);
+  const name = $derived(
+    place.kind === 'saved'
+      ? (place.folder ?? 'All saved games')
+      : (place.source?.name ??
+          { all: 'All games', accounts: 'All accounts', databases: 'All databases' }[place.scope]),
+  );
 
   function pick(chosen: typeof place) {
     place = chosen;
-    // On a phone the games are below the accounts.
-    if (small.current) list.scrollIntoView({ block: 'start' });
+    if (small.current) document.getElementById(id)?.hidePopover();
   }
 </script>
 
@@ -104,11 +112,29 @@
 {/snippet}
 
 <main class="page">
-  <h1>Games</h1>
-  <OpenBox onadded={refresh} />
+  <div class="top">
+    <h1>Games</h1>
+    {#if small.current}
+      <button type="button" aria-expanded={isOpening} onclick={() => (isOpening = !isOpening)}>
+        <Icon name="add" />Open a game
+      </button>
+    {/if}
+  </div>
+  {#if isOpening || !small.current}<OpenBox onadded={refresh} />{/if}
+  {#if small.current}
+    <button type="button" class="chosen" popovertarget={id}>
+      <b>{name}</b><Icon name="down" />
+    </button>
+    {#if collection.syncing}<TaskBar task={collection.syncing} isTitled />{/if}
+  {/if}
 
   <div class="layout">
-    <nav aria-label="Where games come from">
+    <nav
+      {id}
+      class="sheet"
+      aria-label="Where games come from"
+      popover={small.current ? 'auto' : null}
+    >
       <h2>Saved</h2>
       <ul>
         <li>
@@ -182,7 +208,7 @@
       </button>
     </nav>
 
-    <section class="panel" aria-label="Games" bind:this={list}>
+    <section class="panel" aria-label="Games">
       {#if place.kind === 'saved'}
         <SavedGames
           {games}
@@ -199,6 +225,25 @@
 </main>
 
 <style>
+  .top,
+  .top button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  h1 {
+    flex: 1;
+  }
+
+  .chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    text-align: left;
+  }
+
   .layout {
     display: grid;
     flex: 1;
@@ -284,17 +329,30 @@
 
   @media (max-width: 820px) {
     .layout {
-      flex: none;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: 220px minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .layout {
+      display: flex;
+      min-height: 0;
     }
 
-    nav,
-    section {
-      overflow: visible;
+    nav:not(:popover-open) {
+      display: none;
+    }
+
+    .place {
+      align-items: center;
+      min-height: 44px;
     }
 
     section {
-      min-height: 80dvh;
+      flex: 1;
+      margin: 0 -14px -20px;
+      border-width: 1px 0 0;
+      border-radius: 0;
     }
   }
 </style>

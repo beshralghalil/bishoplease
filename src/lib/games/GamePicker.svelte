@@ -67,6 +67,7 @@
 </button>
 <div
   id={menu}
+  class="sheet"
   popover
   role="dialog"
   aria-label="Choose a game"

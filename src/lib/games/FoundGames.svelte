@@ -2,6 +2,8 @@
   import * as api from '../api';
   import type { GameQuery, Scope, Source } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { small } from '../ui/device';
+  import Icon from '../ui/Icon.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { collection } from './collection.svelte';
   import GameList from './GameList.svelte';
@@ -25,6 +27,9 @@
   let minRating = $state<number | null>(null);
   let outcome = $state<GameQuery['outcome'] | ''>('');
   let fen = $derived(first?.fen);
+  /** A small screen shows the other filters when asked. */
+  let isFiltering = $state(false);
+  const count = $derived([event, opening, minRating, outcome, fen].filter(Boolean).length);
 
   const filters = $derived({
     scope,
@@ -56,39 +61,51 @@
 
 <header>
   <input type="search" aria-label="Player" placeholder="Player" bind:value={player} />
-  <input type="search" aria-label="Opening" placeholder="Opening" bind:value={opening} />
-  <input type="search" aria-label="Event" placeholder="Event" bind:value={event} />
-  <input
-    type="number"
-    aria-label="Lowest rating"
-    placeholder="Rating from"
-    min="0"
-    max="4000"
-    step="100"
-    bind:value={minRating}
-  />
-  <select aria-label="Result" bind:value={outcome}>
-    <option value="">Any result</option>
-    {#if isYours}
-      <option value="won">You won</option>
-      <option value="lost">You lost</option>
-    {:else}
-      <option value="white">White won</option>
-      <option value="black">Black won</option>
-    {/if}
-    <option value="draw">Draw</option>
-  </select>
-  {#if fen}
-    <button type="button" onclick={() => (fen = undefined)}>Any position</button>
-  {:else}
+  {#if small.current}
     <button
       type="button"
-      title="Only games that reached the position on the board"
-      disabled={!desk.study.current}
-      onclick={() => (fen = desk.study.current?.fen)}
+      class="filters"
+      aria-expanded={isFiltering}
+      onclick={() => (isFiltering = !isFiltering)}
     >
-      Position on the board
+      <Icon name="filter" />Filters{count ? ` (${count})` : ''}
     </button>
+  {/if}
+  {#if isFiltering || !small.current}
+    <input type="search" aria-label="Opening" placeholder="Opening" bind:value={opening} />
+    <input type="search" aria-label="Event" placeholder="Event" bind:value={event} />
+    <input
+      type="number"
+      aria-label="Lowest rating"
+      placeholder="Rating from"
+      min="0"
+      max="4000"
+      step="100"
+      bind:value={minRating}
+    />
+    <select aria-label="Result" bind:value={outcome}>
+      <option value="">Any result</option>
+      {#if isYours}
+        <option value="won">You won</option>
+        <option value="lost">You lost</option>
+      {:else}
+        <option value="white">White won</option>
+        <option value="black">Black won</option>
+      {/if}
+      <option value="draw">Draw</option>
+    </select>
+    {#if fen}
+      <button type="button" onclick={() => (fen = undefined)}>Any position</button>
+    {:else}
+      <button
+        type="button"
+        title="Only games that reached the position on the board"
+        disabled={!desk.study.current}
+        onclick={() => (fen = desk.study.current?.fen)}
+      >
+        Position on the board
+      </button>
+    {/if}
   {/if}
 </header>
 
@@ -116,7 +133,7 @@
     disabled={(found.answer?.games.length ?? 0) < 2}
     onclick={() => desk.openMerged(found.answer?.games ?? [])}
   >
-    Merge into one map
+    Merge <span class="words">into one map</span>
   </button>
   <button type="button" disabled={skip === 0} onclick={() => (skip -= PAGE)}>Newer</button>
   <button type="button" disabled={skip + PAGE >= total} onclick={() => (skip += PAGE)}>
@@ -140,6 +157,27 @@
   header input {
     flex: 1 1 110px;
     min-width: 0;
+  }
+
+  @media (max-width: 720px) {
+    header input:first-child {
+      flex: 1 0 55%;
+    }
+
+    footer {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    footer button {
+      padding-inline: 10px;
+    }
+  }
+
+  .filters {
+    display: flex;
+    gap: 6px;
+    align-items: center;
   }
 
   .results {

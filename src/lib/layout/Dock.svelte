@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { IconName } from '../ui/Icon.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import {
     movePanel,
@@ -31,6 +32,16 @@
     ArrowRight: 'right',
     ArrowUp: 'up',
     ArrowDown: 'down',
+  };
+  const ICONS: Record<PanelId, IconName> = {
+    map: 'map',
+    engine: 'engine',
+    verdict: 'name',
+    report: 'chart',
+    moves: 'moves',
+    openings: 'learn',
+    repertoire: 'open',
+    notes: 'edit',
   };
   /** Pixels before a click becomes a drag. */
   const THRESHOLD = 6;
@@ -151,7 +162,7 @@
           <Tabs
             label="Panels"
             isCompact
-            tabs={visible.map((id) => ({ id, label: PANELS[id] }))}
+            tabs={visible.map((id) => ({ id, label: PANELS[id], icon: ICONS[id] }))}
             controls="panel-{front}"
             hint={onchange && 'Drag to move this panel, or press Alt and an arrow key'}
             ongrab={onchange && grab}
@@ -239,7 +250,11 @@
     /* Below the board, and scrolling with it on a very small phone. */
     .dock {
       flex: 1 0 240px;
-      padding: 0 6px 6px;
+    }
+
+    .group {
+      border-width: 1px 0 0;
+      border-radius: 0;
     }
   }
 </style>

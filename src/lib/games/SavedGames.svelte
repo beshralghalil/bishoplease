@@ -170,6 +170,10 @@
     white-space: nowrap;
   }
 
+  .game .numbers {
+    white-space: nowrap;
+  }
+
   .date {
     margin-left: auto;
     white-space: nowrap;
@@ -178,5 +182,33 @@
   .danger {
     color: var(--danger);
     border-color: var(--danger);
+  }
+
+  /* The name gets a row of its own. */
+  @media (max-width: 720px) {
+    input {
+      max-width: none;
+    }
+
+    li {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .game {
+      flex-wrap: wrap;
+      gap: 0 12px;
+      font-size: 0.875rem;
+    }
+
+    .name {
+      flex: 1 0 100%;
+      max-width: 100%;
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+
+    .date {
+      margin: 0;
+    }
   }
 </style>

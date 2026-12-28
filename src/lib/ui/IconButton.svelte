@@ -7,9 +7,11 @@
     label: string;
     /** Shown in the tooltip. */
     shortcut?: string;
+    /** Stands under the icon in the bar at the bottom of a phone. */
+    caption?: string;
   }
 
-  let { icon, label, shortcut, ...rest }: Props = $props();
+  let { icon, label, shortcut, caption, ...rest }: Props = $props();
 </script>
 
 <button
@@ -19,5 +21,5 @@
   title={shortcut ? `${label} (${shortcut})` : label}
   {...rest}
 >
-  <Icon name={icon} />
+  <Icon name={icon} />{#if caption}<span class="on-phone">{caption}</span>{/if}
 </button>

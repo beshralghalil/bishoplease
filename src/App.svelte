@@ -24,7 +24,7 @@
   import Setup from './lib/setup/Setup.svelte';
   import { link } from './lib/link/link.svelte';
   import { goBack } from './lib/ui/back';
-  import { isPhone } from './lib/ui/device';
+  import { isPhone, small } from './lib/ui/device';
   import { reviewer } from './lib/train/reviewer.svelte';
   import TrainPage from './lib/train/TrainPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
@@ -100,12 +100,12 @@
     return isNew && collection.isLoaded && !collection.people.length;
   }
 
-  /** Without the menu there is more room, and no slip of the thumb. The back button still works. */
+  /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(
-    isPhone &&
+    (isPhone || small.current) &&
       (desk.page === 'course' ||
-        (desk.page === 'train' && desk.trainer.state !== 'done') ||
-        (desk.page === 'board' && (desk.game.isPlaying || desk.replay.isOn))),
+        (desk.page === 'board' && (small.current || desk.game.isOpen || desk.replay.isOn)) ||
+        (desk.page === 'train' && desk.trainer.state !== 'done')),
   );
 
   const close = () => (desk.dialog = undefined);

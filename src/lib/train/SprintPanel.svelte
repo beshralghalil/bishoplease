@@ -44,7 +44,7 @@
             : `${sprint.missed.length} missed ones`}
         </button>
       {/if}
-      <button type="button" onclick={() => desk.go(desk.trainedFrom)}>Done</button>
+      <button type="button" onclick={desk.leave}>Done</button>
     </div>
   {:else}
     {#if sprint.left !== undefined}
@@ -128,17 +128,26 @@
   @media (max-width: 720px), (max-height: 500px) {
     .over {
       flex: 1;
+      align-items: stretch;
+      padding: 0;
+      background: none;
+      border: 0;
     }
 
     .panel.ask {
       flex-flow: row wrap;
-      gap: 8px 20px;
-      align-content: safe center;
+      gap: 6px 20px;
+      align-content: safe end;
+      justify-content: center;
+    }
+
+    .ask .clock {
+      width: 100%;
     }
 
     .ask h2,
     .answer {
-      width: 100%;
+      flex: none;
     }
 
     .over .actions {

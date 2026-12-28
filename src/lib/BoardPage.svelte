@@ -14,9 +14,11 @@
   import { LAYOUTS, PHONE, readLayout, writeLayout, type PanelId } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
-  import { speakPosition, speakSan } from './moves/notation';
+  import MoveStrip from './moves/MoveStrip.svelte';
+  import { speakPosition, speakSan, turnOf } from './moves/notation';
   import San from './moves/San.svelte';
   import Notes from './moves/Notes.svelte';
+  import GameMenu from './play/GameMenu.svelte';
   import GamePanel from './play/GamePanel.svelte';
   import ReplayPanel from './review/ReplayPanel.svelte';
   import ReportPanel from './review/ReportPanel.svelte';
@@ -25,6 +27,7 @@
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
   import { compact, isPhone, small } from './ui/device';
+  import Icon from './ui/Icon.svelte';
   import IconButton from './ui/IconButton.svelte';
 
   const desk = getDesk();
@@ -47,8 +50,6 @@
   );
 
   const narrow = new MediaQuery('max-width: 1160px');
-  /** The buttons of the game are in the same row. */
-  const isTight = $derived(compact.current && game.isOpen);
   const layoutKey = $derived(
     isSimple ? 'layoutSimple' : narrow.current ? 'layoutNarrow' : 'layoutPro',
   );
@@ -76,9 +77,9 @@
     if (isAway || replay.isOn || review.progress) return false;
     return game.isPlaying ? values.botEvalBar : values.engineOn && !study.position?.ending;
   });
-  const hasEvalBar = $derived(
-    !replay.isOn && (game.isPlaying ? values.botEvalBar : values.evalBar),
-  );
+  /** It may not appear above the board of a phone when a game ends, or the board would move. */
+  const isInGame = $derived(small.current ? game.isOpen : game.isPlaying);
+  const hasEvalBar = $derived(!replay.isOn && (isInGame ? values.botEvalBar : values.evalBar));
   const isThreat = $derived(values.threat && !game.isPlaying && !isSimple);
   const best = $derived(analysis.thinking?.lines[0]);
   const chances = $derived(values.evalStyle === 'chances' && !isThreat ? best?.chances : undefined);
@@ -122,13 +123,19 @@
     {side}
     {fen}
     time={game.isOpen ? game.time?.[side] : undefined}
+    isActive={game.isPlaying && turnOf(fen) === side}
   />
 {/snippet}
 
 <svelte:document onvisibilitychange={() => (isAway = isPhone && document.hidden)} />
 
 <div class="desk">
-  {#if !game.isOpen && !(replay.isOn && compact.current)}<TopBar />{/if}
+  {#if replay.isOn && compact.current}
+    <header>
+      <IconButton icon="back" label="Back to the game" onclick={() => replay.stop()} />
+      <h1>Your mistakes</h1>
+    </header>
+  {:else if !game.isOpen}<TopBar />{/if}
 
   {#if node && shown}
     <main
@@ -138,7 +145,7 @@
         'board-screen': game.isOpen || replay.isOn,
       }}
       style:--board-size={values.boardSize / 100}
-      style:--bar={hasEvalBar ? '30px' : '0px'}
+      style:--bar={hasEvalBar && !small.current ? '30px' : '0px'}
     >
       <div class="board parts">
         {@render player(top, shown.fen)}
@@ -159,9 +166,14 @@
         </div>
         {@render player(orientation, shown.fen)}
         {#if demo.isOn}
-          <div class="controls" role="group" aria-label={demo.title}>
-            <IconButton icon="back" label="Back" onclick={() => demo.step(-1)} />
-            <IconButton icon="forward" label="Forward" onclick={() => demo.step(1)} />
+          <div class="controls bar" role="group" aria-label={demo.title}>
+            <IconButton icon="back" label="Back" caption="Back" onclick={() => demo.step(-1)} />
+            <IconButton
+              icon="forward"
+              label="Forward"
+              caption="Next"
+              onclick={() => demo.step(1)}
+            />
             <p class="line">
               <b>{demo.title}:</b>
               {#each demo.moves as { san, color }, index (index)}
@@ -170,15 +182,19 @@
                 </span>{' '}
               {/each}
             </p>
-            <button type="button" onclick={() => desk.addDemo()}>Add to the game</button>
+            <button type="button" onclick={() => desk.addDemo()}>
+              <span class="on-phone"><Icon name="add" /></span>Add to the game
+            </button>
             <button type="button" class="primary" onclick={() => demo.stop()}>Done</button>
           </div>
         {:else}
-          <div class="controls">
+          <div class="controls bar">
+            {#if game.isOpen && compact.current}<GameMenu />{/if}
             {#if !replay.isOn}
-              {#if !isTight}
+              {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="first"
+                  caption="Start"
                   label="Go to the start"
                   shortcut={showKey(values.keyStart)}
                   onclick={() => study.toStart()}
@@ -187,34 +203,41 @@
               <IconButton
                 icon="back"
                 label="Back"
+                caption="Back"
                 shortcut={showKey(values.keyBack)}
                 onclick={() => study.back()}
               />
               <IconButton
                 icon="forward"
                 label="Forward"
+                caption="Next"
                 shortcut={showKey(values.keyForward)}
                 onclick={() => study.forward()}
               />
-              {#if !isTight}
+              {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="last"
+                  caption="End"
                   label="Go to the end"
                   shortcut={showKey(values.keyEnd)}
                   onclick={() => study.toEnd()}
                 />
               {/if}
             {/if}
-            <IconButton
-              icon="flip"
-              label="Turn the board"
-              shortcut={showKey(values.keyFlip)}
-              onclick={() => (desk.isFlipped = !desk.isFlipped)}
-            />
-            {#if isSideLine && study.branch?.parent != null}
-              {const back = $derived(study.branch.parent)}
+            {const back = $derived(isSideLine ? study.branch?.parent : undefined)}
+            {#if !(compact.current && (game.isOpen || back != null))}
+              <IconButton
+                icon="flip"
+                label="Turn the board"
+                caption="Turn"
+                shortcut={showKey(values.keyFlip)}
+                onclick={() => (desk.isFlipped = !desk.isFlipped)}
+              />
+            {/if}
+            {#if back != null}
               <button type="button" class="return" onclick={() => study.select(back)}>
-                Side line. Back to the game
+                <span class="on-phone"><Icon name="undo" /></span>
+                <span class="words">Side line. Back to the</span> <span>game</span>
               </button>
             {/if}
             <TypedMove onmove={type} />
@@ -238,7 +261,7 @@
               void desk.report();
             }}
           />
-          <MoveList {study} />
+          {#if small.current}<MoveStrip {study} />{:else}<MoveList {study} />{/if}
         </aside>
       {:else}
         <Dock
@@ -394,10 +417,10 @@
 
   @media (max-width: 720px) {
     main {
-      --board: round(down, 100vw - 12px - var(--bar), 8px);
+      --board: round(down, 100vw, 8px);
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 0;
       padding: 0;
       overflow-y: auto;
     }
@@ -409,16 +432,27 @@
 
     .board > :global(.strip) {
       flex: none;
-      padding-inline: 8px;
+      padding-inline: 12px;
     }
 
     .play {
+      position: relative;
       flex: none;
-      gap: 4px;
-      justify-content: center;
-      padding: 2px;
-      border-width: 2px;
-      border-radius: 6px;
+      flex-direction: column;
+      gap: 0;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+    }
+
+    /* A border would make the board smaller. */
+    .side::after {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      content: '';
+      border: 3px dashed var(--side-line);
     }
 
     .controls {
@@ -427,16 +461,26 @@
       z-index: 1;
       flex: none;
       flex-wrap: wrap;
+      gap: 4px;
       order: 1;
-      justify-content: space-around;
-      padding: 4px 8px;
+      padding: 6px;
       background: var(--surface);
       border-top: 1px solid var(--border);
     }
 
-    .controls > :global(button) {
-      min-width: 52px;
-      min-height: 48px;
+    .controls > button {
+      margin: 0;
+    }
+
+    .controls .line {
+      flex: 1 0 100%;
+      order: -1;
+      padding: 4px 8px;
+      margin: 0;
+    }
+
+    .controls .return {
+      color: var(--side-line);
     }
 
     .board-screen .play {
@@ -456,30 +500,49 @@
     .board-screen .play + :global(.strip) {
       grid-area: bottom;
     }
+
+    .game .board > :global(.strip) {
+      height: 52px;
+      font-size: 1.0625rem;
+    }
+
+    .game .board > :global(.strip .clock) {
+      padding: 3px 12px;
+      font-size: 1.375rem;
+    }
+
+    /* Three buttons for you to look around, two for the game. */
+    .game {
+      --left: minmax(0, 1.5fr);
+      --rest: 230px;
+    }
+
+    .game .wide > :global(ol) {
+      grid-area: moves;
+    }
   }
 
-  @media (max-width: 720px), (max-height: 500px) {
-    .board-screen {
-      --rest: 320px;
-    }
-
-    .game {
-      --ask: auto;
-      --moves: minmax(0, 1fr);
-    }
-
-    .game .wide > :global(:last-child) {
-      grid-area: moves;
-      min-height: 0;
-      margin: 0 8px 4px;
+  /* The names have to make room for the panels. */
+  @media (max-width: 720px) and (max-height: 740px) {
+    main:not(.game) .board > :global(.strip) {
+      display: none;
     }
   }
 
   /* A phone on its side: only the board and the panels fit. */
   @media (max-height: 500px) {
     .desk > :global(header),
-    .board > :global(.strip) {
+    main:not(.game) .board > :global(.strip) {
       display: none;
+    }
+
+    .game .board > :global(.strip) {
+      grid-area: top;
+      padding-inline: 8px;
+    }
+
+    .game .play + :global(.strip) {
+      grid-area: bottom;
     }
 
     main,
@@ -490,6 +553,17 @@
 
     .board-screen {
       --rest-sideways: 24px;
+    }
+
+    .game {
+      --ask-sideways: auto;
+      --moves-sideways: minmax(0, 1fr);
+    }
+
+    .game .wide > :global(:last-child) {
+      grid-area: moves;
+      min-height: 0;
+      margin: 0 8px 4px;
     }
 
     .board-screen .play {

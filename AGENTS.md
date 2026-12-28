@@ -51,9 +51,9 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **An engine on another computer** is `ssh` with arguments. `crates/engine/src/remote.rs` checks the address and the program, because both end up in a shell.
 
-**Phones** get the same pages. `src/lib/ui/device.ts` tells a phone (`isPhone`) and a narrow screen (`small`), the panels become the tabs of `PHONE` in `layout.ts`, and `src/lib/ui/back.ts` decides what the back button does. A phone runs only the engine that comes with the app.
+**Phones** get the same pages. `src/lib/ui/device.ts` tells a phone (`isPhone`) and a narrow screen (`small`), the panels become the tabs of `PHONE` in `layout.ts`, and `src/lib/ui/back.ts` decides what the back button does. A phone runs only the engine that comes with the app. The main menu is hidden while a board is open, so every board needs its own way back (`desk.leave`). Menus and dialogs come up from the bottom: give a popover the class `sheet`.
 
-**A page with a board to answer on** is a `.board-screen` (`app.css`). On a phone its `.ask` is above the board, and its `.controls` and `.actions` are in a bar at the bottom, near the thumb. The board must not move when the text or the buttons change.
+**A page with a board to answer on** is a `.board-screen` (`app.css`). On a phone its `.ask` is right above the board, and its `.controls` and `.actions` are one bar at the bottom, near the thumb: icons with a word under them, and at most one filled button. The board must not move when the text or the buttons change.
 
 **Syncing** happens in `src-tauri/src/phone.rs`. The phone connects, compares both sides and tells the computer what to change. Each crate has a `sync.rs` for its own data. Accounts, reviews and training only grow. Saved games are compared with the last time, so deleting works too, and a game that changed on both sides is kept twice. Raise `VERSION` in `crates/link/src/request.rs` when the messages change.
 

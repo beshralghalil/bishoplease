@@ -5,6 +5,7 @@
   import { DEFINITIONS, matches } from '../settings/definitions';
   import { settings } from '../settings/settings.svelte';
   import { showKey, SHORTCUTS, type Command } from '../settings/shortcuts';
+  import { isPhone } from '../ui/device';
   import Dialog from '../ui/Dialog.svelte';
   import { notices } from '../ui/notices.svelte';
   import type { Commands } from './commands';
@@ -43,7 +44,7 @@
     ).map(({ key, label }) => ({
       id: key,
       label,
-      hint: showKey(settings.values[key]),
+      hint: isPhone ? '' : showKey(settings.values[key]),
       run: commands[key],
     }));
     if (!query.trim()) return actions;

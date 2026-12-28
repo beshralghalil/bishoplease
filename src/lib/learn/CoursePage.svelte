@@ -174,12 +174,14 @@
         <IconButton
           icon="back"
           label="Back"
+          caption="Back"
           shortcut={showKey(values.keyBack)}
           onclick={() => course.step(-1)}
         />
         <IconButton
           icon="forward"
           label="Forward"
+          caption="Next"
           shortcut={showKey(values.keyForward)}
           onclick={() => course.step(1)}
         />
@@ -220,7 +222,9 @@
             Practise <span class="words">this line</span>
           </button>
           <button type="button" onclick={() => add([current])}>
-            Add <span class="words">it</span> to <span class="words">my</span> repertoire
+            <span class="on-phone"><Icon name="add" /></span>
+            <span class="words">Add it to my repertoire</span>
+            <span class="on-phone" aria-hidden="true">Repertoire</span>
           </button>
         </div>
       {/if}
@@ -442,14 +446,16 @@
 
   @media (max-width: 720px), (max-height: 500px) {
     main {
-      --ask: auto;
-      --moves: minmax(0, 1fr);
-      --rest: 360px;
+      --ask: minmax(0, 1fr);
+      --below: 0px;
+      --rest: 340px;
     }
 
     .back {
       order: -1;
-      padding: 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 10px;
       margin: 0;
       background: none;
       border: 0;
@@ -460,14 +466,14 @@
     }
 
     .tabs {
-      grid-area: ask;
+      grid-area: moves;
       min-width: 0;
     }
 
     .text,
     .lines {
-      grid-area: moves;
-      margin: 0 0 6px;
+      grid-area: ask;
+      margin: 0;
       overflow-y: auto;
       border-width: 0 0 1px;
       border-radius: 0;
@@ -480,8 +486,9 @@
     .line {
       flex-wrap: nowrap;
       grid-area: line;
-      min-height: 36px;
-      padding-inline: 8px;
+      align-items: center;
+      height: 44px;
+      padding: 0 8px;
       overflow: auto hidden;
       white-space: nowrap;
       scrollbar-width: none;
@@ -489,6 +496,23 @@
 
     .line button {
       flex: none;
+    }
+  }
+
+  /* Beside the board, the lower one of the two rows is the one that grows. */
+  @media (max-height: 500px) {
+    main {
+      --ask-sideways: auto;
+      --moves-sideways: minmax(0, 1fr);
+    }
+
+    .tabs {
+      grid-area: ask;
+    }
+
+    .text,
+    .lines {
+      grid-area: moves;
     }
   }
 </style>

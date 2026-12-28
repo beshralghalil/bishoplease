@@ -5,12 +5,14 @@
 
   interface Props {
     title: string;
+    /** Shows a button to go back a step. */
+    onback?: () => void;
     width?: string;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { title, width = '520px', onclose, children }: Props = $props();
+  let { title, onback, width = '520px', onclose, children }: Props = $props();
   const id = $props.id();
 
   function open(dialog: HTMLDialogElement) {
@@ -25,6 +27,7 @@
 <dialog aria-labelledby={id} style:width {onclose} onclick={closeOnBackdrop} {@attach open}>
   <div class="content">
     <header>
+      {#if onback}<IconButton icon="back" label="Back" data-back onclick={onback} />{/if}
       <h2 {id}>{title}</h2>
       <IconButton icon="close" label="Close" onclick={onclose} />
     </header>
@@ -57,13 +60,22 @@
   }
 
   @media (max-width: 720px) {
+    /* A sheet from the bottom, where the thumb is. */
     dialog {
-      max-width: calc(100vw - 16px);
-      max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      width: 100% !important;
+      max-width: none;
+      max-height: calc(100dvh - 40px - env(safe-area-inset-top));
+      margin: auto 0 0;
+      border-width: 1px 0 0;
+      border-radius: 18px 18px 0 0;
     }
 
     .content {
-      padding: 14px;
+      padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+
+    .content > :global(button.primary) {
+      min-height: 48px;
     }
   }
 
@@ -74,6 +86,7 @@
   }
 
   h2 {
+    flex: 1;
     font-size: 1.25rem;
   }
 </style>

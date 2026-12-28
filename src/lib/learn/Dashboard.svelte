@@ -118,6 +118,10 @@
     padding: 18px 20px 20px;
   }
 
+  .card > :global(section + section) {
+    margin-top: 24px;
+  }
+
   li {
     display: flex;
     gap: 12px;

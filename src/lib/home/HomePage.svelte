@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import type { FoundGame } from '../api';
   import NoAccount from '../accounts/NoAccount.svelte';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
@@ -10,7 +11,10 @@
   import { settings } from '../settings/settings.svelte';
   import Today from '../train/Today.svelte';
   import { Lookup } from '../ui/lookup.svelte';
+  import { small } from '../ui/device';
+  import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
+  import { tasks } from '../ui/tasks.svelte';
   import Ratings from './Ratings.svelte';
 
   const desk = getDesk();
@@ -18,6 +22,12 @@
   const SHOWN = 7;
   const FORM = 12;
 
+  const LEARN = [
+    { piece: 'wN', title: 'Play a bot', go: () => desk.play() },
+    { piece: 'bQ', title: 'Puzzles', go: () => desk.learn('puzzles') },
+    { piece: 'wB', title: 'Openings', go: () => desk.learn('openings') },
+    { piece: 'bR', title: 'Mistakes', go: () => desk.learn('mistakes') },
+  ];
   const ACTIONS = [
     { piece: 'wN', title: 'Play', about: 'A bot at your level', go: () => desk.play() },
     { piece: 'bQ', title: 'Analyse', about: 'Try ideas with an engine', go: () => desk.openNew() },
@@ -29,6 +39,11 @@
     },
     { piece: 'bR', title: 'Games', about: 'Open, search and sort', go: () => desk.go('games') },
   ];
+
+  /** The menu of a phone already has the pages. */
+  const actions = $derived<{ piece: string; title: string; about?: string; go: () => unknown }[]>(
+    small.current ? LEARN : ACTIONS,
+  );
 
   const recent = new Lookup(
     () => (collection.own.length ? collection.version : undefined),
@@ -45,18 +60,31 @@
   const last = $derived(lineThrough(study.nodes, 0).at(-1));
 </script>
 
+{#snippet review({ id }: FoundGame)}
+  <button type="button" onclick={() => desk.openFound(id)}>Review</button>
+{/snippet}
+
 <main class="page home">
-  <h1>{game.isPlaying ? 'Your game is waiting' : 'Your move'}</h1>
+  <div class="top">
+    <h1>{game.isPlaying ? 'Your game is waiting' : 'Your move'}</h1>
+    {#if small.current}
+      <IconButton icon="search" label="Search" onclick={() => (desk.dialog = 'search')} />
+      <IconButton icon="person" label="Accounts" onclick={() => desk.go('accounts')} />
+      <IconButton icon="download" label="Downloads" onclick={() => desk.go('downloads')} />
+      <IconButton icon="settings" label="Settings" onclick={() => desk.openSettings()} />
+    {/if}
+  </div>
+  {#if small.current && tasks.downloads[0]}<TaskBar task={tasks.downloads[0]} isTitled />{/if}
 
   <ul class="rank">
-    {#each ACTIONS as { piece, title, about, go }, index (title)}
+    {#each actions as { piece, title, about, go }, index (title)}
       <li>
         <button type="button" onclick={go}>
           <span class={['square', { dark: index % 2 }]}>
             <i style:background-image="var(--piece-{piece})"></i>
           </span>
           <b>{title}</b>
-          <span class="muted">{about}</span>
+          {#if about}<span class="muted">{about}</span>{/if}
         </button>
       </li>
     {/each}
@@ -80,11 +108,11 @@
       {#if collection.own.length}
         {#if collection.syncing}<TaskBar task={collection.syncing} />{/if}
         {#if games.length}
-          <GameList games={games.slice(0, SHOWN)} onopen={({ id }) => desk.openFound(id)}>
-            {#snippet actions({ id })}
-              <button type="button" onclick={() => desk.openFound(id)}>Review</button>
-            {/snippet}
-          </GameList>
+          <GameList
+            games={games.slice(0, SHOWN)}
+            onopen={({ id }) => desk.openFound(id)}
+            actions={small.current ? undefined : review}
+          />
           <button type="button" class="link" onclick={() => desk.findGames({ scope: 'accounts' })}>
             All your games
           </button>
@@ -103,7 +131,7 @@
     <div class="side">
       <div class="panel"><Today /></div>
       {#if hasLast && last}
-        <section class="panel" aria-label="Last game">
+        <section class="panel resume" aria-label="Last game">
           <button type="button" class="last" onclick={() => desk.go('board')}>
             <MiniBoard fen={last.fen} orientation={desk.yourSide ?? settings.values.bottom} />
             <span>
@@ -125,6 +153,15 @@
   .home > :global(*) {
     width: 100%;
     max-width: 1240px;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+  }
+
+  h1 {
+    flex: 1;
   }
 
   .rank {
@@ -269,28 +306,56 @@
   }
 
   @media (max-width: 820px) {
-    .rank {
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px 0;
-    }
-
-    /* Two rows of a board, so the colours swap. */
-    li:nth-child(3) .square {
-      background: var(--board-dark);
-    }
-
-    li:nth-child(4) .square {
-      background: var(--board-light);
-    }
-
-    li .square,
-    li:first-child .square,
-    li:last-child .square {
-      border-radius: 0;
-    }
-
     .below {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .square {
+      height: auto;
+      aspect-ratio: 1;
+      margin-bottom: 4px;
+    }
+
+    .rank button {
+      padding-bottom: 4px;
+      text-align: center;
+    }
+
+    .rank b {
+      padding: 0;
+      font-size: 0.9375rem;
+    }
+
+    /* What you can go on with comes first. */
+    .below {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .side {
+      display: contents;
+    }
+
+    .below > :global(*),
+    .side > :global(*) {
+      order: 1;
+    }
+
+    .side > .resume,
+    .side > :first-child {
+      order: 0;
+    }
+
+    .below :global(.panel) {
+      padding: 14px;
+    }
+
+    .last {
+      grid-template-columns: 72px 1fr;
     }
   }
 </style>

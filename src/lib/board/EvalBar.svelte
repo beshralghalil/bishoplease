@@ -96,4 +96,34 @@
     top: 4px;
     bottom: auto;
   }
+
+  /* A thin line above the board of a phone, so the board gets the whole width. */
+  @media (max-width: 720px) {
+    .bar {
+      flex-direction: row-reverse;
+      width: 100%;
+      height: 16px;
+      border-width: 0;
+      border-radius: 0;
+    }
+
+    .flipped {
+      flex-direction: row;
+    }
+
+    .bar span {
+      inset: 0 6px 0 auto;
+      width: auto;
+      line-height: 16px;
+    }
+
+    .bar .low,
+    .flipped span:not(.low) {
+      inset: 0 auto 0 6px;
+    }
+
+    .flipped .low {
+      inset: 0 6px 0 auto;
+    }
+  }
 </style>

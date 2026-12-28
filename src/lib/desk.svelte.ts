@@ -50,8 +50,9 @@ export class Desk {
   isFlipped = $state(false);
   /** The opening you are learning. */
   course = $state.raw<Course>();
-  /** Where training was started. */
-  trainedFrom = $state<'learn' | 'course'>('learn');
+  /** The last page with a menu, to go back to from a board. */
+  #from: Page = 'home';
+  #isFromCourse = false;
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
@@ -99,9 +100,17 @@ export class Desk {
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
+    if (!['board', 'course', 'train'].includes(page)) this.#from = page;
     this.gamesQuery = undefined;
     this.page = page;
   }
+
+  /** Back to where this page was opened. */
+  leave = () => {
+    if (this.page === 'train' && this.#isFromCourse) this.go('course');
+    else if (this.page === 'course') this.learn('openings');
+    else this.go(['board', 'train'].includes(this.page) ? this.#from : 'home');
+  };
 
   openSettings = (query = '') => {
     this.settingsQuery = query;
@@ -207,7 +216,7 @@ export class Desk {
   solve(training: Training) {
     if (!training.exercises.length) return notices.tell('Nothing found to practise.');
     this.isFlipped = false;
-    this.trainedFrom = this.page === 'course' ? 'course' : 'learn';
+    this.#isFromCourse = this.page === 'course';
     this.go('train');
     void this.trainer.start(training);
   }
@@ -341,7 +350,9 @@ export class Desk {
 
   nameOf(side: Color): string {
     // The game itself gets its names with the first move.
-    if (this.game.isOpen) return side === this.game.you ? 'You' : this.game.opponent;
+    if (this.game.isOpen) {
+      return side === this.game.you ? (collection.person?.name ?? 'You') : this.game.opponent;
+    }
     const name = this.study.headers[side === 'white' ? 'White' : 'Black'];
     return name && name !== '?' ? name : side === 'white' ? 'White' : 'Black';
   }

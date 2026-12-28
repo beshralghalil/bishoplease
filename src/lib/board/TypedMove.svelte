@@ -32,7 +32,7 @@
   }
 
   /* Nobody types moves on a phone. */
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-height: 500px) {
     form {
       display: none;
     }

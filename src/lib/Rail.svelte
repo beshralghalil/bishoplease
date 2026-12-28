@@ -25,7 +25,10 @@
       icon: 'home',
       label: 'Home',
       command: 'keyHome',
-      isHere: desk.page === 'home',
+      // On a phone, the way to these starts there.
+      isHere:
+        desk.page === 'home' || (small.current && ['accounts', 'downloads'].includes(desk.page)),
+      task: small.current ? tasks.downloads[0] : undefined,
       go: () => desk.go('home'),
     },
     {
@@ -57,7 +60,7 @@
       go: () => desk.go('games'),
     },
   ]);
-  /** A phone has no room for these. */
+  /** A phone has them on its home page. */
   const others = $derived<Place[]>([
     {
       icon: 'person',
@@ -91,9 +94,6 @@
       go: () => desk.openSettings(),
     },
   ];
-
-  const id = $props.id();
-  const hideMenu = () => document.getElementById(id)?.hidePopover();
 </script>
 
 {#snippet item({ icon, label, command, isHere, task, go }: Place)}
@@ -112,24 +112,7 @@
 <nav aria-label="Main">
   <img src={logo} alt="Bishop, Please" width="40" height="40" />
   {#each places as place (place.label)}{@render item(place)}{/each}
-  {#if small.current}
-    <button
-      type="button"
-      class="quiet"
-      popovertarget={id}
-      aria-current={others.some(({ isHere }) => isHere) ? 'page' : undefined}
-    >
-      <Icon name="more" />More
-      {#if tasks.downloads[0]}
-        <progress value={tasks.downloads[0].done} aria-label={tasks.downloads[0].title}></progress>
-      {/if}
-    </button>
-    <div {id} class="menu" popover>
-      {#each [...others, ...tools] as place (place.label)}
-        {@render item({ ...place, go: () => (hideMenu(), place.go()) })}
-      {/each}
-    </div>
-  {:else}
+  {#if !small.current}
     {#each others as place (place.label)}{@render item(place)}{/each}
     <div class="last">
       {#each tools as tool (tool.label)}{@render item(tool)}{/each}
@@ -202,26 +185,11 @@
     nav > button {
       flex: 1 1 0;
       min-width: 0;
+      min-height: 52px;
     }
 
     img {
       display: none;
-    }
-
-    .menu {
-      inset: auto 8px calc(72px + env(safe-area-inset-bottom)) auto;
-      margin: 0;
-      padding: 8px;
-      background: var(--raised);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      box-shadow: var(--shadow);
-    }
-
-    .menu:popover-open {
-      display: grid;
-      grid-template-columns: repeat(2, 96px);
-      gap: 4px;
     }
   }
 </style>

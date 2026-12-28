@@ -5,8 +5,9 @@
   import ComputerSettings from '../link/ComputerSettings.svelte';
   import PhoneSettings from '../link/PhoneSettings.svelte';
   import type { Study } from '../study.svelte';
-  import { isPhone } from '../ui/device';
+  import { isPhone, small } from '../ui/device';
   import Dialog from '../ui/Dialog.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { notices } from '../ui/notices.svelte';
   import About from './About.svelte';
   import { DEFINITIONS, matches, relevant } from './definitions';
@@ -40,13 +41,17 @@
     'Training',
     'Your games',
     LINK,
-    'Shortcuts',
+    ...(isPhone ? [] : ['Shortcuts']),
     ABOUT,
   ];
 
   const isArea = $derived(AREAS.includes(first));
   let shown = $derived(isArea ? first : 'General');
   let query = $derived(isArea ? '' : first);
+  /** A small screen shows the list of areas or one area, not both. */
+  let isInside = $derived(isArea);
+  const showsAreas = $derived(!small.current || (!isInside && !query));
+  const showsFields = $derived(!small.current || !showsAreas);
   let folder = $state<string>();
   void notices.attempt(api.gamesFolder).then((path) => (folder = path));
 
@@ -77,10 +82,6 @@
     await analysis.start();
   }
 
-  /** On a phone the areas are a row that scrolls sideways. */
-  const reveal = (button: HTMLButtonElement) =>
-    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-
   async function chooseFolder() {
     folder = (await notices.attempt(api.chooseGamesFolder)) ?? folder;
     // The open game may have a new name in the new folder.
@@ -88,78 +89,82 @@
   }
 </script>
 
-<Dialog title="Settings" width="760px" {onclose}>
+<Dialog
+  title={small.current && isInside ? shown : 'Settings'}
+  width="760px"
+  onback={small.current && isInside ? () => (isInside = false) : undefined}
+  {onclose}
+>
   <div class="layout">
-    <nav aria-label="Settings areas">
+    <nav aria-label="Settings areas" class={{ inside: small.current && isInside }}>
       <input type="search" placeholder="Search" aria-label="Search settings" bind:value={query} />
-      {#each AREAS as name (name)}
-        <button
-          type="button"
-          class="quiet"
-          aria-pressed={!query && shown === name}
-          {@attach !query && shown === name && reveal}
-          onclick={() => ((shown = name), (query = ''))}
-        >
-          {name}
-        </button>
-      {/each}
-      <button type="button" class="reset" onclick={resetAll}> Reset everything </button>
+      {#if showsAreas}{#each AREAS as name (name)}
+          <button
+            type="button"
+            class="quiet"
+            aria-pressed={small.current ? undefined : !query && shown === name}
+            onclick={() => ((shown = name), (query = ''), (isInside = true))}
+          >
+            {name}<span class="on-phone"><Icon name="right" /></span>
+          </button>
+        {/each}
+        <button type="button" class="reset" onclick={resetAll}>Reset everything</button>{/if}
     </nav>
-    <div class="fields">
-      {#each areas as name (name)}
-        {const definitions = $derived(inArea(name))}
-        {#if name === ENGINES}
-          {#if query}<h3>{name}</h3>{/if}
-          <EngineSettings {analysis} {query} onmore={onengines} />
-        {:else if name === LINK && isLinkShown}
-          {#if query}<h3>{name}</h3>{/if}
-          {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
-        {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
-          {#if query}<h3>{name}</h3>{/if}
-          <About />
-        {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
-          {#if query}<h3>{name}</h3>{/if}
-          {#each definitions as definition (definition.key)}
-            <SettingField {definition} />
-          {/each}
-          {#if name === 'Your games' && isCacheShown}
-            <Field
-              id="clear-reviews"
-              label="Space used by reviews"
-              help="{megabytes(cached)}. Your games and mistakes stay when you clear it."
-            >
+    {#if showsFields}<div class="fields">
+        {#each areas as name (name)}
+          {const definitions = $derived(inArea(name))}
+          {#if name === ENGINES}
+            {#if query}<h3>{name}</h3>{/if}
+            <EngineSettings {analysis} {query} onmore={onengines} />
+          {:else if name === LINK && isLinkShown}
+            {#if query}<h3>{name}</h3>{/if}
+            {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
+          {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
+            {#if query}<h3>{name}</h3>{/if}
+            <About />
+          {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
+            {#if query}<h3>{name}</h3>{/if}
+            {#each definitions as definition (definition.key)}
+              <SettingField {definition} />
+            {/each}
+            {#if name === 'Your games' && isCacheShown}
+              <Field
+                id="clear-reviews"
+                label="Space used by reviews"
+                help="{megabytes(cached)}. Your games and mistakes stay when you clear it."
+              >
+                <button
+                  type="button"
+                  id="clear-reviews"
+                  disabled={!cached}
+                  onclick={() => notices.attempt(api.clearCache).then(measure)}
+                >
+                  Clear
+                </button>
+              </Field>
+            {/if}
+            {#if name === 'General' && isFolderShown}
+              <Field
+                id="games-folder"
+                label="Where games are saved"
+                help="{folder ?? ''}. Games already saved stay where they are."
+              >
+                <button type="button" id="games-folder" onclick={chooseFolder}>Change</button>
+              </Field>
+            {/if}
+            {#if !query}
               <button
                 type="button"
-                id="clear-reviews"
-                disabled={!cached}
-                onclick={() => notices.attempt(api.clearCache).then(measure)}
+                class="reset"
+                disabled={!definitions.some(({ key }) => settings.isChanged(key))}
+                onclick={() => settings.reset(definitions.map(({ key }) => key))}
               >
-                Clear
+                Reset {name.toLowerCase()} settings
               </button>
-            </Field>
+            {/if}
           {/if}
-          {#if name === 'General' && isFolderShown}
-            <Field
-              id="games-folder"
-              label="Where games are saved"
-              help="{folder ?? ''}. Games already saved stay where they are."
-            >
-              <button type="button" id="games-folder" onclick={chooseFolder}>Change</button>
-            </Field>
-          {/if}
-          {#if !query}
-            <button
-              type="button"
-              class="reset"
-              disabled={!definitions.some(({ key }) => settings.isChanged(key))}
-              onclick={() => settings.reset(definitions.map(({ key }) => key))}
-            >
-              Reset {name.toLowerCase()} settings
-            </button>
-          {/if}
-        {/if}
-      {/each}
-    </div>
+        {/each}
+      </div>{/if}
   </div>
 </Dialog>
 
@@ -212,31 +217,51 @@
 
   @media (max-width: 720px) {
     .layout {
-      grid-template-rows: auto 1fr;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
-      height: 74dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 80dvh;
     }
 
-    /* The areas become a row that scrolls sideways. */
     nav {
-      flex-direction: row;
-      overflow-x: auto;
-      scrollbar-width: none;
+      gap: 0;
+      overflow-y: auto;
     }
 
-    nav > * {
+    nav:has(+ .fields) {
       flex: none;
-      white-space: nowrap;
+    }
+
+    .inside {
+      display: none;
     }
 
     nav input {
-      width: 9rem;
-      margin: 0;
+      flex: none;
+      min-height: 44px;
+    }
+
+    nav .quiet {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      padding: 4px;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
     }
 
     nav .reset {
-      margin: 0;
+      flex: none;
+      min-height: 44px;
+      margin-top: 16px;
+    }
+
+    .fields {
+      flex: 1;
+      min-height: 0;
+      padding: 0;
     }
   }
 </style>

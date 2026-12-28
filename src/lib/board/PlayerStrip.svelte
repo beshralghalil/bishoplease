@@ -13,15 +13,17 @@
     side: Color;
     fen: string;
     time?: number;
+    /** It is their move in a game that is being played. */
+    isActive?: boolean;
   }
 
-  let { name, title, rating, side, fen, time }: Props = $props();
+  let { name, title, rating, side, fen, time, isActive }: Props = $props();
 
   const taken = $derived(captured(fen, side));
   const enemy = $derived(side === 'white' ? 'black' : 'white');
 </script>
 
-<div class="strip">
+<div class={['strip', { active: isActive }]}>
   {#if title}<b class="title">{title}</b>{/if}
   <span class="name">{name}</span>
   {#if rating}<span class="muted numbers">({rating})</span>{/if}
@@ -90,8 +92,16 @@
     border-radius: 6px;
   }
 
+  .active .clock {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .active .short,
   .short {
     color: var(--danger);
+    background: var(--raised);
     border-color: var(--danger);
   }
 </style>

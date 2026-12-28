@@ -8,6 +8,7 @@
   import Finds from '../people/Finds.svelte';
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import GameTitle from './GameTitle.svelte';
   import SprintPanel from './SprintPanel.svelte';
@@ -46,12 +47,18 @@
       <span class="muted numbers">
         {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
       </span>
+      {#if trainer.total}
+        <progress class="on-phone" max={trainer.total} value={trainer.at} aria-hidden="true"
+        ></progress>
+      {/if}
     {/if}
     <button
       type="button"
-      onclick={() => (sprint && !sprint.isOver ? sprint.finish() : desk.go(desk.trainedFrom))}
+      class="stop"
+      onclick={() => (sprint && !sprint.isOver ? sprint.finish() : desk.leave())}
     >
-      {state === 'done' ? 'Back' : 'Stop'}
+      <span class="on-phone"><Icon name="close" /></span>
+      <span class="words">{state === 'done' ? 'Back' : 'Stop'}</span>
     </button>
   </header>
 
@@ -75,14 +82,7 @@
           They wait for another time.
         {/if}
       </p>
-      <button
-        type="button"
-        class="primary"
-        onclick={() => desk.go(desk.trainedFrom)}
-        {@attach focus}
-      >
-        Done
-      </button>
+      <button type="button" class="primary" onclick={desk.leave} {@attach focus}> Done </button>
     </section>
   {:else if exercise && node}
     <main class="board-screen" style:--board-size={values.boardSize / 100}>
@@ -101,6 +101,7 @@
           <IconButton
             icon="flip"
             label="Turn the board"
+            caption="Turn"
             shortcut={showKey(values.keyFlip)}
             onclick={() => (desk.isFlipped = !desk.isFlipped)}
           />
@@ -196,12 +197,15 @@
               </button>
               {#if exercise.path.length}
                 <button type="button" onclick={() => desk.playOn(exercise)}>
-                  Play on from here
+                  <span class="on-phone"><Icon name="play" /></span>Play on
+                  <span class="words">from here</span>
                 </button>
               {/if}
               {#if exercise.mistake}
                 {const { game } = $derived(exercise.mistake)}
-                <button type="button" onclick={() => desk.openFound(game)}>Open the game</button>
+                <button type="button" onclick={() => desk.openFound(game)}>
+                  <span class="on-phone"><Icon name="open" /></span>Open the game
+                </button>
               {/if}
             {:else if state === 'shown'}
               <button type="button" class="primary" onclick={trainer.goOn} {@attach focus}>
@@ -218,9 +222,12 @@
                 disabled={!step || !(trainer.canMove || state === 'wrong')}
                 onclick={() => trainer.giveUp()}
               >
-                Show <span class="words">the</span> move
+                <span class="on-phone"><Icon name="show" /></span>
+                <span>Show <span class="words">the</span> move</span>
               </button>
-              <button type="button" onclick={trainer.skip}>Skip</button>
+              <button type="button" onclick={trainer.skip}>
+                <span class="on-phone"><Icon name="skip" /></span>Skip
+              </button>
             {/if}
           </div>
         </section>{/if}
@@ -304,24 +311,39 @@
   }
 
   @media (max-width: 720px), (max-height: 500px) {
-    main {
-      --rest: 260px;
+    header {
+      position: relative;
+      align-items: center;
+    }
+
+    .stop {
+      order: -1;
+      min-width: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 10px;
+      background: none;
+      border: 0;
+    }
+
+    header progress {
+      position: absolute;
+      inset: auto 12px 0;
+      width: auto;
+      height: 4px;
     }
 
     .ask {
       font-size: 1.0625rem;
     }
 
-    .wrong {
-      border-color: var(--danger);
-    }
-
-    .solved {
-      border-color: var(--accent);
+    .answer:empty {
+      display: none;
     }
 
     .answer {
-      min-height: 1.5em;
+      min-height: 0;
+      font-size: 1.125rem;
     }
 
     .end {
@@ -330,11 +352,21 @@
       flex-direction: column;
       align-items: stretch;
       max-width: none;
-      margin: 0 -2px;
+      font-size: 1.0625rem;
+      text-align: center;
+      background: none;
+      border: 0;
+    }
+
+    .end :global(h2) {
+      justify-content: center;
+      margin-top: auto;
+      font-size: 1.75rem;
+      line-height: 1.2;
     }
 
     .end > button {
-      min-height: 48px;
+      min-height: 52px;
       margin-top: auto;
     }
   }

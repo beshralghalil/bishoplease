@@ -5,6 +5,7 @@
   import { copyLink, saveAnimation, savePicture } from './share/share';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
+  import { small } from './ui/device';
   import Icon from './ui/Icon.svelte';
   import IconButton from './ui/IconButton.svelte';
   import { notices } from './ui/notices.svelte';
@@ -27,6 +28,11 @@
     input.value = title;
   }
 
+  function choose(run: () => unknown) {
+    document.getElementById(menu)?.hidePopover();
+    void run();
+  }
+
   function copy(what: string, action: () => Promise<unknown>) {
     document.getElementById(menu)?.hidePopover();
     void notices.attempt(async () => {
@@ -36,6 +42,7 @@
 </script>
 
 <header>
+  {#if small.current}<IconButton icon="back" label="Go back" onclick={desk.leave} />{/if}
   {#if study.name}
     <input
       type="text"
@@ -52,38 +59,65 @@
     </span>
   {/if}
   <GamePicker />
-  <IconButton
-    icon="undo"
-    label="Undo"
-    shortcut={showKey(values.keyUndo)}
-    disabled={!study.canUndo || !isFree}
-    onclick={() => study.undo()}
-  />
-  <IconButton
-    icon="redo"
-    label="Redo"
-    shortcut={showKey(values.keyRedo)}
-    disabled={!study.canRedo || !isFree}
-    onclick={() => study.redo()}
-  />
-  <div class="actions">
+  {#if small.current}
+    <IconButton icon="more" label="More" popovertarget={menu} />
+  {:else}
+    <IconButton
+      icon="undo"
+      label="Undo"
+      shortcut={showKey(values.keyUndo)}
+      disabled={!study.canUndo || !isFree}
+      onclick={() => study.undo()}
+    />
+    <IconButton
+      icon="redo"
+      label="Redo"
+      shortcut={showKey(values.keyRedo)}
+      disabled={!study.canRedo || !isFree}
+      onclick={() => study.redo()}
+    />
+    <div class="actions">
+      <button
+        type="button"
+        class="view"
+        title={showKey(values.keyView)}
+        onclick={() => settings.set('view', isSimple ? 'pro' : 'simple')}
+      >
+        {isSimple ? 'Pro view' : 'Simple view'}
+      </button>
+      <button type="button" class="share" popovertarget={menu}>
+        <Icon name="share" /><span class="words">Export</span>
+      </button>
+      <button type="button" title={showKey(values.keyNew)} onclick={() => desk.openNew()}>
+        <Icon name="add" /><span class="words">New</span>
+      </button>
+    </div>
+  {/if}
+</header>
+<div id={menu} class={['menu', 'sheet', { below: !small.current }]} popover>
+  {#if small.current}
+    <button type="button" onclick={() => choose(desk.openNew)}>
+      <Icon name="add" />New analysis
+    </button>
     <button
       type="button"
-      class="view"
-      title={showKey(values.keyView)}
-      onclick={() => settings.set('view', isSimple ? 'pro' : 'simple')}
+      disabled={!study.canUndo || !isFree}
+      onclick={() => choose(() => study.undo())}
     >
-      {isSimple ? 'Pro view' : 'Simple view'}
+      <Icon name="undo" />Undo
     </button>
-    <button type="button" class="share" popovertarget={menu}>
-      <Icon name="share" /><span class="words">Export</span>
+    <button
+      type="button"
+      disabled={!study.canRedo || !isFree}
+      onclick={() => choose(() => study.redo())}
+    >
+      <Icon name="redo" />Redo
     </button>
-    <button type="button" title={showKey(values.keyNew)} onclick={() => desk.openNew()}>
-      <Icon name="add" /><span class="words">New</span>
+    <button type="button" onclick={() => choose(() => (desk.isFlipped = !desk.isFlipped))}>
+      <Icon name="flip" />Turn the board
     </button>
-  </div>
-</header>
-<div id={menu} class="menu" popover>
+    <hr />
+  {/if}
   <button type="button" onclick={() => copy('Saved a copy.', api.exportPgn)}>
     Save as PGN file
   </button>
@@ -150,7 +184,7 @@
     header {
       flex-wrap: nowrap;
       gap: 4px;
-      padding: 6px 8px 2px;
+      padding: 4px;
     }
 
     .name {
@@ -158,21 +192,27 @@
       min-width: 0;
       padding-inline: 4px;
     }
-
-    .view {
-      display: none !important;
-    }
   }
 
   .share {
     anchor-name: --share;
   }
 
-  .menu {
+  hr {
+    width: 100%;
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .below {
     position-anchor: --share;
     top: 52px;
     right: 16px;
     left: auto;
+  }
+
+  .menu {
     flex-direction: column;
     margin: 0;
     padding: 6px;

@@ -2,6 +2,7 @@
   import { getDesk } from '../desk.svelte';
   import { moveNumber, showSan } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   const desk = getDesk();
   const { replay } = desk;
@@ -18,7 +19,7 @@
     <div class="actions">
       <button type="button" class="primary" onclick={() => replay.stop()}>Back to the game</button>
       <button type="button" onclick={() => replay.start(replay.mistakes, replay.color)}>
-        Again
+        <span class="on-phone"><Icon name="sync" /></span>Again
       </button>
     </div>
   {:else if mistake}
@@ -56,11 +57,14 @@
           </button>
         {/if}
         <button type="button" onclick={() => replay.giveUp()}>
-          Show <span class="words">the</span> move
+          <span class="on-phone"><Icon name="show" /></span>
+          <span>Show <span class="words">the</span> move</span>
         </button>
-        <button type="button" onclick={replay.next}>Skip</button>
+        <button type="button" onclick={replay.next}>
+          <span class="on-phone"><Icon name="skip" /></span>Skip
+        </button>
       {/if}
-      <button type="button" onclick={() => replay.stop()}>Stop</button>
+      <button type="button" class="stop" onclick={() => replay.stop()}>Stop</button>
     </div>
   {/if}
 </section>
@@ -94,5 +98,22 @@
 
   .solved .answer {
     color: var(--accent);
+  }
+
+  /* The bar at the top has a button for it. */
+  @media (max-width: 720px) {
+    section .actions .stop {
+      display: none;
+    }
+  }
+
+  @media (max-width: 720px), (max-height: 500px) {
+    .answer {
+      min-height: 0;
+    }
+
+    .answer:empty {
+      display: none;
+    }
   }
 </style>

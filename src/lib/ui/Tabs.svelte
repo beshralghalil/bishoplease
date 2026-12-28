@@ -1,7 +1,10 @@
 <script lang="ts" generics="Id extends string">
+  import Icon, { type IconName } from './Icon.svelte';
+
   interface Props {
     label: string;
-    tabs: { id: Id; label: string }[];
+    /** An icon only shows on a phone, above the name. */
+    tabs: { id: Id; label: string; icon?: IconName }[];
     /** The id of the element that shows the chosen tab. */
     controls: string;
     value: Id;
@@ -54,7 +57,7 @@
   aria-label={label}
   onkeydown={change}
 >
-  {#each tabs as { id, label } (id)}
+  {#each tabs as { id, label, icon } (id)}
     <button
       type="button"
       role="tab"
@@ -70,7 +73,7 @@
         if (event.detail) event.currentTarget.blur();
       }}
     >
-      {label}
+      {#if icon}<span class="on-phone"><Icon name={icon} /></span>{/if}{label}
     </button>
   {/each}
 </div>
@@ -111,5 +114,26 @@
 
   .compact [role='tab']:only-child {
     border-bottom-color: transparent;
+  }
+
+  @media (max-width: 720px) {
+    .compact {
+      padding: 0 2px;
+    }
+
+    .compact [role='tab'] {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+      padding: 6px 2px 4px;
+      font-size: 0.6875rem;
+      line-height: 1.2;
+    }
+
+    .compact [aria-selected='true'] {
+      color: var(--accent);
+    }
   }
 </style>
