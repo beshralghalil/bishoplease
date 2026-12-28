@@ -127,6 +127,7 @@ pub fn run() {
             coach::theme_puzzles,
             coach::install_puzzles,
             coach::record_answer,
+            coach::master_game,
             coach::rush_bests,
             coach::keep_rush,
             coach::list_repertoires,

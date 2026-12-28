@@ -41,11 +41,16 @@ export class Trainer {
   /** Exercises without a wrong answer, and with one. */
   solved = $state(0);
   failed = $state(0);
+  /** Moves of a master's game you were asked for, and the ones you found at once. */
+  asked = $state(0);
+  found = $state(0);
   /** Your last move, when it was not the expected one. */
   tried = $state.raw<Played>();
   node = $state.raw<MoveNode>();
   position = $state.raw<NodeState>();
   #isReading = false;
+  /** The move you are asked for was already wrong once. */
+  #hasMissed = false;
   /** What the engine says about the position of a mistake, with the second best score. */
   #known: Promise<Eval> | undefined;
   /** Where the last move was tried. */
@@ -131,6 +136,7 @@ export class Trainer {
     this.tried = isExpected ? undefined : played;
     if (isExpected || isOther) {
       if (step.key) this.#grade(step.key, true);
+      this.#count(isExpected);
       // An opening goes on with its own move.
       this.#show(step);
       this.ply += 1;
@@ -141,9 +147,16 @@ export class Trainer {
     const isRight = await notices.attempt(() => this.#isRight(exercise, step, node, played));
     if (run !== this.#run) return;
     if (isRight === undefined) return this.retry();
+    if (isRight && exercise.kind === 'master') {
+      this.#count(false);
+      this.#show(step);
+      this.ply += 1;
+      return this.#play(run);
+    }
     // Any mate or good move ends it.
     if (isRight) return this.#finish();
     this.state = 'wrong';
+    this.#hasMissed = true;
     if (this.rush) {
       void this.#rushOn(this.rush, exercise, false);
       return;
@@ -172,6 +185,7 @@ export class Trainer {
     if (!step || !(this.canMove || this.state === 'wrong')) return;
     this.tried = undefined;
     this.#fail(step);
+    this.#count(false);
     this.#show(step);
     this.ply += 1;
     this.state = 'shown';
@@ -180,10 +194,19 @@ export class Trainer {
   /** After the move was shown. */
   goOn = () => this.#play(this.#run);
 
+  #count(isFound: boolean) {
+    this.asked += 1;
+    if (isFound && !this.#hasMissed) this.found += 1;
+    this.#hasMissed = false;
+  }
+
   async #begin(at: number) {
     const run = ++this.#run;
     this.at = at;
     this.ply = 0;
+    this.asked = 0;
+    this.found = 0;
+    this.#hasMissed = false;
     this.tried = undefined;
     this.hasFailed = false;
     const { exercise } = this;
@@ -257,6 +280,13 @@ export class Trainer {
   async #isRight({ kind, mistake }: Exercise, step: Step, node: MoveNode, played: Played) {
     // More than one mate can end a puzzle.
     if (kind === 'puzzle') return played.san.endsWith('#') && step.san.endsWith('#');
+    if (kind === 'master') {
+      const { reportTime } = settings.values;
+      const before = await api.judgePosition(node.fen, reportTime, false);
+      const after = await api.judgePosition(played.fen, reportTime, false);
+      const verdict = judge({ ...node, ...played }, before ?? undefined, after ?? undefined);
+      return (verdict?.drop ?? 100) < LIMITS.inaccuracy;
+    }
     const before = await this.#known;
     if (!mistake || !before || played.san === mistake.san) return false;
     const known = knownDrop(played, before, settings.values.analyseTries);

@@ -39,6 +39,18 @@ pub fn empty(title: &str, side: Side) -> Game {
     game
 }
 
+/// A random game of a strong player to guess, if a database has one.
+#[tauri::command(async)]
+pub fn master_game(app: AppHandle) -> Result<Vec<Exercise>, Error> {
+    let Some(stored) = collection::games(&app)?.master_game()? else { return Ok(Vec::new()) };
+    let found = chess::read_games(&stored.pgn, 1)?;
+    let game = found.first().ok_or(chess::Error::NoGame)?.game();
+    let tag = |name| game.header(name).unwrap_or("?");
+    let title = format!("{} vs {}, {}", tag("White"), tag("Black"), tag("Date").replace('.', "-"));
+    let side = if tag("Result") == "1-0" { Side::White } else { Side::Black };
+    Ok(vec![Exercise::master(game, title, side)?])
+}
+
 /// Files that cannot be read are left out.
 pub fn repertoires(app: &AppHandle) -> Result<Vec<Repertoire>, Error> {
     let library = app.state::<Configuration>().library(app)?;

@@ -256,7 +256,7 @@ impl Training {
             exercises.extend(match kind {
                 Kind::Puzzle => serde_json::from_str::<Puzzle>(&content)?.exercise(),
                 Kind::Mistake => serde_json::from_str::<Mistake>(&content)?.exercise(),
-                Kind::Opening => None,
+                Kind::Opening | Kind::Master => None,
             });
         }
         Ok(exercises)

@@ -4,6 +4,7 @@
   import { getDesk } from '../desk.svelte';
   import { DEFINITIONS } from '../settings/definitions';
   import SettingField from '../settings/SettingField.svelte';
+  import MasterPick from './MasterPick.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import RushPicks from '../train/RushPicks.svelte';
   import { THEMES } from '../train/themes';
@@ -83,6 +84,7 @@
     {/if}
   </section>
 {/if}
+<MasterPick />
 
 <style>
   .group {

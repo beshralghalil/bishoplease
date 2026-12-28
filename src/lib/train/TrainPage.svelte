@@ -122,6 +122,12 @@
                 .split('/')
                 .at(-1)}”?
             </p>
+          {:else if exercise.kind === 'master'}
+            <p>
+              {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What did the master play in
+              <GameTitle title={exercise.title} />?
+            </p>
+            <p class="muted numbers">Found {trainer.found} of {trainer.asked}</p>
           {:else}
             <p>Find the best move.</p>
           {/if}
@@ -142,10 +148,14 @@
             {:else if tried}
               {#if exercise.kind === 'opening'}
                 {san(tried.san)} is right too. This line goes on with another move.
+              {:else if exercise.kind === 'master'}
+                {san(tried.san)} is good too. The master chose another move.
               {:else}
                 {san(tried.san)} works too.
                 {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
               {/if}
+            {:else if state === 'solved' && exercise.kind === 'master'}
+              That was the last move.
             {:else if state === 'solved'}
               {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
             {:else if trainer.ply > exercise.from && state === 'try'}
@@ -154,7 +164,7 @@
           </p>
 
           {#if state === 'solved'}
-            {#if exercise.kind !== 'opening'}
+            {#if exercise.kind !== 'opening' && exercise.kind !== 'master'}
               {const at = $derived(exercise.from)}
               <Finds
                 fen={exercise.steps[at - 1]?.fen ?? exercise.fen}

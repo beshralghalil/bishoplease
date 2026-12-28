@@ -1,9 +1,14 @@
-use chess::{Played, Position, Score};
+use chess::{Game, Played, Position, ROOT, Score};
 use rusqlite::{
     ToSql,
     types::{Assign, FromSql, FromSqlError, FromSqlResult, ValueRef},
 };
 use serde::{Deserialize, Serialize};
+
+use crate::Error;
+
+/// Half moves of a master game that are shown first. They say more about memory than skill.
+const OPENING: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,11 +41,17 @@ pub enum Kind {
     Opening,
     Puzzle,
     Mistake,
+    /// A game to follow, guessing the moves of the winner. Never graded.
+    Master,
 }
 
 impl Kind {
-    const ALL: [(Self, &str); 3] =
-        [(Self::Opening, "opening"), (Self::Puzzle, "puzzle"), (Self::Mistake, "mistake")];
+    const ALL: [(Self, &str); 4] = [
+        (Self::Opening, "opening"),
+        (Self::Puzzle, "puzzle"),
+        (Self::Mistake, "mistake"),
+        (Self::Master, "master"),
+    ];
 }
 
 impl ToSql for Kind {
@@ -58,7 +69,7 @@ impl FromSql for Kind {
     }
 }
 
-/// Something to solve on the board. All three kinds look the same to the person.
+/// Something to solve on the board. All kinds look the same to the person.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Exercise {
     pub kind: Kind,
@@ -76,6 +87,32 @@ pub struct Exercise {
     pub rating: Option<u16>,
     pub themes: Vec<&'static str>,
     pub mistake: Option<Mistake>,
+}
+
+impl Exercise {
+    /// The main line of a game, guessed from one side. The opening is shown.
+    pub fn master(game: &Game, title: String, side: Side) -> Result<Self, Error> {
+        let mut node = game.node(ROOT)?;
+        let fen = node.played.fen.clone();
+        let mut steps = Vec::new();
+        while let Some(&next) = node.children.first() {
+            node = game.node(next)?;
+            steps.push(Step::from(node.played.clone()));
+        }
+        Ok(Self {
+            kind: Kind::Master,
+            key: String::new(),
+            side,
+            fen,
+            from: OPENING,
+            steps,
+            path: Vec::new(),
+            title,
+            rating: None,
+            themes: Vec::new(),
+            mistake: None,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -129,5 +166,19 @@ impl Mistake {
             themes: Vec::new(),
             mistake: Some(self),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_master_game_is_followed_without_side_lines() {
+        let pgn = "1. e4 e5 (1... c5) 2. Nf3 Nc6 1-0";
+        let game = chess::read_games(pgn, 1).unwrap().remove(0);
+        let exercise = Exercise::master(game.game(), String::new(), Side::White).unwrap();
+        let moves: Vec<_> = exercise.steps.iter().map(|step| step.played.san.as_str()).collect();
+        assert_eq!(moves, ["e4", "e5", "Nf3", "Nc6"]);
     }
 }

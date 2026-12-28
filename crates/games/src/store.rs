@@ -386,6 +386,17 @@ impl Games {
         game.optional()?.ok_or(Error::NoSuchGame)
     }
 
+    /// A game from the databases that a strong player won, neither very short nor very long.
+    pub fn master_game(&self) -> Result<Option<StoredGame>, Error> {
+        let sql = "SELECT id FROM games
+                   WHERE source IN (SELECT id FROM sources WHERE kind = 'database')
+                   AND result IN ('1-0', '0-1') AND fen IS NULL AND length(moves) BETWEEN 180 AND 500
+                   AND iif(result = '1-0', white_elo, black_elo) >= 2400
+                   ORDER BY random() LIMIT 1";
+        let id = self.connect()?.query_row(sql, [], |row| row.get(0)).optional()?;
+        id.map(|id| self.game(id)).transpose()
+    }
+
     /// Remembers the file a game was saved to, so it opens with your notes next time.
     pub fn set_saved(&self, id: i64, name: &str) -> Result<(), Error> {
         self.connect()?.execute("UPDATE games SET saved = ? WHERE id = ?", params![name, id])?;

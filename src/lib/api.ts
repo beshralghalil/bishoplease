@@ -347,7 +347,7 @@ export interface Guess {
   share: number;
 }
 
-export type ExerciseKind = 'opening' | 'puzzle' | 'mistake';
+export type ExerciseKind = 'opening' | 'puzzle' | 'mistake' | 'master';
 
 export interface Step extends Played {
   /** Names the card to grade. Empty if there is none. */
@@ -638,6 +638,8 @@ export const practise = (kind: ExerciseKind, count: number) =>
   invoke<Exercise[]>('practise', { kind, count });
 export const themePuzzles = (themes: string[], rating: number, count: number) =>
   invoke<Exercise[]>('theme_puzzles', { themes, rating, count });
+/** A random game to guess the winner’s moves of. Empty if no database has one. */
+export const masterGame = () => invoke<Exercise[]>('master_game');
 /** The best score in each kind of puzzle rush. */
 export const rushBests = () => invoke<{ mode: RushMode; score: number }[]>('rush_bests');
 export const keepRush = (mode: RushMode, score: number) =>

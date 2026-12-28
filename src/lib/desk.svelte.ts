@@ -229,6 +229,12 @@ export class Desk {
     if (exercises) this.solve({ title: RUSHES[mode].name, exercises, more, rush: new Rush(mode) });
   }
 
+  async guessMaster() {
+    const exercises = await notices.attempt(api.masterGame);
+    if (!exercises) return;
+    this.solve({ title: 'Guess the master’s move', exercises, more: api.masterGame });
+  }
+
   /** Failed puzzles or mistakes, before they are due. */
   async practise(kind: 'puzzle' | 'mistake') {
     const exercises = await notices.attempt(() => api.practise(kind, BATCH));
