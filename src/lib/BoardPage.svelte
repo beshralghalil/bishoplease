@@ -32,8 +32,7 @@
   const node = $derived(study.current);
   /** What the board shows. Not a move of the game while a line is being shown. */
   const shown = $derived(demo.node ?? replay.node ?? node);
-  const bottom = $derived<Color>(replay.isOn ? replay.color : (desk.yourSide ?? values.bottom));
-  const orientation = $derived<Color>(desk.isFlipped === (bottom === 'white') ? 'black' : 'white');
+  const { orientation } = $derived(desk);
   const top = $derived<Color>(orientation === 'white' ? 'black' : 'white');
   const isFree = $derived(!game.isOpen && !replay.isOn);
   const isSideLine = $derived(values.sideLineCue && isFree && study.branch !== undefined);

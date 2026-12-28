@@ -554,7 +554,10 @@ export const deleteFolder = (name: string) => invoke<void>('delete_folder', { na
 export const importText = (text: string) => invoke<string[]>('import_text', { text });
 export const importFile = () => invoke<string[]>('import_file');
 export const copyPgn = () => invoke<void>('copy_pgn');
-export const copyFen = (node: number) => invoke<void>('copy_fen', { node });
+export const copyText = (text: string) => invoke<void>('copy_text', { text });
+/** Returns whether it was saved. */
+export const savePicture = (name: string, bytes: Uint8Array) =>
+  invoke<boolean>('save_picture', { name, bytes });
 export const exportPgn = () => invoke<boolean>('export_pgn');
 export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');

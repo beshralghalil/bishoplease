@@ -2,6 +2,7 @@
   import * as api from './api';
   import { getDesk } from './desk.svelte';
   import GamePicker from './games/GamePicker.svelte';
+  import { copyLink, saveAnimation, savePicture } from './share/share';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import Icon from './ui/Icon.svelte';
@@ -86,9 +87,18 @@
   <button type="button" onclick={() => copy('Copied the game.', api.copyPgn)}>Copy PGN</button>
   <button
     type="button"
-    onclick={() => copy('Copied the position.', () => api.copyFen(study.currentId))}
+    onclick={() => copy('Copied the position.', () => api.copyText(study.current?.fen ?? ''))}
   >
     Copy this position (FEN)
+  </button>
+  <button type="button" onclick={() => copy('Copied the link.', () => copyLink(desk))}>
+    Copy a link to Lichess
+  </button>
+  <button type="button" onclick={() => copy('Saved the picture.', () => savePicture(desk))}>
+    Save a picture of the position
+  </button>
+  <button type="button" onclick={() => copy('Saved the animation.', () => saveAnimation(desk))}>
+    Save an animation of the game
   </button>
 </div>
 

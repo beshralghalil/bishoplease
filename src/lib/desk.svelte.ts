@@ -64,6 +64,12 @@ export class Desk {
   readonly yourSide = $derived<Color | undefined>(
     this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
+  /** The side at the bottom of the board. */
+  readonly orientation = $derived.by((): Color => {
+    const { isOn, color } = this.replay;
+    const bottom = isOn ? color : (this.yourSide ?? settings.values.bottom);
+    return this.isFlipped === (bottom === 'white') ? 'black' : 'white';
+  });
 
   /** The engine to play against. The one that analyses, unless you chose another. */
   readonly opponent = $derived(

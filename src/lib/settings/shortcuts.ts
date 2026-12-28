@@ -37,6 +37,9 @@ export const SHORTCUTS = [
   shortcut('keyView', 'Switch between Simple and Pro', 'V'),
   shortcut('keyCopy', 'Copy the game', 'Ctrl+Shift+C'),
   shortcut('keyCopyPosition', 'Copy the position', ''),
+  shortcut('keyLink', 'Copy a link to Lichess', ''),
+  shortcut('keyPicture', 'Save a picture of the position', ''),
+  shortcut('keyAnimation', 'Save an animation of the game', ''),
   shortcut('keyExport', 'Save as a PGN file', 'Ctrl+S'),
   shortcut('keySync', 'Get new games', ''),
 ] as const;

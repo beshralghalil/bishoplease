@@ -14,7 +14,7 @@ export async function drawIcons(pieces: Record<string, string>, isDark: boolean)
   if (wanted === latest) return;
   latest = wanted;
   const { documentElement: root } = document;
-  const black = resolve('--black-piece');
+  const black = resolveColor('--black-piece');
   await Promise.all(
     Object.entries(pieces).map(async ([name, url]) => {
       const picture = await draw(url, name.startsWith('b') ? black : undefined);
@@ -41,7 +41,7 @@ async function draw(url: string, color?: string): Promise<string | undefined> {
 }
 
 /** A variable can depend on the theme, so only an element knows its colour. */
-function resolve(variable: string): string {
+export function resolveColor(variable: string): string {
   const probe = document.createElement('i');
   probe.style.color = `var(${variable})`;
   document.body.append(probe);

@@ -31,6 +31,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Configuration::default())
         .manage(Workspace::default())
@@ -72,7 +73,8 @@ pub fn run() {
             workspace::import_text,
             workspace::import_file,
             workspace::copy_pgn,
-            workspace::copy_fen,
+            workspace::copy_text,
+            workspace::save_picture,
             workspace::export_pgn,
             workspace::choose_games_folder,
             workspace::open_sample,

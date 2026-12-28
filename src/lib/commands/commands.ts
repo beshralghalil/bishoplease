@@ -3,6 +3,7 @@ import type { Desk, Page } from '../desk.svelte';
 import { collection } from '../games/collection.svelte';
 import { settings } from '../settings/settings.svelte';
 import { isEditingKey, readKey, SHORTCUTS, type Command } from '../settings/shortcuts';
+import { copyLink, saveAnimation, savePicture } from '../share/share';
 import { notices } from '../ui/notices.svelte';
 
 export type Commands = Record<Command, () => unknown>;
@@ -32,6 +33,9 @@ const WHILE_PLAYING = new Set<Command>([
   'keyType',
   'keyCopy',
   'keyCopyPosition',
+  'keyLink',
+  'keyPicture',
+  'keyAnimation',
   'keyExport',
 ]);
 /** While learning an opening. */
@@ -98,7 +102,10 @@ export function commandsFor(desk: Desk): Commands {
     keyOpenings: () => desk.show('openings'),
     keyView: () => settings.set('view', settings.values.view === 'pro' ? 'simple' : 'pro'),
     keyCopy: copy('Copied the game.', api.copyPgn),
-    keyCopyPosition: copy('Copied the position.', () => api.copyFen(study.currentId)),
+    keyCopyPosition: copy('Copied the position.', () => api.copyText(study.current?.fen ?? '')),
+    keyLink: copy('Copied the link.', () => copyLink(desk)),
+    keyPicture: copy('Saved the picture.', () => savePicture(desk)),
+    keyAnimation: copy('Saved the animation.', () => saveAnimation(desk)),
     keyExport: copy('Saved a copy.', api.exportPgn),
     keySync: () => collection.sync(),
   };

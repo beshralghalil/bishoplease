@@ -1,6 +1,7 @@
 //! The open game. Rust owns it; the interface sends edits and shows the result.
 
 use std::{
+    io::Write,
     path::PathBuf,
     sync::{Mutex, MutexGuard, PoisonError},
 };
@@ -11,6 +12,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_fs::{FsExt, OpenOptions};
 use training::Side;
 
 use crate::{coach, collection, config::Configuration, error::Error, review};
@@ -438,7 +440,7 @@ pub fn import_text(
 pub fn import_file(app: AppHandle, config: State<'_, Configuration>) -> Result<Vec<String>, Error> {
     let picked = app.dialog().file().add_filter("Chess games", &["pgn"]).blocking_pick_file();
     let Some(picked) = picked else { return Ok(Vec::new()) };
-    let bytes = std::fs::read(picked.into_path().map_err(|_| Error::File)?)?;
+    let bytes = app.fs().read(picked)?;
     import_text(app.clone(), config, &String::from_utf8_lossy(&bytes))
 }
 
@@ -449,13 +451,26 @@ pub fn copy_pgn(app: AppHandle, workspace: State<'_, Workspace>) -> Result<(), E
 }
 
 #[tauri::command(async)]
-pub fn copy_fen(
-    app: AppHandle,
-    workspace: State<'_, Workspace>,
-    node: NodeId,
-) -> Result<(), Error> {
-    let fen = workspace.open().document.game().node(node)?.played.fen.clone();
-    Ok(app.clipboard().write_text(fen)?)
+pub fn copy_text(app: AppHandle, text: String) -> Result<(), Error> {
+    Ok(app.clipboard().write_text(text)?)
+}
+
+/// Returns whether a file was saved. The interface draws the picture.
+#[tauri::command(async)]
+pub fn save_picture(app: AppHandle, name: &str, bytes: Vec<u8>) -> Result<bool, Error> {
+    save_as(&app, name, "Pictures", &bytes)
+}
+
+fn save_as(app: &AppHandle, name: &str, kind: &str, bytes: &[u8]) -> Result<bool, Error> {
+    let ending = name.rsplit('.').next().unwrap_or_default();
+    // Names of players can hold characters that files cannot.
+    let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+    let dialog = app.dialog().file().add_filter(kind, &[ending]).set_file_name(&name);
+    let Some(target) = dialog.blocking_save_file() else { return Ok(false) };
+    // On phones the target is not a path.
+    let options = OpenOptions::new().write(true).create(true).truncate(true).clone();
+    app.fs().open(target, options)?.write_all(bytes)?;
+    Ok(true)
 }
 
 /// Returns whether a file was saved.
@@ -465,12 +480,7 @@ pub fn export_pgn(app: AppHandle, workspace: State<'_, Workspace>) -> Result<boo
         let open = workspace.open();
         (open.name.clone().unwrap_or("Game".into()), open.document.to_pgn())
     };
-    let dialog = app.dialog().file().add_filter("Chess games", &["pgn"]);
-    let Some(target) = dialog.set_file_name(format!("{name}.pgn")).blocking_save_file() else {
-        return Ok(false);
-    };
-    std::fs::write(target.into_path().map_err(|_| Error::File)?, pgn)?;
-    Ok(true)
+    save_as(&app, &format!("{name}.pgn"), "Chess games", pgn.as_bytes())
 }
 
 /// Lets the person pick where games are saved. Returns the folder in use.
