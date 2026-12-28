@@ -182,7 +182,7 @@
   }
 
   nav .quiet {
-    padding: 6px 12px;
+    padding: 4px 12px;
     text-align: left;
   }
 
