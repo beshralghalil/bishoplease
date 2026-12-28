@@ -25,9 +25,26 @@
 - Change the board, pieces, colours, panels and shortcuts
 - Keep your games as plain PGN files
 
+## Download
+
+Get the file for your system from the [latest release](https://github.com/beshralghalil/bishoplease/releases/latest):
+
+| System | File |
+|---|---|
+| Any Linux | `.AppImage` or `.flatpak` |
+| Debian, Ubuntu | `.deb` |
+| Fedora | `.rpm` |
+| Arch Linux | `PKGBUILD` and `.tar.gz`. Put both in one folder and run `makepkg -si` there |
+| Windows | `x64-setup.exe`. It is not signed, so Windows warns you first |
+| Android | [`bishoplease.apk`](https://github.com/beshralghalil/bishoplease/releases/latest/download/bishoplease.apk) |
+
+Computers need a 64-bit Intel or AMD processor, phones a 64-bit ARM one. You can [check that a file is genuine](docs/releasing.md#check-a-download).
+
+The app tells you when a new version is out. You can turn that off in the settings.
+
 ## Status
 
-In development, and there are no downloads yet. It is built and tested on Linux. Windows and macOS should work but are untested. See the [roadmap](ROADMAP.md) for what comes next.
+In development, and mostly tested on Linux. There is no download for macOS yet, but running it from source should work. See the [roadmap](ROADMAP.md) for what comes next.
 
 ## Run it from source
 
