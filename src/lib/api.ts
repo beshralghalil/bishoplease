@@ -668,6 +668,9 @@ export const searchGames = (query: GameQuery) =>
   invoke<{ total: number; games: FoundGame[] }>('search_games', { query });
 export const explore = (fen: string, scope: Scope) =>
   invoke<ExplorerMove[]>('explore', { fen, scope });
+/** Where the open game leaves the games of others, and how many got that far. */
+export const firstNewMove = (scope: Scope) =>
+  invoke<{ node: number; games: number } | null>('first_new_move', { scope });
 /** Nothing when there are more than seven pieces. */
 export const endgame = (fen: string) => invoke<Endgame | null>('endgame', { fen });
 export const profile = (period: Period, speed: string) =>

@@ -135,13 +135,15 @@ impl Game {
         Ok(())
     }
 
+    /// The main line, from the start on.
+    pub fn main_line(&self) -> impl Iterator<Item = &Node> {
+        std::iter::successors(self.nodes.get(&ROOT), |node| self.nodes.get(node.children.first()?))
+            .map(Arc::as_ref)
+    }
+
     /// The end of the main line.
     pub fn last(&self) -> NodeId {
-        let mut last = ROOT;
-        while let Some(&child) = self.nodes.get(&last).and_then(|node| node.children.first()) {
-            last = child;
-        }
-        last
+        self.main_line().last().map_or(ROOT, |node| node.id)
     }
 
     /// Why the game is over at this move, if it is.

@@ -24,7 +24,7 @@ pub use people::Person;
 pub use profile::{Period, Profile};
 pub use reviews::{Judged, OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
 pub use rules::{Every, Keep, Rules};
-pub use search::{Found, Next, Outcome, Page, Query, Scope};
+pub use search::{Found, Itself, Next, Novelty, Outcome, Page, Query, Scope};
 pub use sites::{Reading, Site};
 pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
 pub use sync::Shared;

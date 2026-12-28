@@ -3,7 +3,8 @@
   import type { Color, ExplorerMove, MoveNode, Scope } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
-  import { readPieces, turnOf } from '../moves/notation';
+  import { lineThrough } from '../map/lines';
+  import { moveNumber, readPieces, turnOf } from '../moves/notation';
   import San from '../moves/San.svelte';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -33,6 +34,22 @@
     },
     PAUSE,
   );
+  /** Text, so notes and side lines do not ask again. */
+  const mainLine = $derived(
+    lineThrough(study.nodes, 0)
+      .map(({ uci }) => uci)
+      .join(' '),
+  );
+  const novelty = new Lookup(
+    () =>
+      collection.sources.length && mainLine && !desk.repertoire
+        ? [study.name, mainLine, scope, collection.version].join('\n')
+        : undefined,
+    () => api.firstNewMove(scope),
+    PAUSE,
+  );
+  const newMove = $derived(study.nodes.get(novelty.answer?.node ?? -1));
+
   const isEndgame = $derived(settings.values.tablebase && readPieces(node.fen).length <= 7);
   async function makeRepertoire(side: Color) {
     await study.edit([{ kind: 'header', name: 'Repertoire', value: side }], false);
@@ -66,6 +83,17 @@
         <option value="databases">Databases</option>
       </select>
     </label>
+    {#if newMove && novelty.answer}
+      {const { number, color } = $derived(moveNumber(newMove.fen))}
+      <button type="button" class="new" onclick={() => study.select(newMove.id)}>
+        <span>First new move</span>
+        <b>{number}{color === 'white' ? '.' : '…'} <San san={newMove.san} {color} /></b>
+        <span class="muted numbers">
+          {novelty.answer.games.toLocaleString()}
+          {novelty.answer.games === 1 ? 'game' : 'games'} before
+        </span>
+      </button>
+    {/if}
     {#if found.problem}
       <p role="alert">{found.problem}</p>
     {:else if found.answer?.length}
@@ -133,6 +161,14 @@
 
   li button:hover {
     background: var(--accent-soft);
+  }
+
+  .new {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    text-align: left;
   }
 
   .count {

@@ -7,6 +7,7 @@ use std::{
 };
 
 use chess::{Document, Edit, Eval, Game, GameView, NodeId, Position, PositionView, ROOT};
+use games::{Itself, Scope};
 use library::{Changes, Copies, Entry, Library, fingerprint};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
@@ -315,6 +316,43 @@ pub fn view_node(workspace: State<'_, Workspace>, node: NodeId) -> Result<NodeSt
     let game = open.document.game();
     let position = Position::from_fen(&game.node(node)?.played.fen)?;
     Ok(NodeState { position: position.view(), ending: game.ending(node)? })
+}
+
+/// Where the open game leaves the games of others.
+#[derive(Serialize)]
+pub struct NewMove {
+    node: NodeId,
+    /// The games that got as far as the move before.
+    games: u64,
+}
+
+#[tauri::command(async)]
+pub fn first_new_move(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    scope: Scope,
+) -> Result<Option<NewMove>, Error> {
+    // Counting can take a while, so the game is not held meanwhile.
+    let (game, name, origin) = {
+        let open = workspace.open();
+        (open.document.game().clone(), open.name.clone(), open.origin)
+    };
+    let line: Vec<_> = game.main_line().collect();
+    let positions = line.iter().map(|node| Position::from_fen(&node.played.fen));
+    let player = |side| game.header(side).unwrap_or_default();
+    let itself = Itself {
+        id: origin,
+        saved: name.as_deref(),
+        white: player("White"),
+        black: player("Black"),
+    };
+    let positions = positions.collect::<Result<Vec<_>, _>>()?;
+    let found = collection::games(&app)?.novelty(&positions, scope, itself)?;
+    Ok(found.and_then(|found| {
+        // The line begins with the start, so the move after `known` others is one further.
+        let node = line.get(found.known + 1)?.id;
+        Some(NewMove { node, games: found.games })
+    }))
 }
 
 /// Any position, also when it is not in the open game.

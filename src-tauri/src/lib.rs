@@ -64,6 +64,7 @@ pub fn run() {
             workspace::merge_collected,
             workspace::keep_game,
             workspace::look_at,
+            workspace::first_new_move,
             workspace::new_repertoire,
             workspace::edit_game,
             workspace::undo_edit,

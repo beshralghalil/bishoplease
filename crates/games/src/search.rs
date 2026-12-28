@@ -1,5 +1,5 @@
 use chess::Position;
-use rusqlite::{Row, ToSql, params_from_iter};
+use rusqlite::{Row, ToSql, named_params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Games};
@@ -99,7 +99,66 @@ pub struct Next {
     pub rating: Option<u16>,
 }
 
+/// A game that must not be compared with itself.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Itself<'a> {
+    pub id: Option<i64>,
+    /// The file it was saved to.
+    pub saved: Option<&'a str>,
+    /// The other sources may have it too, with the same names and the same end.
+    pub white: &'a str,
+    pub black: &'a str,
+}
+
+/// Where a game leaves what others played.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Novelty {
+    /// How many moves of the line were played before, counted by one side at a time.
+    pub known: usize,
+    /// The games that got to the position before the new move.
+    pub games: u64,
+}
+
 impl Games {
+    /// The first position of a line that no other game reached. `line` begins with the start.
+    pub fn novelty(
+        &self,
+        line: &[Position],
+        scope: Scope,
+        itself: Itself<'_>,
+    ) -> Result<Option<Novelty>, Error> {
+        let (Some(last), connection) = (line.last(), self.connect()?) else { return Ok(None) };
+        // Later positions than the new one only repeat the answer, so this asks one by one.
+        let mut reached = connection.prepare(&format!(
+            "SELECT count(*) FROM (
+                 SELECT 1 FROM positions JOIN games ON games.id = game
+                 WHERE key = :key AND NOT hidden AND {}
+                     AND id IS NOT :id AND (saved IS NULL OR saved IS NOT :saved)
+                     AND NOT (white = :white AND black = :black AND EXISTS (
+                         SELECT 1 FROM positions AS ends
+                         WHERE ends.key = :last AND ends.game = games.id AND ends.san = ''))
+                 LIMIT :limit)",
+            scope.condition()
+        ))?;
+        let mut count = |position: &Position, limit: i64| {
+            reached.query_row(
+                named_params! {
+                    ":key": position.key(), ":id": itself.id, ":saved": itself.saved,
+                    ":white": itself.white, ":black": itself.black, ":last": last.key(),
+                    ":limit": limit,
+                },
+                |row| row.get::<_, u64>(0),
+            )
+        };
+        for (known, pair) in line.windows(2).enumerate() {
+            let [before, after] = pair else { continue };
+            if count(after, 1)? == 0 {
+                return Ok(Some(Novelty { known, games: count(before, -1)? }));
+            }
+        }
+        Ok(None)
+    }
+
     /// Newest first, a page at a time.
     pub fn search(&self, query: &Query) -> Result<Page, Error> {
         let any = query.source.map(|_| "TRUE");
@@ -235,6 +294,32 @@ mod tests {
         assert_eq!(count(Query { source: Some(bob), ..any() }), 2);
         assert_eq!(count(Query { player: "' OR 1=1 --".into(), ..any() }), 0);
         assert_eq!(games.search(&any()).unwrap().games[0].played, "2026-12-25 08:00:00");
+    }
+
+    #[test]
+    fn finds_the_first_new_move() {
+        let (_folder, games, _) = games();
+        let line = |moves: &[&str]| {
+            let mut line = vec![Position::default()];
+            for san in moves {
+                let fen = line.last().unwrap().play_text(san).unwrap().fen;
+                line.push(Position::from_fen(&fen).unwrap());
+            }
+            line
+        };
+        let find = |moves: &[&str], itself| {
+            let found = games.novelty(&line(moves), Scope::All, itself).unwrap();
+            found.map(|Novelty { known, games }| (known, games))
+        };
+        let nobody = Itself::default();
+        assert_eq!(find(&["e4", "c5", "Nf3", "Nc6", "Bb5"], nobody), Some((4, 2)));
+        assert_eq!(find(&["e4", "c5", "Nf3"], nobody), None);
+        assert_eq!(find(&[], nobody), None);
+        // The game itself is in there, but it says nothing.
+        let itself = Itself { white: "Ann", black: "bob", ..nobody };
+        let ann = ["e4", "c5", "Nf3", "Nc6"];
+        assert_eq!(find(&ann, nobody), None);
+        assert_eq!(find(&ann, itself), Some((0, 1)));
     }
 
     #[test]
