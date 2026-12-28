@@ -24,6 +24,12 @@ pub enum Error {
     NoEngine,
     #[error("This engine is no longer installed.")]
     UnknownEngine,
+    #[error("This does not look like an address, or not like a program.")]
+    Address,
+    #[error(
+        "No engine answered at {0}. Check that you can log in there with ssh without typing a password, and that the program exists."
+    )]
+    Remote(String),
     #[error("This repertoire no longer exists.")]
     NoRepertoire,
     #[error("The file could not be read or saved: {0}.")]

@@ -89,7 +89,7 @@
   // Keeps the engine on the position you are looking at.
   $effect(() => {
     if (!analysis.isRunning || !node) return;
-    if (isAnalysing) void analysis.look(node.fen, isThreat);
+    if (isAnalysing) void analysis.look(node.fen, isThreat, values.cloudEval);
     else analysis.stop();
   });
   $effect(() => () => {

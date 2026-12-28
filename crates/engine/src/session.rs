@@ -20,9 +20,10 @@ const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 const UPDATE_INTERVAL: Duration = Duration::from_millis(50);
 
 /// All it takes to add a UCI engine.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct EngineConfig {
     pub program: PathBuf,
+    pub args: Vec<String>,
     pub options: Vec<(String, String)>,
 }
 
@@ -60,6 +61,13 @@ pub enum Error {
     Stopped,
 }
 
+/// Windows would open a terminal for every engine.
+pub(crate) fn hide_window(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
+    command
+}
+
 enum Event {
     Search(Search),
     Stop,
@@ -81,7 +89,9 @@ impl Engine {
         config: &EngineConfig,
         on_update: impl FnMut(Update) + Send + 'static,
     ) -> Result<Self, Error> {
-        let mut child = Command::new(&config.program)
+        let mut command = Command::new(&config.program);
+        let mut child = hide_window(&mut command)
+            .args(&config.args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

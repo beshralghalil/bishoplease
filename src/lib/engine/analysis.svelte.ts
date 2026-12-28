@@ -12,15 +12,31 @@ export class Analysis {
   #finished = $state<string>();
   #wanted = '';
   #starting: Promise<void> = Promise.resolve();
+  /** What Lichess knows about the position, if you allow the question. */
+  #known = $state.raw<Thinking>();
+  #cloudPause = 0;
   readonly #onEval: (fen: string, found: Eval) => void;
+  /** Another engine that looks at the same positions. */
+  readonly second: Analysis | undefined;
 
-  readonly thinking = $derived(this.#latest?.fen === this.target ? this.#latest : undefined);
+  readonly isFromCloud = $derived(
+    this.#known !== undefined &&
+      this.#known.fen === this.target &&
+      (this.#latest?.fen !== this.target || this.#latest!.depth < this.#known.depth),
+  );
+  readonly thinking = $derived.by(() => {
+    if (this.isFromCloud) return this.#known;
+    return this.#latest?.fen === this.target ? this.#latest : undefined;
+  });
   // Short searches can end before `analyse` has returned, so compare here, not on arrival.
   readonly isFinished = $derived(this.#finished !== undefined && this.#finished === this.target);
-  readonly active = $derived(this.list?.engines.find(({ id }) => id === this.list?.active));
+  readonly active = $derived(
+    this.list?.engines.find(({ id }) => id === this.list?.[this.second ? 'active' : 'second']),
+  );
 
-  constructor(onEval: (fen: string, found: Eval) => void) {
-    this.#onEval = onEval;
+  constructor(onEval?: (fen: string, found: Eval) => void) {
+    this.#onEval = onEval ?? (() => {});
+    if (onEval) this.second = new Analysis();
   }
 
   /**
@@ -28,7 +44,10 @@ export class Analysis {
    * One start at a time, so the newest settings always win.
    */
   start(): Promise<void> {
-    this.#starting = this.#starting.then(() => this.#restart());
+    this.#starting = this.#starting.then(async () => {
+      await this.#restart();
+      await this.second?.start();
+    });
     return this.#starting;
   }
 
@@ -38,30 +57,48 @@ export class Analysis {
     this.list = await notices.attempt(api.listEngines);
     if (!this.active) return;
     await notices.attempt(async () => {
-      await api.startEngine((update) => this.#hear(update));
+      await api.startEngine(!this.second, (update) => this.#hear(update));
       this.isRunning = true;
     });
   }
 
-  async look(fen: string, threat: boolean) {
+  async look(fen: string, threat: boolean, cloud = false) {
+    if (this.second?.isRunning) void this.second.look(fen, threat);
     const wanted = `${fen} ${threat}`;
     if (wanted === this.#wanted) return;
     this.#wanted = wanted;
     this.#finished = undefined;
-    const target = await notices.attempt(() => api.analyse(fen, threat));
-    if (this.#wanted === wanted) this.target = target;
+    const target = await notices.attempt(() => api.analyse(fen, threat, !this.second));
+    if (this.#wanted !== wanted) return;
+    this.target = target;
+    if (cloud && !threat) this.#askCloud(fen, () => this.#wanted === wanted);
+  }
+
+  /** Only once you stay at a position, and not for a minute after a failure. */
+  #askCloud(fen: string, isWanted: () => boolean) {
+    setTimeout(async () => {
+      if (!isWanted() || Date.now() < this.#cloudPause) return;
+      try {
+        const known = await api.cloudAnalysis(fen);
+        if (known && isWanted()) this.#take((this.#known = { ...known, fen: this.target ?? fen }));
+      } catch {
+        this.#cloudPause = Date.now() + 60_000;
+      }
+    }, 300);
   }
 
   stop() {
+    this.second?.stop();
     if (!this.#wanted) return;
     this.#forget();
-    void notices.attempt(api.stopAnalysis);
+    void notices.attempt(() => api.stopAnalysis(!this.second));
   }
 
   #forget() {
     this.#wanted = '';
     this.target = undefined;
     this.#latest = undefined;
+    this.#known = undefined;
     this.#finished = undefined;
   }
 
@@ -74,11 +111,11 @@ export class Analysis {
       this.#finished = update.fen;
     } else {
       this.#latest = update;
-      const best = update.lines[0];
-      const second = update.lines[1]?.score ?? null;
-      if (best && update.depth > 0) {
-        this.#onEval(update.fen, { ...best, second, depth: update.depth });
-      }
+      this.#take(update);
     }
+  }
+
+  #take({ fen, depth, lines: [best, next] }: Thinking) {
+    if (best && depth > 0) this.#onEval(fen, { ...best, second: next?.score ?? null, depth });
   }
 }

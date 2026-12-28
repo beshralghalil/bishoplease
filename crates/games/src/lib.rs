@@ -1,6 +1,7 @@
 //! Games in bulk: from your accounts and from downloaded databases. Kept in one SQLite file.
 
 mod cache;
+mod cloud;
 mod databases;
 mod duplicates;
 mod endgame;
@@ -13,6 +14,7 @@ mod sites;
 mod store;
 
 pub use cache::{Cache, Limits};
+pub use cloud::cloud;
 pub use databases::{Collection, Offer, offers};
 pub use endgame::{Endgame, Verdict, endgame};
 pub use people::Person;

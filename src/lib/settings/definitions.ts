@@ -186,6 +186,14 @@ export const DEFINITIONS = [
     kind: 'toggle',
     value: true,
   },
+  {
+    key: 'cloudEval',
+    area: 'Analysis',
+    label: 'Ask Lichess what it knows',
+    help: 'Shows a deep analysis at once if somebody made one before. Every position you stay at is sent to Lichess, without your name.',
+    kind: 'toggle',
+    value: false,
+  },
   { key: 'evalBar', area: 'Analysis', label: 'Evaluation bar', kind: 'toggle', value: true },
   {
     key: 'evalStyle',

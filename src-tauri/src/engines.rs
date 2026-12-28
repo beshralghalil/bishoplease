@@ -24,17 +24,34 @@ use crate::{
 const LINE_LENGTH: usize = 24;
 
 #[derive(Default)]
-pub struct Engines(Mutex<Option<(Engine, Limit)>>);
+pub struct Engines {
+    main: Running,
+    second: Running,
+}
 
-impl Engines {
-    fn running(&self) -> MutexGuard<'_, Option<(Engine, Limit)>> {
+#[derive(Default)]
+struct Running(Mutex<Option<(Engine, Limit)>>);
+
+impl Running {
+    fn get(&self) -> MutexGuard<'_, Option<(Engine, Limit)>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Stopping takes a moment, so it happens after the lock is free.
-    pub fn shut_down(&self) {
-        let old = self.running().take();
+    fn shut_down(&self) {
+        let old = self.get().take();
         drop(old);
+    }
+}
+
+impl Engines {
+    fn pick(&self, second: bool) -> &Running {
+        if second { &self.second } else { &self.main }
+    }
+
+    pub fn shut_down(&self) {
+        self.main.shut_down();
+        self.second.shut_down();
     }
 }
 
@@ -60,6 +77,7 @@ pub struct AnalysisLine {
 pub struct EnginesView {
     engines: Vec<EngineView>,
     active: Option<String>,
+    second: Option<String>,
     offers: Vec<Offer>,
 }
 
@@ -84,7 +102,8 @@ pub fn launch(entry: &EngineEntry) -> EngineConfig {
         options.insert("UCI_ShowWDL".into(), "true".into());
     }
     options.extend(entry.options.clone());
-    EngineConfig { program: entry.program.clone(), options: options.into_iter().collect() }
+    let (program, args) = (entry.program.clone(), entry.args.clone());
+    EngineConfig { program, args, options: options.into_iter().collect() }
 }
 
 #[tauri::command(async)]
@@ -97,53 +116,99 @@ pub fn list_engines(config: State<'_, Configuration>) -> EnginesView {
     EnginesView {
         engines: config.engines.into_iter().map(view).collect(),
         active: config.active_engine,
+        second: config.second_engine,
         offers: engine::offers(),
     }
 }
 
-/// Starts the active engine again, with its current settings.
+/// Starts the active or the second engine again, with its current settings.
 #[tauri::command(async)]
 pub fn start_engine(
     app: AppHandle,
     engines: State<'_, Engines>,
+    second: bool,
     on_update: Channel<AnalysisUpdate>,
 ) -> Result<(), Error> {
-    engines.shut_down();
-    let entry = find(&app, None)?;
+    let running = engines.pick(second);
+    running.shut_down();
+    let config = app.state::<Configuration>().get();
+    let id = if second { config.second_engine.as_deref() } else { None };
+    if second && id.is_none() {
+        return Ok(());
+    }
+    let entry = find(&app, id)?;
+    let mut setup = launch(&entry);
+    if config.second_engine.is_some() && !entry.options.contains_key("Threads") {
+        share_threads(&mut setup);
+    }
     let handle = app.clone();
-    let new = Engine::start(&launch(&entry), move |update| {
+    let new = Engine::start(&setup, move |update| {
         // Fails only when the window is gone.
-        let _ = on_update.send(translate(&handle, update));
+        let _ = on_update.send(translate(&handle, update, !second));
     })?;
-    let old = engines.running().replace((new, entry.limit));
+    let old = running.get().replace((new, entry.limit));
     drop(old);
     Ok(())
+}
+
+/// Two engines get half of the threads each.
+fn share_threads(setup: &mut EngineConfig) {
+    let threads = setup.options.iter_mut().find(|(name, _)| name == "Threads");
+    if let Some((_, value)) = threads
+        && let Ok(count) = value.parse::<usize>()
+    {
+        *value = (count / 2).max(1).to_string();
+    }
 }
 
 /// Analyses a position, or what the opponent threatens in it. Returns the position
 /// that updates will name.
 #[tauri::command]
-pub fn analyse(engines: State<'_, Engines>, fen: &str, threat: bool) -> Result<String, Error> {
+pub fn analyse(
+    engines: State<'_, Engines>,
+    fen: &str,
+    threat: bool,
+    second: bool,
+) -> Result<String, Error> {
     // Parsed first, so a crafted string cannot reach the engine as a command.
     let mut position = Position::from_fen(fen)?;
     if threat && let Some(passed) = position.pass() {
         position = passed;
     }
     let fen = position.fen();
-    let running = engines.running();
+    let running = engines.pick(second).get();
     let (engine, limit) = running.as_ref().ok_or(Error::NoEngine)?;
     engine.search(Search { fen: fen.clone(), limit: *limit });
     Ok(fen)
 }
 
 #[tauri::command]
-pub fn stop_analysis(engines: State<'_, Engines>) {
-    if let Some((engine, _)) = engines.running().as_ref() {
+pub fn stop_analysis(engines: State<'_, Engines>, second: bool) {
+    if let Some((engine, _)) = engines.pick(second).get().as_ref() {
         engine.stop();
     }
 }
 
-fn translate(app: &AppHandle, update: Update) -> AnalysisUpdate {
+/// What Lichess knows about a position. `None` if nobody analysed it there.
+#[tauri::command(async)]
+pub fn cloud_analysis(app: AppHandle, fen: String) -> Result<Option<AnalysisUpdate>, Error> {
+    let found = games::cloud(&fen)?;
+    let Some(best) = found.first() else { return Ok(None) };
+    let depth = best.depth;
+    let second = found.get(1).map(|line| line.score);
+    app.state::<Workspace>().record(&fen, Eval { second, ..best.clone() });
+    let lines = found.into_iter().map(|Eval { score, moves, san, .. }| AnalysisLine {
+        score,
+        chances: None,
+        moves,
+        san,
+    });
+    Ok(Some(AnalysisUpdate::Lines { fen, depth, nps: 0, lines: lines.collect() }))
+}
+
+/// The scores of the second engine are only shown. Engines count depth in their own way, so
+/// mixing them would make labels unfair.
+fn translate(app: &AppHandle, update: Update, is_kept: bool) -> AnalysisUpdate {
     let (fen, lines) = match update {
         Update::Analysis { fen, lines } => (fen, lines),
         Update::BestMove { fen, .. } => return AnalysisUpdate::Finished { fen },
@@ -154,6 +219,7 @@ fn translate(app: &AppHandle, update: Update) -> AnalysisUpdate {
     let lines: Vec<_> = lines.into_iter().map(|line| translate_line(&position, line)).collect();
     if let Some(best) = lines.first()
         && depth > 0
+        && is_kept
     {
         let second = lines.get(1).map(|line| line.score);
         let eval = Eval { second, ..Eval::new(&position, best.score, depth, best.moves.clone()) };
@@ -191,7 +257,7 @@ fn translate_line(position: &Position, line: Line) -> AnalysisLine {
 pub fn install_engine(app: AppHandle, id: &str, on_progress: Channel<f64>) -> Result<(), Error> {
     let progress = progress(&app, "engine", on_progress);
     let program = engine::install(id, &engines_folder(&app)?, progress)?;
-    add(&app, id.to_owned(), program)
+    add(&app, id.to_owned(), EngineConfig { program, ..EngineConfig::default() })
 }
 
 /// Lets the person pick a program. It is added only if it answers like an engine.
@@ -199,22 +265,43 @@ pub fn install_engine(app: AppHandle, id: &str, on_progress: Channel<f64>) -> Re
 pub fn add_engine(app: AppHandle) -> Result<bool, Error> {
     let Some(picked) = app.dialog().file().blocking_pick_file() else { return Ok(false) };
     let program = picked.into_path().map_err(|_| Error::File)?;
-    add(&app, program.to_string_lossy().into_owned(), program)?;
+    let id = program.to_string_lossy().into_owned();
+    add(&app, id, EngineConfig { program, ..EngineConfig::default() })?;
     Ok(true)
 }
 
-fn add(app: &AppHandle, id: String, program: PathBuf) -> Result<(), Error> {
-    let probe = Engine::start(&EngineConfig { program: program.clone(), options: vec![] }, |_| {})?;
+/// Uses an engine on another computer that the person can reach with `ssh`.
+#[tauri::command(async)]
+pub fn add_remote_engine(app: AppHandle, address: &str, program: &str) -> Result<(), Error> {
+    let args = engine::ssh_args(address, program).ok_or(Error::Address)?;
+    let threads = engine::remote_cores(&args);
+    // This computer says nothing about the memory of that one.
+    let mut options = vec![("Hash".to_owned(), "512".to_owned())];
+    options.extend(threads.map(|cores| ("Threads".to_owned(), cores.to_string())));
+    let setup = EngineConfig { program: engine::SSH.into(), args, options };
+    add(&app, format!("{address}:{program}"), setup).map_err(|error| match error {
+        Error::Engine(_) => Error::Remote(address.to_owned()),
+        error => error,
+    })
+}
+
+fn add(app: &AppHandle, id: String, setup: EngineConfig) -> Result<(), Error> {
+    let probe = Engine::start(&setup, |_| {})?;
     let identity = probe.identity().clone();
     drop(probe);
     app.state::<Configuration>().update(app, |config| {
         // Adding it again keeps its settings.
         let old = config.engines.iter().position(|engine| engine.id == id);
         let old = old.map(|index| config.engines.remove(index));
-        let (options, limit) = old.map(|old| (old.options, old.limit)).unwrap_or_default();
-        let name = if identity.name.is_empty() { id.clone() } else { identity.name };
         let available = identity.options;
-        let entry = EngineEntry { id: id.clone(), name, program, available, options, limit };
+        let (options, limit) = old.map(|old| (old.options, old.limit)).unwrap_or_else(|| {
+            let is_known = |name: &String| available.iter().any(|option| option.name == *name);
+            let known = setup.options.into_iter().filter(|(name, _)| is_known(name));
+            (known.collect(), Limit::default())
+        });
+        let name = if identity.name.is_empty() { id.clone() } else { identity.name };
+        let (program, args) = (setup.program, setup.args);
+        let entry = EngineEntry { id: id.clone(), name, program, args, available, options, limit };
         config.engines.push(entry);
         config.active_engine.get_or_insert(id);
         Ok(())
@@ -230,14 +317,19 @@ pub fn remove_engine(
     id: &str,
 ) -> Result<(), Error> {
     let entry = find(&app, Some(id))?;
-    if config.get().active_engine.as_deref() == Some(id) {
-        // Windows cannot delete a program that is running.
-        engines.shut_down();
-    }
+    // Windows cannot delete a program that is running.
+    engines.shut_down();
     config.update(&app, |config| {
         config.engines.retain(|engine| engine.id != id);
         if config.active_engine.as_deref() == Some(id) {
             config.active_engine = config.engines.first().map(|engine| engine.id.clone());
+        }
+        if config
+            .second_engine
+            .as_deref()
+            .is_some_and(|second| second == id || config.active_engine.as_deref() == Some(second))
+        {
+            config.second_engine = None;
         }
         Ok(())
     })?;
@@ -255,7 +347,26 @@ pub fn use_engine(
 ) -> Result<(), Error> {
     find(&app, Some(&id))?;
     config.update(&app, |config| {
+        if config.second_engine.as_ref() == Some(&id) {
+            config.second_engine = config.active_engine.take();
+        }
         config.active_engine = Some(id);
+        Ok(())
+    })
+}
+
+/// Lets another engine analyse next to the active one. `None` stops that.
+#[tauri::command(async)]
+pub fn use_second_engine(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    id: Option<String>,
+) -> Result<(), Error> {
+    if let Some(id) = &id {
+        find(&app, Some(id))?;
+    }
+    config.update(&app, |config| {
+        config.second_engine = id.filter(|id| config.active_engine.as_ref() != Some(id));
         Ok(())
     })
 }
@@ -303,7 +414,7 @@ pub fn add_bundled(app: &AppHandle) -> Result<(), Error> {
         .find(|path| path.ends_with("libbishoplease_lib.so"))
         .map(|path| path.with_file_name("libstockfish.so"))
         .ok_or(Error::NoEngine)?;
-    add(app, "stockfish".into(), program)
+    add(app, "stockfish".into(), EngineConfig { program, ..EngineConfig::default() })
 }
 
 #[cfg(test)]

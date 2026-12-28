@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { EngineOffer } from '../api';
+  import { isPhone } from '../ui/device';
   import { notices } from '../ui/notices.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { tasks } from '../ui/tasks.svelte';
@@ -38,6 +39,21 @@
 
   async function add() {
     if (await notices.attempt(api.addEngine)) await finish('The engine is ready.');
+  }
+
+  let address = $state('');
+  let program = $state('stockfish');
+  let isConnecting = $state(false);
+
+  async function connect(event: SubmitEvent) {
+    event.preventDefault();
+    isConnecting = true;
+    const isAdded = await notices.attempt(async () => {
+      await api.addRemoteEngine(address.trim(), program.trim());
+      return true;
+    });
+    isConnecting = false;
+    if (isAdded) await finish('The engine is ready.');
   }
 
   const focus = (button: HTMLButtonElement) => button.focus();
@@ -78,13 +94,44 @@
   {:else}
     <li class="muted">No other engine to download for this computer.</li>
   {/each}
-  <li>
-    <div>
-      <strong>Your own engine</strong>
-      <p class="muted">Any program that speaks UCI. Only add programs you trust.</p>
-    </div>
-    <button type="button" disabled={installing !== undefined} onclick={add}>Choose a file</button>
-  </li>
+  {#if !isPhone}
+    <li>
+      <div>
+        <strong>Your own engine</strong>
+        <p class="muted">Any program that speaks UCI. Only add programs you trust.</p>
+      </div>
+      <button type="button" disabled={installing !== undefined} onclick={add}>Choose a file</button>
+    </li>
+  {/if}
+  {#if !isPhone && !onlyBest}
+    <li>
+      <form onsubmit={connect}>
+        <strong>An engine on another computer</strong>
+        <p class="muted">
+          Your own or a rented one. You need to be able to log in there with ssh, without typing a
+          password.
+        </p>
+        <div class="fields">
+          <label>
+            Address
+            <input
+              type="text"
+              required
+              placeholder="name@computer"
+              autocapitalize="off"
+              spellcheck="false"
+              bind:value={address}
+            />
+          </label>
+          <label>
+            Program there
+            <input type="text" required spellcheck="false" bind:value={program} />
+          </label>
+          <button disabled={isConnecting}>{isConnecting ? 'Connecting…' : 'Connect'}</button>
+        </div>
+      </form>
+    </li>
+  {/if}
 </ul>
 
 <style>
@@ -102,6 +149,20 @@
 
   button {
     flex: none;
+  }
+
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    margin-top: 8px;
+  }
+
+  label {
+    display: grid;
+    gap: 2px;
+    font-size: 0.875rem;
   }
 
   .bar {

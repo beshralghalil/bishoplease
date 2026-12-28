@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Color, Ending } from '../api';
+  import type { Color, EngineLine, Ending } from '../api';
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber, turnOf } from '../moves/notation';
   import San from '../moves/San.svelte';
@@ -24,6 +24,7 @@
   const hasArrow = $derived(settings.values.engineArrows);
   const thinking = $derived(analysis.thinking);
   const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
+  const second = $derived(isSimple ? undefined : analysis.second);
 
   /** Adds move numbers, starting from the analysed position. */
   function numbered(fen: string, line: string[]): { label: string; san: string; color: Color }[] {
@@ -99,40 +100,52 @@
     {#if !isSimple}<p class="muted numbers">
         {#if thinking}
           {isThreat ? 'Threat, depth' : 'Depth'}
-          {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
-              thinking.nps / 1_000_000
-            ).toFixed(1)} million positions per second{/if}
+          {thinking.depth}{#if analysis.isFromCloud}, from Lichess{:else if analysis.isFinished},
+            finished{:else}, {(thinking.nps / 1_000_000).toFixed(1)} million positions per second{/if}
         {:else}
           Thinking…
         {/if}
       </p>{/if}
-    <ol class={{ simple: isSimple }}>
-      {#each lines as line, index (index)}
-        <li>
-          {#if settings.values.evalStyle === 'chances' && line.chances}
-            <span class="chances numbers" title="White wins, draw, Black wins">
-              {line.chances.map((share) => Math.round(share / 10)).join('/')}
-            </span>
-          {:else}
-            <ScoreChip score={line.score} />
-          {/if}
-          <span class="line">
-            {#each numbered(thinking?.fen ?? '', line.san) as { label, san, color }, step (step)}
-              <button
-                type="button"
-                tabindex={step === 0 ? 0 : -1}
-                disabled={isThreat}
-                onclick={() => onplay(line.moves.slice(0, step + 1))}
-              >
-                {label}<San {san} {color} />
-              </button>
-            {/each}
-          </span>
-        </li>
-      {/each}
-    </ol>
+    {@render ranked(thinking?.fen ?? '', lines)}
+    {#if second?.active}
+      <h3>
+        {second.active.name}
+        {#if second.thinking}
+          <span class="muted numbers">Depth {second.thinking.depth}</span>
+        {/if}
+      </h3>
+      {@render ranked(second.thinking?.fen ?? '', second.thinking?.lines ?? [])}
+    {/if}
   {/if}
 </section>
+
+{#snippet ranked(fen: string, lines: EngineLine[])}
+  <ol class={{ simple: isSimple }}>
+    {#each lines as line, index (index)}
+      <li>
+        {#if settings.values.evalStyle === 'chances' && line.chances}
+          <span class="chances numbers" title="White wins, draw, Black wins">
+            {line.chances.map((share) => Math.round(share / 10)).join('/')}
+          </span>
+        {:else}
+          <ScoreChip score={line.score} />
+        {/if}
+        <span class="line">
+          {#each numbered(fen, line.san) as { label, san, color }, step (step)}
+            <button
+              type="button"
+              tabindex={step === 0 ? 0 : -1}
+              disabled={isThreat}
+              onclick={() => onplay(line.moves.slice(0, step + 1))}
+            >
+              {label}<San {san} {color} />
+            </button>
+          {/each}
+        </span>
+      </li>
+    {/each}
+  </ol>
+{/snippet}
 
 <style>
   section {
@@ -150,6 +163,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  h3 {
+    padding-block: 8px 2px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  h3 span {
+    font-weight: 400;
   }
 
   label {

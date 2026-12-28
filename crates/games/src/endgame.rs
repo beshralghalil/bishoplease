@@ -86,7 +86,7 @@ fn verdict(category: &str) -> Verdict {
 }
 
 /// Checks a FEN and makes it fit an address.
-fn encode(fen: &str) -> Result<String, Error> {
+pub(crate) fn encode(fen: &str) -> Result<String, Error> {
     Ok(Position::from_fen(fen)?.fen().replace(' ', "%20"))
 }
 

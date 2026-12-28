@@ -89,6 +89,15 @@
         <button type="button" onclick={() => run(() => api.useEngine(engine.id))}>
           Use for analysis
         </button>
+        <label title="Shows its best lines too. Two engines share the threads.">
+          <input
+            type="checkbox"
+            checked={engine.id === analysis.second?.active?.id}
+            onchange={({ currentTarget: { checked } }) =>
+              run(() => api.useSecondEngine(checked ? engine.id : null))}
+          />
+          Second engine
+        </label>
       {/if}
       <button
         type="button"
@@ -182,6 +191,12 @@
     gap: 8px;
     align-items: center;
     padding-block: 4px 12px;
+  }
+
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
   }
 
   input[type='number'] {

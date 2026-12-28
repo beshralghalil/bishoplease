@@ -13,6 +13,7 @@ fn switches_position_and_finds_mate() {
     let config = EngineConfig {
         program: std::env::var_os("STOCKFISH").expect("set STOCKFISH").into(),
         options: vec![("MultiPV".into(), "2".into())],
+        ..EngineConfig::default()
     };
     let (tx, rx) = mpsc::channel();
     let engine = Engine::start(&config, move |update| {
@@ -44,7 +45,7 @@ fn switches_position_and_finds_mate() {
 fn bots_of_every_strength_play_a_move() {
     let program = std::env::var_os("STOCKFISH").expect("set STOCKFISH");
     for strength in [Strength::Beginner(0), Strength::Elo(1320), Strength::Full] {
-        let config = EngineConfig { program: program.clone().into(), options: vec![] };
+        let config = EngineConfig { program: program.clone().into(), ..EngineConfig::default() };
         let bot = Bot::start(config, strength).unwrap();
         assert!(bot.choose(START.into(), 50).unwrap().is_some(), "{strength:?}");
         let mated = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
@@ -54,6 +55,6 @@ fn bots_of_every_strength_play_a_move() {
 
 #[test]
 fn rejects_programs_that_are_not_engines() {
-    let config = EngineConfig { program: "true".into(), options: vec![] };
+    let config = EngineConfig { program: "true".into(), ..EngineConfig::default() };
     assert!(matches!(Engine::start(&config, |_| {}), Err(Error::NotUci | Error::Io(_))));
 }

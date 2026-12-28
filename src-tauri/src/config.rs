@@ -19,6 +19,8 @@ use crate::error::Error;
 pub struct Config {
     pub engines: Vec<EngineEntry>,
     pub active_engine: Option<String>,
+    /// Analyses next to the active one.
+    pub second_engine: Option<String>,
     pub games_folder: Option<PathBuf>,
     pub last_game: Option<String>,
 }
@@ -28,6 +30,9 @@ pub struct EngineEntry {
     pub id: String,
     pub name: String,
     pub program: PathBuf,
+    /// Empty for engines on this computer.
+    #[serde(default)]
+    pub args: Vec<String>,
     /// What the engine offers, as it said when it was added.
     pub available: Vec<EngineOption>,
     /// Only what the person changed. Everything else stays automatic.

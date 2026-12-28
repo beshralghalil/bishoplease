@@ -157,6 +157,8 @@ export interface EngineOffer {
 export interface EngineList {
   engines: InstalledEngine[];
   active: string | null;
+  /** Analyses next to the active one. */
+  second: string | null;
   offers: EngineOffer[];
 }
 
@@ -558,16 +560,22 @@ export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');
 
 export const listEngines = () => invoke<EngineList>('list_engines');
-export const startEngine = (onUpdate: (update: AnalysisUpdate) => void) =>
-  invoke<void>('start_engine', { onUpdate: new Channel(onUpdate) });
+export const startEngine = (second: boolean, onUpdate: (update: AnalysisUpdate) => void) =>
+  invoke<void>('start_engine', { second, onUpdate: new Channel(onUpdate) });
 /** Returns the position that updates will name. */
-export const analyse = (fen: string, threat: boolean) => invoke<string>('analyse', { fen, threat });
-export const stopAnalysis = () => invoke<void>('stop_analysis');
+export const analyse = (fen: string, threat: boolean, second: boolean) =>
+  invoke<string>('analyse', { fen, threat, second });
+export const stopAnalysis = (second: boolean) => invoke<void>('stop_analysis', { second });
+/** What Lichess knows about a position. Sends it there. */
+export const cloudAnalysis = (fen: string) => invoke<Thinking | null>('cloud_analysis', { fen });
 export const installEngine = (id: string, onProgress: (done: number) => void) =>
   invoke<void>('install_engine', { id, onProgress: new Channel(onProgress) });
 export const addEngine = () => invoke<boolean>('add_engine');
+export const addRemoteEngine = (address: string, program: string) =>
+  invoke<void>('add_remote_engine', { address, program });
 export const removeEngine = (id: string) => invoke<void>('remove_engine', { id });
 export const useEngine = (id: string) => invoke<void>('use_engine', { id });
+export const useSecondEngine = (id: string | null) => invoke<void>('use_second_engine', { id });
 export const configureEngine = (id: string, options: Record<string, string>, limit: Limit) =>
   invoke<void>('configure_engine', { id, options, limit });
 
