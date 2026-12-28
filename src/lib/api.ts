@@ -514,6 +514,15 @@ export interface Rate {
   of: number;
 }
 
+/** Your mistakes and your clock, in games of one speed. Without the opening. */
+export interface Pace {
+  speed: Speed;
+  /** By the time a move took. */
+  spent: Rate[];
+  /** By the time you had before the move. */
+  left: Rate[];
+}
+
 export interface Patterns {
   games: number;
   waiting: number;
@@ -521,6 +530,7 @@ export interface Patterns {
   phases: Rate[];
   reasons: Rate[];
   openings: Rate[];
+  paces: Pace[];
   repeated: { fen: string; san: string; best: string; times: number; game: number }[];
 }
 

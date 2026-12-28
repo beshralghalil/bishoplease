@@ -5,7 +5,16 @@ import { REASONS, weakSpots } from './spots';
 
 const rate = (name: string, slips: number, of: number): Rate => ({ name, slips, of, you: 'white' });
 const patterns = (change: Partial<Patterns>): Patterns => ({
-  ...{ games: 9, waiting: 0, accuracy: 80, phases: [], reasons: [], openings: [], repeated: [] },
+  ...{
+    games: 9,
+    waiting: 0,
+    accuracy: 80,
+    phases: [],
+    reasons: [],
+    openings: [],
+    paces: [],
+    repeated: [],
+  },
   ...change,
 });
 

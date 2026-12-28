@@ -4,7 +4,7 @@ use chess::{Document, Eval, Played, Position, ROOT, Score};
 use rusqlite::{OptionalExtension, ToSql, params, types::Assign};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Games};
+use crate::{Error, Games, Pace};
 
 /// Shorter games say nothing.
 const MIN_MOVES: usize = 20;
@@ -134,6 +134,8 @@ pub struct Patterns {
     pub reasons: Vec<Rate>,
     /// Per game, the worst first.
     pub openings: Vec<Rate>,
+    /// By speed.
+    pub paces: Vec<Pace>,
     /// The same bad move in the same position, in more than one game.
     pub repeated: Vec<Repeated>,
 }
@@ -314,6 +316,7 @@ impl Games {
                  HAVING count(*) > 1 ORDER BY 1.0 * sum(
                      (SELECT count(*) FROM slips WHERE game = id)) / count(*) DESC LIMIT {LISTED}"
             ))?,
+            paces: self.paces()?,
             repeated: repeated.collect::<Result<_, _>>()?,
         })
     }

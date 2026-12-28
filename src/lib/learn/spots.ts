@@ -12,6 +12,21 @@ export const REASONS: Record<string, string> = {
   missedCapture: 'Missed a capture',
   other: 'Something else',
 };
+/** How long a move took. */
+export const SPENT: Record<string, string> = {
+  '2s': 'Under 2 seconds',
+  '5s': '2 to 5 seconds',
+  '15s': '5 to 15 seconds',
+  '1m': '15 to 60 seconds',
+  longer: 'Over a minute',
+};
+/** How much of the time at the start was left. */
+export const LEFT: Record<string, string> = {
+  more: 'More than half',
+  half: 'A quarter to half',
+  quarter: 'A tenth to a quarter',
+  tenth: 'Less than a tenth',
+};
 /** Puzzles that train against each reason. */
 const CURES: Record<string, string[]> = {
   allowedMate: ['defensiveMove', 'exposedKing', 'backRankMate'],

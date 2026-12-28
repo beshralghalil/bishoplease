@@ -1,10 +1,11 @@
 <script lang="ts">
   import * as api from '../api';
   import NoAccount from '../accounts/NoAccount.svelte';
-  import type { Rate } from '../api';
+  import { SPEEDS } from '../accounts/rules';
+  import type { Rate, Speed } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
-  import { PHASES, REASONS } from './spots';
+  import { LEFT, PHASES, REASONS, SPENT } from './spots';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
   import { showSan, turnOf } from '../moves/notation';
@@ -31,6 +32,11 @@
         outcome: 'lost',
         skip: 0,
       }),
+  );
+
+  let speed = $state<Speed>();
+  const pace = $derived(
+    found.answer?.paces.find((pace) => pace.speed === speed) ?? found.answer?.paces[0],
   );
 
   const san = (text: string) => showSan(text, settings.values.notation === 'symbols');
@@ -144,6 +150,38 @@
         {/if}
       </div>
     </section>
+    {#if pace}
+      <section>
+        <header>
+          <h2>Mistakes and your clock</h2>
+          <select aria-label="Speed" bind:value={() => pace.speed, (value) => (speed = value)}>
+            {#each found.answer.paces as { speed } (speed)}
+              <option value={speed}>{SPEEDS[speed]}</option>
+            {/each}
+          </select>
+        </header>
+        <p class="muted">
+          Without the first ten moves, which are often known by heart. Hard positions take longer
+          and also bring more mistakes.
+        </p>
+        <div class="tables">
+          {@render rates(
+            'Time for the move',
+            pace.spent,
+            ({ name }) => SPENT[name] ?? name,
+            100,
+            'Mistakes in 100 moves',
+          )}
+          {@render rates(
+            'Time left',
+            pace.left,
+            ({ name }) => LEFT[name] ?? name,
+            100,
+            'Mistakes in 100 moves',
+          )}
+        </div>
+      </section>
+    {/if}
     {#if repeated.length}
       <section>
         <h2>Mistakes you made more than once</h2>
@@ -182,6 +220,13 @@
 {/if}
 
 <style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
   progress {
     width: min(100%, 420px);
     accent-color: var(--accent);
