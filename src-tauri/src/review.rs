@@ -126,11 +126,11 @@ impl Judge {
             config.options.retain(|(name, _)| !is_extra(name));
             // The second line tells whether there was only one good move.
             config.options.push(("MultiPV".into(), "2".into()));
-            *analyst = Some(Analyst::start(&config)?);
+            *analyst = Some(Analyst::start(config)?);
         }
         let limit = Limit::Milliseconds(milliseconds);
         let search = Search { fen: position.fen(), limit };
-        let answer = analyst.as_ref().ok_or(Error::NoEngine)?.ask(search);
+        let answer = analyst.as_mut().ok_or(Error::NoEngine)?.ask(search);
         if answer.is_err() {
             // It stopped. The next question starts a new one.
             *analyst = None;

@@ -47,7 +47,7 @@ fn bots_of_every_strength_play_a_move() {
     let program = std::env::var_os("STOCKFISH").expect("set STOCKFISH");
     for strength in [Strength::Beginner(0), Strength::Elo(1320), Strength::Full] {
         let config = EngineConfig { program: program.clone().into(), ..EngineConfig::default() };
-        let bot = Bot::start(config, strength).unwrap();
+        let mut bot = Bot::start(config, strength).unwrap();
         assert!(bot.choose(START.into(), 50).unwrap().is_some(), "{strength:?}");
         let mated = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
         assert_eq!(bot.choose(mated.into(), 50).unwrap(), None);
@@ -74,7 +74,7 @@ fn a_phone_borrows_the_engine() {
     let computer = Computer { code, address: format!("127.0.0.1:{port}") };
     assert_eq!(engine::borrow(&computer).unwrap().0, [("Hash".into(), "32".into())]);
     let phone = EngineConfig { computer: Some(computer), ..EngineConfig::default() };
-    let bot = Bot::start(phone, Strength::Full).unwrap();
+    let mut bot = Bot::start(phone, Strength::Full).unwrap();
     assert_eq!(bot.choose(MATE_IN_ONE.into(), 100).unwrap().as_deref(), Some("a1a8"));
 }
 

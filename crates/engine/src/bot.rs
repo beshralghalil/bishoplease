@@ -46,7 +46,7 @@ impl Bot {
             set("UCI_Elo", elo.to_string());
         }
 
-        let engine = Analyst::start(&config)?;
+        let engine = Analyst::start(config)?;
         if let Strength::Elo(_) = strength
             && !engine.engine().identity().options.iter().any(|option| {
                 option.name == "UCI_Elo" && matches!(option.kind, OptionKind::Spin { .. })
@@ -58,7 +58,7 @@ impl Bot {
     }
 
     /// Blocks until the bot has a move. `None` when the game is over.
-    pub fn choose(&self, fen: String, milliseconds: u32) -> Result<Option<String>, Error> {
+    pub fn choose(&mut self, fen: String, milliseconds: u32) -> Result<Option<String>, Error> {
         let limit = match self.spread {
             Some(_) => Limit::Depth(BEGINNER_DEPTH),
             None => Limit::Milliseconds(milliseconds.max(1)),

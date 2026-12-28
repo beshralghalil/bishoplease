@@ -8,6 +8,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 |---|---|
 | `pnpm tauri dev` | Runs the app. Install an engine from its first screen |
 | `scripts/android-stockfish.sh` | Puts Stockfish into the Android app |
+| `pnpm tauri android build --target aarch64 --apk` | Builds the Android app. Needs a JDK (21 works) and the Android SDK and NDK |
 | `pnpm check` | Formatting, types, lints and all tests. Run before calling work done |
 | `BISHOPLEASE_BENCH=1 target/release/bishoplease` | Measures smoothness after `pnpm tauri build --no-bundle` |
 
@@ -23,6 +24,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
 | `crates/training` | Repertoires, puzzles, rush scores, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
+| `crates/link` | The encrypted line between a phone and a computer: code, search, messages | What is said on it |
 | `src-tauri` | Thin commands that call the crates | Logic |
 | `src/lib/api.ts` | Every call to Rust, typed | Anything else |
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
@@ -30,6 +32,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
 | `src/lib/downloads` | One page for everything that can be downloaded | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
+| `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
@@ -46,6 +49,12 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **The second engine** is only shown. Its scores are never kept, because engines count depth in their own way.
 
 **An engine on another computer** is `ssh` with arguments. `crates/engine/src/remote.rs` checks the address and the program, because both end up in a shell.
+
+**Phones** get the same pages. `src/lib/ui/device.ts` tells a phone (`isPhone`) and a narrow screen (`small`), the panels become the tabs of `PHONE` in `layout.ts`, and `src/lib/ui/back.ts` decides what the back button does. A phone runs only the engine that comes with the app.
+
+**Syncing** happens in `src-tauri/src/phone.rs`. The phone connects, compares both sides and tells the computer what to change. Each crate has a `sync.rs` for its own data. Accounts, reviews and training only grow. Saved games are compared with the last time, so deleting works too, and a game that changed on both sides is kept twice. Raise `VERSION` in `crates/link/src/request.rs` when the messages change.
+
+**A borrowed engine** gets the commands of the phone after a check in `crates/engine/src/lent.rs`. A phone may never set a file or a folder.
 
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
 

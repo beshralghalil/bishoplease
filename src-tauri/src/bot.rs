@@ -9,7 +9,7 @@ use tauri::{AppHandle, State};
 use crate::{engines, error::Error, people::People};
 
 enum Player {
-    Engine(Bot),
+    Engine(Box<Bot>),
     /// Plays like people with this rating.
     Person(u16),
 }
@@ -36,7 +36,7 @@ pub fn start_bot(
 ) -> Result<(), Error> {
     let entry = engines::find(&app, Some(engine))?;
     let bot = Bot::start(engines::launch(&entry), strength)?;
-    *opponent.player() = Some(Player::Engine(bot));
+    *opponent.player() = Some(Player::Engine(Box::new(bot)));
     Ok(())
 }
 
@@ -63,7 +63,7 @@ pub fn bot_move(
     milliseconds: u32,
 ) -> Result<Option<String>, Error> {
     let position = Position::from_fen(fen)?;
-    match opponent.player().as_ref().ok_or(Error::NoEngine)? {
+    match opponent.player().as_mut().ok_or(Error::NoEngine)? {
         Player::Engine(bot) => Ok(bot.choose(position.fen(), milliseconds)?),
         Player::Person(rating) => {
             let guesses = people.model(&app)?.guess(&position, *rating)?;

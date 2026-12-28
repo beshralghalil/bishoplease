@@ -154,6 +154,8 @@
   @media (max-width: 720px) {
     .app {
       flex-direction: column;
+      /* The menu is at the bottom, also while there is no page yet. */
+      justify-content: end;
     }
   }
 </style>

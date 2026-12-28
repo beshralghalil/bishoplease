@@ -92,7 +92,11 @@
       {/if}
     </li>
   {:else}
-    <li class="muted">No other engine to download for this computer.</li>
+    <li class="muted">
+      {isPhone
+        ? 'Phones run only the engine that comes with the app. To use the one of your computer, open Settings, then Computer.'
+        : 'No other engine to download for this computer.'}
+    </li>
   {/each}
   {#if !isPhone}
     <li>

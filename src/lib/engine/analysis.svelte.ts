@@ -15,6 +15,7 @@ export class Analysis {
   /** What Lichess knows about the position, if you allow the question. */
   #known = $state.raw<Thinking>();
   #cloudPause = 0;
+  #startedAt = 0;
   readonly #onEval: (fen: string, found: Eval) => void;
   /** Another engine that looks at the same positions. */
   readonly second: Analysis | undefined;
@@ -60,6 +61,7 @@ export class Analysis {
     await notices.attempt(async () => {
       await api.startEngine(!this.second, (update) => this.#hear(update));
       this.isRunning = true;
+      this.#startedAt = Date.now();
     });
   }
 
@@ -70,6 +72,16 @@ export class Analysis {
     await notices.attempt(() => api.useEngine(own.id));
     await this.#restart();
     if (this.isRunning) notices.tell(`Your computer did not answer, so ${own.name} runs here.`);
+  }
+
+  /** Phones cut the lines of apps in the background, so this waits until you are back. */
+  async #reconnect() {
+    while (document.hidden) {
+      await new Promise((resolve) =>
+        document.addEventListener('visibilitychange', resolve, { once: true }),
+      );
+    }
+    await this.start();
   }
 
   async look(fen: string, threat: boolean, cloud = false) {
@@ -116,6 +128,9 @@ export class Analysis {
     if (update.kind === 'exited') {
       this.isRunning = false;
       this.#forget();
+      if (this.active?.id === 'computer' && Date.now() - this.#startedAt > 5000) {
+        return void this.#reconnect();
+      }
       notices.fail('The engine stopped unexpectedly. Turn it on again in the Engine panel.');
     } else if (update.kind === 'finished') {
       this.#finished = update.fen;

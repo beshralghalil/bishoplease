@@ -50,8 +50,14 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Sync settings for each account, such as only the latest 300 games
 - [ ] A smoother board on fast screens
 
+## Now: your phone
+
+- [x] The whole app on an Android phone
+- [x] The same games, accounts, reviews and training on phone and computer, inside your own network
+- [x] Use the engine of your computer from your phone
+- [ ] iPhone app
+
 ## Later
 
 - [ ] First public release for Linux, Windows and macOS
 - [ ] More languages
-- [ ] Android and iPhone apps
