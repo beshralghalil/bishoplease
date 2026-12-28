@@ -18,6 +18,7 @@
   import CoursePage from './lib/learn/CoursePage.svelte';
   import LearnPage from './lib/learn/LearnPage.svelte';
   import { people } from './lib/people/people.svelte';
+  import PreparePage from './lib/prepare/PreparePage.svelte';
   import PlayDialog from './lib/play/PlayDialog.svelte';
   import Rail from './lib/Rail.svelte';
   import { settings } from './lib/settings/settings.svelte';
@@ -135,6 +136,8 @@
       <GamesPage />
     {:else if desk.page === 'accounts'}
       <AccountsPage />
+    {:else if desk.page === 'prepare'}
+      <PreparePage />
     {:else if desk.page === 'engines'}
       <EnginesPage />
     {:else}

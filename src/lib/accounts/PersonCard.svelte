@@ -146,6 +146,7 @@
       {#if person.active}
         <span class="used">In use</span>
       {:else}
+        <button type="button" onclick={() => desk.prepare(person.id)}>Prepare</button>
         <button type="button" onclick={() => collection.change(() => api.usePerson(person.id))}>
           Switch to {person.name}
         </button>
@@ -223,8 +224,12 @@
   }
 
   footer {
-    justify-content: space-between;
+    flex-wrap: wrap;
     min-height: 34px;
+  }
+
+  footer .link {
+    margin-right: auto;
   }
 
   .used {

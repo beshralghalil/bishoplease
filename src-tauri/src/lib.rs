@@ -132,6 +132,7 @@ pub fn run() {
             collection::remove_duplicates,
             collection::search_games,
             collection::explore,
+            collection::prepare,
             collection::endgame,
             collection::profile,
             coach::training_totals,

@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
   import AddPerson from './AddPerson.svelte';
   import PersonCard from './PersonCard.svelte';
   import Statistics from './Statistics.svelte';
 
+  const desk = getDesk();
   let isAdding = $state(false);
   const isEmpty = $derived(collection.isLoaded && !collection.people.length);
 </script>
@@ -31,7 +33,10 @@
           <AddPerson ondone={() => (isAdding = false)} />
         </section>
       {:else if collection.isLoaded}
-        <button type="button" onclick={() => (isAdding = true)}>Add a person</button>
+        <div class="row">
+          <button type="button" onclick={() => (isAdding = true)}>Add a person</button>
+          <button type="button" onclick={() => desk.prepare()}>Prepare against an opponent</button>
+        </div>
       {/if}
     </div>
     {#if collection.own.length}<Statistics />{/if}
@@ -59,8 +64,10 @@
     max-width: 560px;
   }
 
-  .people > button {
-    justify-self: start;
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   section {

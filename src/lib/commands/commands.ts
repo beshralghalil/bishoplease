@@ -23,6 +23,7 @@ const EVERYWHERE = new Set<Command>([
   'keySettings',
   'keyNew',
   'keySetUp',
+  'keyPrepare',
   'keySync',
 ]);
 /** These still work during a bot game. */
@@ -81,6 +82,7 @@ export function commandsFor(desk: Desk): Commands {
     keySettings: () => desk.openSettings(),
     keyNew: desk.openNew,
     keySetUp: desk.setUp,
+    keyPrepare: () => desk.prepare(),
     keyUndo: () => study.undo(),
     keyRedo: () => study.redo(),
     keyBack: step(-1),

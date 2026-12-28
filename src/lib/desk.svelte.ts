@@ -34,6 +34,7 @@ export type Page =
   | 'train'
   | 'games'
   | 'accounts'
+  | 'prepare'
   | 'engines'
   | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
@@ -68,6 +69,10 @@ export class Desk {
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
+  /** Who you prepare against. */
+  rival = $state<number>();
+  /** The openings panel shows the games of this person. */
+  explored = $state<number>();
 
   /** The side the open game is a repertoire for. */
   readonly repertoire = $derived.by((): Color | undefined => {
@@ -138,6 +143,7 @@ export class Desk {
   /** Shows another game on the board. Returns whether it worked. */
   async open(load: () => Promise<GameView>): Promise<boolean> {
     this.#clear();
+    this.explored = undefined;
     this.isFlipped = false;
     if (!(await this.study.open(load))) return false;
     this.show(this.repertoire ? 'repertoire' : 'moves');
@@ -151,6 +157,19 @@ export class Desk {
 
   /** Any position, with moves already played. */
   openFrom = (fen?: string, line?: string[]) => this.open(() => api.newGame(fen, line));
+
+  prepare(rival?: number) {
+    this.rival = rival;
+    this.go('prepare');
+  }
+
+  /** A line of an opponent, with your side at the bottom and their games beside it. */
+  async follow(rival: number, side: Color, line: string[]) {
+    if (!(await this.openFrom(undefined, line))) return;
+    this.isFlipped = this.orientation !== side;
+    this.explored = rival;
+    this.show('openings');
+  }
 
   /** Sets up a position, from the one you are looking at. */
   setUp = () => {

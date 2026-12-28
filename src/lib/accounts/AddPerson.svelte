@@ -2,7 +2,13 @@
   import type { Source } from '../api';
   import { collection } from '../games/collection.svelte';
 
-  let { ondone }: { ondone?: () => void } = $props();
+  interface Props {
+    /** Somebody to prepare against. The statistics stay about you. */
+    isRival?: boolean;
+    ondone?: () => void;
+  }
+
+  let { isRival = false, ondone }: Props = $props();
 
   const id = $props.id();
   let name = $state('');
@@ -19,7 +25,7 @@
   async function add(event: SubmitEvent) {
     event.preventDefault();
     isBusy = true;
-    if (await collection.add(name.trim() || accounts[0]![1], accounts)) {
+    if (await collection.add(name.trim() || accounts[0]![1], accounts, isRival)) {
       name = lichess = chessCom = '';
       ondone?.();
     }
@@ -53,7 +59,7 @@
     <button type="submit" class="primary" disabled={isBusy || !accounts.length}>
       {isBusy ? 'Linking…' : 'Link accounts'}
     </button>
-    {#if ondone && collection.people.length}
+    {#if ondone && collection.people.length > (isRival ? 1 : 0)}
       <button type="button" onclick={ondone}>Cancel</button>
     {/if}
   </div>

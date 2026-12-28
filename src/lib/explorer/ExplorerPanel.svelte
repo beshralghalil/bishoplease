@@ -18,7 +18,10 @@
   /** Stepping quickly through a game should not ask about every position. */
   const PAUSE = 120;
 
-  const scope = $derived<Scope>(settings.values.explorerScope);
+  /** Somebody else here, such as an opponent. */
+  const others = $derived(collection.people.filter(({ active }) => !active));
+  const other = $derived(others.find(({ id }) => id === desk.explored));
+  const scope = $derived<Scope>(other ? { person: other.id } : settings.values.explorerScope);
   /** Counting can take a while, so going back and forth counts nothing twice. */
   const known = $derived.by(() => {
     void collection.version;
@@ -27,7 +30,7 @@
   const found = new Lookup(
     () => (collection.sources.length ? { fen: node.fen, scope, known } : undefined),
     async ({ fen, scope, known }) => {
-      const key = `${scope} ${fen}`;
+      const key = `${JSON.stringify(scope)} ${fen}`;
       const moves = known.get(key) ?? (await api.explore(fen, scope));
       known.set(key, moves);
       return moves;
@@ -43,7 +46,7 @@
   const novelty = new Lookup(
     () =>
       collection.sources.length && mainLine && !desk.repertoire
-        ? [study.name, mainLine, scope, collection.version].join('\n')
+        ? JSON.stringify([study.name, mainLine, scope, collection.version])
         : undefined,
     () => api.firstNewMove(scope),
     PAUSE,
@@ -74,13 +77,16 @@
     <label>
       Games from
       <select
-        value={scope}
-        onchange={({ currentTarget }) =>
-          settings.set('explorerScope', currentTarget.value as Scope)}
+        value={other ? String(other.id) : settings.values.explorerScope}
+        onchange={({ currentTarget: { value } }) => {
+          desk.explored = Number(value) || undefined;
+          if (!desk.explored) settings.set('explorerScope', value as 'all');
+        }}
       >
         <option value="all">Everywhere</option>
         <option value="accounts">My accounts</option>
         <option value="databases">Databases</option>
+        {#each others as { id, name } (id)}<option value={String(id)}>{name}</option>{/each}
       </select>
     </label>
     {#if newMove && novelty.answer}

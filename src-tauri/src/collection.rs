@@ -3,12 +3,13 @@
 use std::sync::{Mutex, TryLockError};
 
 use games::{
-    Endgame, Games, Kind, Next, Offer, Page, Period, Person, Profile, Query, Reading, Rules, Scope,
-    Site, Source,
+    Endgame, Games, Habit, Kind, Next, Offer, Page, Period, Person, Profile, Query, Reading, Rules,
+    Scope, Site, Source,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
+use training::Side;
 
 use crate::{
     coach,
@@ -176,6 +177,42 @@ pub fn search_games(app: AppHandle, query: Query) -> Result<Page, Error> {
 #[tauri::command(async)]
 pub fn explore(app: AppHandle, fen: &str, scope: Scope) -> Result<Vec<Next>, Error> {
     Ok(games(&app)?.explore(fen, scope)?)
+}
+
+/// How somebody plays with one colour.
+#[derive(Serialize)]
+pub struct Preparation {
+    games: usize,
+    usual: Vec<Line>,
+    weak: Vec<Line>,
+}
+
+#[derive(Serialize)]
+pub struct Line {
+    #[serde(flatten)]
+    habit: Habit,
+    /// The last name on the way.
+    opening: Option<&'static str>,
+    fen: String,
+    /// The same moves for the board.
+    uci: Vec<String>,
+}
+
+impl Line {
+    fn new(habit: Habit) -> Self {
+        let played = book::play(&habit.moves);
+        let mut names = played.iter().rev().filter_map(|played| played.opening);
+        let opening = names.find(|name| !name.is_empty());
+        let fen = played.last().map(|played| played.fen.clone()).unwrap_or_default();
+        Self { habit, opening, fen, uci: played.into_iter().map(|played| played.uci).collect() }
+    }
+}
+
+#[tauri::command(async)]
+pub fn prepare(app: AppHandle, person: i64, side: Side) -> Result<Preparation, Error> {
+    let habits = games(&app)?.habits(person, side.name())?;
+    let named = |habits: Vec<Habit>| habits.into_iter().map(Line::new).collect();
+    Ok(Preparation { games: habits.games, usual: named(habits.usual), weak: named(habits.weak) })
 }
 
 #[tauri::command(async)]

@@ -71,7 +71,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [x] Board editor to set up any position
 - [x] Find the first new move of a game
-- [ ] Prepare against an opponent
+- [x] Prepare against an opponent
 - [ ] Endgame drills
 - [ ] Coordinate and visualisation training
 

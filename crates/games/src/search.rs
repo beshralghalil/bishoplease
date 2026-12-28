@@ -17,14 +17,16 @@ pub enum Scope {
     /// Of the active person.
     Accounts,
     Databases,
+    Person(i64),
 }
 
 impl Scope {
-    fn condition(self) -> &'static str {
+    fn condition(self) -> String {
         match self {
-            Self::All => "TRUE",
-            Self::Accounts => "id IN (SELECT id FROM own)",
-            Self::Databases => "source IN (SELECT id FROM sources WHERE kind = 'database')",
+            Self::All => "TRUE".into(),
+            Self::Accounts => "id IN (SELECT id FROM own)".into(),
+            Self::Databases => "source IN (SELECT id FROM sources WHERE kind = 'database')".into(),
+            Self::Person(id) => format!("source IN (SELECT id FROM sources WHERE person = {id})"),
         }
     }
 }
@@ -161,8 +163,8 @@ impl Games {
 
     /// Newest first, a page at a time.
     pub fn search(&self, query: &Query) -> Result<Page, Error> {
-        let any = query.source.map(|_| "TRUE");
-        let mut conditions = vec!["NOT hidden", any.unwrap_or_else(|| query.scope.condition())];
+        let scope = if query.source.is_some() { Scope::All } else { query.scope }.condition();
+        let mut conditions = vec!["NOT hidden", &scope];
         let mut values: Vec<Box<dyn ToSql>> = Vec::new();
         let mut add = |condition, value: Box<dyn ToSql>| {
             conditions.push(condition);
@@ -292,6 +294,9 @@ mod tests {
         assert_eq!(count(Query { outcome: Some(Outcome::Won), ..any() }), 0);
         assert_eq!(count(Query { scope: Scope::Databases, ..any() }), 0);
         assert_eq!(count(Query { source: Some(bob), ..any() }), 2);
+        let person = games.people().unwrap()[0].id;
+        assert_eq!(count(Query { scope: Scope::Person(person), ..any() }), 2);
+        assert_eq!(count(Query { scope: Scope::Person(person + 1), ..any() }), 0);
         assert_eq!(count(Query { player: "' OR 1=1 --".into(), ..any() }), 0);
         assert_eq!(games.search(&any()).unwrap().games[0].played, "2026-12-25 08:00:00");
     }

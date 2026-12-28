@@ -1,7 +1,7 @@
 <script lang="ts">
   import { small } from '../ui/device';
   import * as api from '../api';
-  import type { SavedGame, Source } from '../api';
+  import type { SavedGame, Scope, Source } from '../api';
   import { getDesk } from '../desk.svelte';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -15,8 +15,7 @@
   const desk = getDesk();
 
   type Place =
-    | { kind: 'saved'; folder?: string }
-    | { kind: 'found'; source?: Source; scope: 'all' | 'accounts' | 'databases' };
+    { kind: 'saved'; folder?: string } | { kind: 'found'; source?: Source; scope: Scope };
 
   function firstPlace(): Place {
     if (!desk.gamesQuery) return { kind: 'saved' };
@@ -70,12 +69,14 @@
   /** On a small screen, the places come up from the bottom. */
   const id = $props.id();
   let isOpening = $state(false);
-  const name = $derived(
-    place.kind === 'saved'
-      ? (place.folder ?? 'All saved games')
-      : (place.source?.name ??
-          { all: 'All games', accounts: 'All accounts', databases: 'All databases' }[place.scope]),
-  );
+  const name = $derived.by(() => {
+    if (place.kind === 'saved') return place.folder ?? 'All saved games';
+    const { source, scope } = place;
+    if (source) return source.name;
+    if (typeof scope === 'object')
+      return collection.people.find(({ id }) => id === scope.person)?.name ?? '';
+    return { all: 'All games', accounts: 'All accounts', databases: 'All databases' }[scope];
+  });
 
   function pick(chosen: typeof place) {
     place = chosen;

@@ -296,7 +296,15 @@ export interface GameQuery {
   skip?: number;
 }
 
-export type Scope = 'all' | 'accounts' | 'databases';
+export type Scope = 'all' | 'accounts' | 'databases' | { person: number };
+
+/** Moves from the start that somebody often plays, and how it went for them. */
+export interface Habit extends Tally {
+  moves: string[];
+  uci: string[];
+  fen: string;
+  opening: string | null;
+}
 
 export interface FoundGame {
   id: number;
@@ -668,6 +676,9 @@ export const searchGames = (query: GameQuery) =>
   invoke<{ total: number; games: FoundGame[] }>('search_games', { query });
 export const explore = (fen: string, scope: Scope) =>
   invoke<ExplorerMove[]>('explore', { fen, scope });
+/** What this person plays with one colour, and where they score worst. */
+export const prepare = (person: number, side: Color) =>
+  invoke<{ games: number; usual: Habit[]; weak: Habit[] }>('prepare', { person, side });
 /** Where the open game leaves the games of others, and how many got that far. */
 export const firstNewMove = (scope: Scope) =>
   invoke<{ node: number; games: number } | null>('first_new_move', { scope });

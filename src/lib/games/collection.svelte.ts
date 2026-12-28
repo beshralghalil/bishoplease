@@ -92,7 +92,7 @@ class Collection {
   }
 
   /** Adds somebody with their accounts. A name that does not exist adds nothing. */
-  async add(name: string, accounts: [Source['kind'], string][]): Promise<boolean> {
+  async add(name: string, accounts: [Source['kind'], string][], isRival = false): Promise<boolean> {
     let id: number | undefined;
     const isAdded = await notices.attempt(async () => {
       id = await api.addPerson(name);
@@ -100,7 +100,7 @@ class Collection {
       return true;
     });
     if (!isAdded && id !== undefined) await notices.attempt(() => api.removePerson(id!));
-    if (isAdded && id !== undefined) await notices.attempt(() => api.usePerson(id!));
+    if (isAdded && id !== undefined && !isRival) await notices.attempt(() => api.usePerson(id!));
     await this.refresh();
     if (isAdded) void this.syncNew();
     return isAdded ?? false;

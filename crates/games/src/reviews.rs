@@ -1,7 +1,7 @@
 //! What the engine found in your games, one after the other, and what they have in common.
 
 use chess::{Document, Eval, Played, Position, ROOT, Score};
-use rusqlite::{OptionalExtension, ToSql, params, types::Assign};
+use rusqlite::{OptionalExtension, Row, ToSql, params, types::Assign};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Games, Pace};
@@ -17,6 +17,18 @@ pub struct OwnGame {
     /// 1 for a win, a half for a draw.
     pub points: f32,
     pub moves: Vec<String>,
+}
+
+impl OwnGame {
+    /// What `read` needs, from `games` or `own`.
+    pub(crate) const COLUMNS: &str = "id, moves, CASE result WHEN '1/2-1/2' THEN 0.5
+        WHEN iif(you = 'white', '1-0', '0-1') THEN 1.0 ELSE 0.0 END";
+
+    pub(crate) fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
+        let moves: String = row.get(1)?;
+        let moves = moves.split(' ').map(str::to_owned).collect();
+        Ok(Self { id: row.get(0)?, points: row.get(2)?, moves })
+    }
 }
 
 /// A game that waits for its review.
@@ -167,16 +179,11 @@ impl Games {
     /// Your games with one colour, the newest first. Only those from the usual start.
     pub fn own_games(&self, you: &str) -> Result<Vec<OwnGame>, Error> {
         let connection = self.connect()?;
-        let mut games = connection.prepare(
-            "SELECT id, moves, CASE result WHEN '1/2-1/2' THEN 0.5
-                 WHEN iif(you = 'white', '1-0', '0-1') THEN 1.0 ELSE 0.0 END
-             FROM own WHERE you = ? AND fen IS NULL ORDER BY played DESC, id DESC",
-        )?;
-        let games = games.query_map([you], |row| {
-            let moves: String = row.get(1)?;
-            let moves = moves.split(' ').map(str::to_owned).collect();
-            Ok(OwnGame { id: row.get(0)?, points: row.get(2)?, moves })
-        })?;
+        let mut games = connection.prepare(&format!(
+            "SELECT {} FROM own WHERE you = ? AND fen IS NULL ORDER BY played DESC, id DESC",
+            OwnGame::COLUMNS
+        ))?;
+        let games = games.query_map([you], OwnGame::read)?;
         Ok(games.collect::<Result<_, _>>()?)
     }
 
