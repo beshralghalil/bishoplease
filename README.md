@@ -15,9 +15,13 @@
 - Review your games and replay your mistakes
 - Learn openings and build a repertoire
 - Solve puzzles offline
+- Practise endgames against the engine
 - Train a little every day
 - Link Lichess and Chess.com accounts
 - Search millions of games offline
+- Prepare for an opponent from the games they played
+- Sync your computer and Android phone over your own network
+- Share games as a picture, an animation or a link
 - Change the board, pieces, colours, panels and shortcuts
 - Keep your games as plain PGN files
 
@@ -34,14 +38,6 @@ pnpm install
 pnpm tauri dev
 ```
 
-The first screen offers to install Stockfish. To build the app itself, run `pnpm tauri build`. The packages are in `target/release/bundle`.
-
-On Arch Linux, the `pacman` folder there holds a `PKGBUILD`, which makes and installs the package:
-
-```sh
-cd target/release/bundle/pacman && makepkg -si
-```
-
 ## Contributing
 
 Ideas and bug reports are welcome in the issues. [AGENTS.md](AGENTS.md) explains where code goes and the style to follow. Run `pnpm check` before opening a pull request.
@@ -50,12 +46,9 @@ Ideas and bug reports are welcome in the issues. [AGENTS.md](AGENTS.md) explains
 
 Bishop, Please was inspired by [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant), a free chess GUI by Francisco Salgueiro.
 
-Bishop, Please builds on the work of [Lichess](https://lichess.org), the free chess server run by a charity. The board, the piece sets, the puzzles, the names of openings and the tournament games all come from there, shared with everyone.
-
-Both are free, have no ads and live on donations. If you like this app, consider supporting them:
+Bishop, Please builds on the work of [Lichess](https://lichess.org), the free chess server run by a charity. The board, the piece sets, the puzzles, the names of openings and the tournament games all come from there, shared with everyone. If you like this app, consider supporting them:
 
 - [Donate to Lichess](https://lichess.org/patron)
-- [Support En Croissant](https://encroissant.org/support)
 
 ## Licence
 
