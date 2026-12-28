@@ -501,6 +501,8 @@ export const newGame = () => invoke<GameView>('new_game');
 export const openGame = (name: string) => invoke<GameView>('open_game', { name });
 /** Opens your copy, if you changed the game before. */
 export const openCollected = (id: number) => invoke<GameView>('open_collected', { id });
+/** Up to a hundred games in one map. */
+export const mergeCollected = (ids: number[]) => invoke<GameView>('merge_collected', { ids });
 /** Saves the open game even if only its evaluations changed. */
 export const keepGame = (at: number) => invoke<GameView>('keep_game', { at });
 export const editGame = (at: number, edits: Edit[]) => invoke<GameView>('edit_game', { at, edits });
@@ -603,6 +605,9 @@ export const installDatabase = (id: string, onProgress: (done: number) => void) 
   invoke<number>('install_database', { id, onProgress: new Channel(onProgress) });
 export const importDatabase = (onProgress: (done: number) => void) =>
   invoke<number>('import_database', { onProgress: new Channel(onProgress) });
+/** Games the databases have more than once. */
+export const countDuplicates = () => invoke<number>('count_duplicates');
+export const removeDuplicates = () => invoke<number>('remove_duplicates');
 export const searchGames = (query: GameQuery) =>
   invoke<{ total: number; games: FoundGame[] }>('search_games', { query });
 export const explore = (fen: string, scope: Scope) =>

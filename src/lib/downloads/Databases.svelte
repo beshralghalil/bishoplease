@@ -5,6 +5,7 @@
   import { collection } from '../games/collection.svelte';
   import { showDay } from '../games/found';
   import { Lookup } from '../ui/lookup.svelte';
+  import { notices } from '../ui/notices.svelte';
   import { tasks } from '../ui/tasks.svelte';
   import Row from './Row.svelte';
 
@@ -33,6 +34,16 @@
   const found = new Lookup(() => true, api.databaseOffers);
 
   let removing = $state<number>();
+  let duplicates = $state<number>();
+  let isCleaning = $state(false);
+
+  async function clean() {
+    isCleaning = true;
+    duplicates = duplicates
+      ? await collection.removeDuplicates()
+      : await notices.attempt(api.countDuplicates);
+    isCleaning = false;
+  }
 
   const isInstalled = ({ title }: DatabaseOffer) =>
     collection.databases.some(({ name }) => name === title);
@@ -75,6 +86,18 @@
     <button type="button" disabled={isBusy} onclick={() => collection.importFile()}>
       Add your own PGN file
     </button>
+    {#if collection.databases.length}
+      <button type="button" disabled={isBusy || isCleaning} onclick={clean}>
+        {#if isCleaning}
+          Looking through the games…
+        {:else if duplicates}
+          Remove {duplicates.toLocaleString()} duplicates
+        {:else}
+          Find duplicates
+        {/if}
+      </button>
+      {#if duplicates === 0}<span class="muted" role="status">No duplicates.</span>{/if}
+    {/if}
   </div>
   <p class="muted">
     Any collection in PGN works, such as Lumbra's Gigabase or the ones on ajedrezdata.com. Download

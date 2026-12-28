@@ -2,6 +2,7 @@
 
 mod cache;
 mod databases;
+mod duplicates;
 mod endgame;
 mod people;
 mod profile;

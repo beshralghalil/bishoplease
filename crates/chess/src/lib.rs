@@ -2,6 +2,7 @@
 
 mod document;
 mod game;
+mod merge;
 mod openings;
 mod pgn;
 mod position;
@@ -11,6 +12,7 @@ mod sample;
 
 pub use document::{Document, Edit, GameView, NodeView};
 pub use game::{Annotation, Game, Node, NodeId, ROOT, Shape};
+pub use merge::merge;
 pub use openings::{named_lines, opening};
 pub use pgn::{read_games, show_clock};
 pub use position::{Error, Eval, Played, Position, PositionView, Score};

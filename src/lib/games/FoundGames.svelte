@@ -110,6 +110,14 @@
       {fen ? 'that reached the position' : ''}
     {/if}
   </span>
+  <button
+    type="button"
+    title="Puts the games of this page into one map, so you see where they split"
+    disabled={(found.answer?.games.length ?? 0) < 2}
+    onclick={() => desk.openMerged(found.answer?.games ?? [])}
+  >
+    Merge into one map
+  </button>
   <button type="button" disabled={skip === 0} onclick={() => (skip -= PAGE)}>Newer</button>
   <button type="button" disabled={skip + PAGE >= total} onclick={() => (skip += PAGE)}>
     Older

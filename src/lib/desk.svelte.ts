@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 import * as api from './api';
-import type { Color, Exercise, GameQuery, GameView, Opening, RushMode } from './api';
+import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, RushMode } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
@@ -130,6 +130,10 @@ export class Desk {
     }
     return true;
   }
+
+  /** Many games in one map. */
+  openMerged = (games: FoundGame[]) =>
+    this.open(() => api.mergeCollected(games.map(({ id }) => id)));
 
   /** During a bot game, this is the bot game. */
   analyse() {

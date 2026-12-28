@@ -144,6 +144,15 @@ class Collection {
     await this.#add('Your PGN file', api.importDatabase);
   }
 
+  /** Returns what is left of them, or nothing if that did not work. */
+  async removeDuplicates(): Promise<number | undefined> {
+    const removed = await notices.attempt(api.removeDuplicates);
+    if (removed === undefined) return;
+    notices.tell(`Removed ${removed.toLocaleString()} games.`);
+    await this.refresh();
+    return 0;
+  }
+
   async #add(name: string, run: (report: Report) => Promise<number>) {
     const added = await notices.attempt(() => tasks.run('database', name, run));
     if (added) notices.tell(`Added ${added.toLocaleString()} games.`);

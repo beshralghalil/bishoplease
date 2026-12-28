@@ -157,6 +157,17 @@ pub fn import_database(app: AppHandle, on_progress: Channel<f64>) -> Result<usiz
     Ok(games(&app)?.add_file(&path, progress(&app, "database", on_progress))?.added)
 }
 
+/// How many games the databases have more than once.
+#[tauri::command(async)]
+pub fn count_duplicates(app: AppHandle) -> Result<usize, Error> {
+    Ok(games(&app)?.count_duplicates()?)
+}
+
+#[tauri::command(async)]
+pub fn remove_duplicates(app: AppHandle) -> Result<usize, Error> {
+    Ok(games(&app)?.remove_duplicates()?)
+}
+
 #[tauri::command(async)]
 pub fn search_games(app: AppHandle, query: Query) -> Result<Page, Error> {
     Ok(games(&app)?.search(&query)?)

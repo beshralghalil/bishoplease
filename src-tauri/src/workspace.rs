@@ -15,6 +15,9 @@ use training::Side;
 
 use crate::{coach, collection, config::Configuration, error::Error, review};
 
+/// Games to put into one map. More would only be a wall.
+const MERGED: usize = 100;
+
 #[derive(Default)]
 struct Open {
     document: Document,
@@ -166,6 +169,23 @@ pub fn open_collected(
     open.save(&app)?;
     let new = find_collected(&app, &config.library(&app)?, id)?;
     open.replace(&app, new)
+}
+
+/// Shows where games split, in one map. Nothing is saved until you change it.
+#[tauri::command(async)]
+pub fn merge_collected(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    ids: Vec<i64>,
+) -> Result<Response, Error> {
+    let collected = collection::games(&app)?;
+    let mut games = Vec::with_capacity(ids.len());
+    for id in ids.into_iter().take(MERGED) {
+        let found = chess::read_games(&collected.game(id)?.pgn, 1)?;
+        games.extend(found.first().map(|document| document.game().clone()));
+    }
+    let document = Document::new(chess::merge(&games)?);
+    workspace.open().replace(&app, Open { document, ..Open::default() })
 }
 
 fn find_collected(app: &AppHandle, library: &Library, id: i64) -> Result<Open, Error> {
