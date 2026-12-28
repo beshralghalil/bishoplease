@@ -34,7 +34,11 @@
       [games, folders] = await Promise.all([api.listGames(), api.listFolders()]);
     });
   }
-  void refresh();
+  // A phone that syncs brings other games too.
+  $effect(() => {
+    void collection.version;
+    void refresh();
+  });
 
   async function addFolder(event: SubmitEvent) {
     event.preventDefault();

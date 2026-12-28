@@ -3,10 +3,12 @@
 mod files;
 mod import;
 mod links;
+mod sync;
 
 pub use files::{Entry, Library};
 pub use import::{MAX_GAMES, read_text, title};
 pub use links::Link;
+pub use sync::{Changes, Copies, Copy, Plan, Seen, fingerprint, plan, remember};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

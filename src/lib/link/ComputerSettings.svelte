@@ -1,0 +1,119 @@
+<script lang="ts">
+  import * as api from '../api';
+  import type { Analysis } from '../engine/analysis.svelte';
+  import type { Study } from '../study.svelte';
+  import { notices } from '../ui/notices.svelte';
+  import { tasks } from '../ui/tasks.svelte';
+  import { link } from './link.svelte';
+
+  let { analysis, study }: { analysis: Analysis; study: Study } = $props();
+
+  const id = $props.id();
+  const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  let code = $state('');
+  let address = $state('');
+  let isBorrowing = $state(false);
+  const isBusy = $derived(tasks.of('sync') !== undefined);
+  const isBorrowed = $derived(analysis.active?.id === 'computer');
+
+  void link.refresh();
+
+  async function connect(event: SubmitEvent) {
+    event.preventDefault();
+    if (await link.sync(study, () => api.connectComputer(code, address.trim()))) {
+      notices.tell('Your computer is connected.');
+    }
+  }
+
+  async function sync() {
+    if (await link.sync(study)) notices.tell('Your phone and your computer are the same now.');
+  }
+
+  /** Errors are shown. Afterwards the engine starts again, whichever it is now. */
+  async function change(action: () => Promise<void>) {
+    isBorrowing = true;
+    await notices.attempt(action);
+    await analysis.start();
+    await link.refresh();
+    isBorrowing = false;
+  }
+</script>
+
+{#if link.state?.computer}
+  <p>
+    Your phone syncs with your computer when you open the app and both are in the same network.
+    {#if link.state.synced}
+      Last time: {WHEN.format(link.state.synced * 1000)}.
+    {/if}
+  </p>
+  <div class="row">
+    <button type="button" class="primary" disabled={isBusy} onclick={sync}>
+      {isBusy ? 'Syncing…' : 'Sync now'}
+    </button>
+    {#if isBorrowed}
+      <span class="muted">You are using the engine of your computer.</span>
+    {:else}
+      <button type="button" disabled={isBorrowing} onclick={() => change(api.useComputerEngine)}>
+        {isBorrowing ? 'Connecting…' : 'Use the engine of your computer'}
+      </button>
+    {/if}
+  </div>
+  <button type="button" disabled={isBusy} onclick={() => change(api.forgetComputer)}>
+    Disconnect this computer
+  </button>
+{:else if link.state}
+  <p>
+    Have the same saved games, accounts, reviews and training as on your computer, and use its
+    engine. On your computer, open Settings, then Phone, to get a code.
+  </p>
+  <form onsubmit={connect}>
+    <label for="{id}-code">Code</label>
+    <input
+      id="{id}-code"
+      type="text"
+      required
+      autocapitalize="characters"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="ABCD-EFGH-JKLM-NPQR"
+      bind:value={code}
+    />
+    <label for="{id}-address">Address, only if your computer is not found</label>
+    <input
+      id="{id}-address"
+      type="text"
+      autocapitalize="off"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="192.168.1.20"
+      bind:value={address}
+    />
+    <button class="primary" disabled={isBusy}>{isBusy ? 'Connecting…' : 'Connect'}</button>
+  </form>
+{/if}
+
+<style>
+  p {
+    max-width: 60ch;
+    margin-bottom: 12px;
+  }
+
+  form {
+    display: grid;
+    justify-items: start;
+    max-width: 22rem;
+  }
+
+  input {
+    width: 100%;
+    margin: 2px 0 12px;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+</style>

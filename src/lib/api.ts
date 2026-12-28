@@ -1,5 +1,6 @@
 import { exit, onBackButtonPress } from '@tauri-apps/api/app';
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 export type Color = 'white' | 'black';
 
@@ -577,6 +578,7 @@ export const installEngine = (id: string, onProgress: (done: number) => void) =>
 export const addEngine = () => invoke<boolean>('add_engine');
 export const addRemoteEngine = (address: string, program: string) =>
   invoke<void>('add_remote_engine', { address, program });
+export const useComputerEngine = () => invoke<void>('use_computer_engine');
 export const removeEngine = (id: string) => invoke<void>('remove_engine', { id });
 export const useEngine = (id: string) => invoke<void>('use_engine', { id });
 export const useSecondEngine = (id: string | null) => invoke<void>('use_second_engine', { id });
@@ -735,3 +737,32 @@ export const finishBench = (report: unknown) => invoke<void>('finish_bench', { r
 /** The back button of a phone. The app decides what it does. */
 export const onBack = (handler: () => void) => onBackButtonPress(handler);
 export const leave = () => exit(0);
+
+/** The line between a phone and a computer. */
+export interface Linked {
+  /** To type on the phone. Nothing while phones are not let in. */
+  code: string | null;
+  /** Of this computer, in its network. */
+  address: string | null;
+  /** Whether this phone has a computer. */
+  computer: boolean;
+  /** Seconds since 1970. */
+  synced: number | null;
+}
+
+/** What syncing changed on this device. */
+export interface Round {
+  /** Accounts that are new here. Their games have to be read. */
+  accounts: number;
+  isReloaded: boolean;
+}
+
+export const linked = () => invoke<Linked>('linked');
+export const allowPhones = (isOn: boolean) => invoke<void>('allow_phones', { isOn });
+export const connectComputer = (code: string, address: string) =>
+  invoke<Round>('connect_computer', { code, address });
+export const forgetComputer = () => invoke<void>('forget_computer');
+export const syncComputer = () => invoke<Round>('sync_computer');
+/** A phone was here. */
+export const onSynced = (handler: (round: Round) => void) =>
+  listen<Round>('synced', ({ payload }) => handler(payload));

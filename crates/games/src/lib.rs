@@ -12,6 +12,7 @@ mod rules;
 mod search;
 mod sites;
 mod store;
+mod sync;
 
 pub use cache::{Cache, Limits};
 pub use cloud::cloud;
@@ -24,6 +25,7 @@ pub use rules::{Every, Keep, Rules};
 pub use search::{Found, Next, Outcome, Page, Query, Scope};
 pub use sites::{Reading, Site};
 pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
+pub use sync::Shared;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

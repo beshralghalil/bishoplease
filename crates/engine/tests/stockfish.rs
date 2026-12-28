@@ -3,6 +3,7 @@
 use std::{sync::mpsc, time::Duration};
 
 use engine::{Bot, Engine, EngineConfig, Error, Limit, Score, Search, Strength, Update};
+use link::{Code, Computer, Listener, Request};
 
 const MATE_IN_ONE: &str = "6k1/5ppp/8/8/8/8/8/R6K w - - 0 1";
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -51,6 +52,30 @@ fn bots_of_every_strength_play_a_move() {
         let mated = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
         assert_eq!(bot.choose(mated.into(), 50).unwrap(), None);
     }
+}
+
+#[test]
+#[ignore = "needs Stockfish"]
+fn a_phone_borrows_the_engine() {
+    let config = EngineConfig {
+        program: std::env::var_os("STOCKFISH").expect("set STOCKFISH").into(),
+        options: vec![("Hash".into(), "32".into()), ("MultiPV".into(), "3".into())],
+        ..EngineConfig::default()
+    };
+    let available = Engine::start(&config, |_| {}).unwrap().identity().options.clone();
+    let code = Code::random().unwrap();
+    let port = 17_879;
+    let _listener = Listener::start(code.clone(), port, move |mut line| {
+        assert_eq!(line.request().unwrap(), Request::Engine);
+        engine::lend(line, &config, &available).unwrap();
+    })
+    .unwrap();
+
+    let computer = Computer { code, address: format!("127.0.0.1:{port}") };
+    assert_eq!(engine::borrow(&computer).unwrap().0, [("Hash".into(), "32".into())]);
+    let phone = EngineConfig { computer: Some(computer), ..EngineConfig::default() };
+    let bot = Bot::start(phone, Strength::Full).unwrap();
+    assert_eq!(bot.choose(MATE_IN_ONE.into(), 100).unwrap().as_deref(), Some("a1a8"));
 }
 
 #[test]

@@ -46,6 +46,7 @@ export class Analysis {
   start(): Promise<void> {
     this.#starting = this.#starting.then(async () => {
       await this.#restart();
+      if (!this.isRunning && this.active?.id === 'computer') await this.#useOwn();
       await this.second?.start();
     });
     return this.#starting;
@@ -60,6 +61,15 @@ export class Analysis {
       await api.startEngine(!this.second, (update) => this.#hear(update));
       this.isRunning = true;
     });
+  }
+
+  /** Away from the computer, a phone goes on with its own engine. */
+  async #useOwn() {
+    const own = this.list?.engines.find(({ id }) => id !== 'computer');
+    if (!own) return;
+    await notices.attempt(() => api.useEngine(own.id));
+    await this.#restart();
+    if (this.isRunning) notices.tell(`Your computer did not answer, so ${own.name} runs here.`);
   }
 
   async look(fen: string, threat: boolean, cloud = false) {

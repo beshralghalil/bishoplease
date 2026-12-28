@@ -2,7 +2,10 @@
   import * as api from '../api';
   import type { Analysis } from '../engine/analysis.svelte';
   import EngineSettings from '../engine/EngineSettings.svelte';
+  import ComputerSettings from '../link/ComputerSettings.svelte';
+  import PhoneSettings from '../link/PhoneSettings.svelte';
   import type { Study } from '../study.svelte';
+  import { isPhone } from '../ui/device';
   import Dialog from '../ui/Dialog.svelte';
   import { notices } from '../ui/notices.svelte';
   import { DEFINITIONS, matches, relevant } from './definitions';
@@ -23,6 +26,7 @@
   let { analysis, study, query: first = '', onengines, onclose }: Props = $props();
 
   const ENGINES = 'Engines';
+  const LINK = isPhone ? 'Computer' : 'Phone';
   const AREAS = [
     'General',
     'Board',
@@ -33,6 +37,7 @@
     'Bot games',
     'Training',
     'Your games',
+    LINK,
     'Shortcuts',
   ];
 
@@ -53,6 +58,7 @@
   const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
   void measure();
   const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
+  const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer'));
   const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
 
   const megabytes = (bytes = 0) =>
@@ -67,6 +73,10 @@
     });
     await analysis.start();
   }
+
+  /** On a phone the areas are a row that scrolls sideways. */
+  const reveal = (button: HTMLButtonElement) =>
+    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   async function chooseFolder() {
     folder = (await notices.attempt(api.chooseGamesFolder)) ?? folder;
@@ -84,6 +94,7 @@
           type="button"
           class="quiet"
           aria-pressed={!query && shown === name}
+          {@attach !query && shown === name && reveal}
           onclick={() => ((shown = name), (query = ''))}
         >
           {name}
@@ -97,6 +108,9 @@
         {#if name === ENGINES}
           {#if query}<h3>{name}</h3>{/if}
           <EngineSettings {analysis} {query} onmore={onengines} />
+        {:else if name === LINK && isLinkShown}
+          {#if query}<h3>{name}</h3>{/if}
+          {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
         {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
           {#if query}<h3>{name}</h3>{/if}
           {#each definitions as definition (definition.key)}

@@ -1,16 +1,17 @@
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
+use link::Computer;
 use serde::Serialize;
 
 use crate::{
-    EngineOption,
+    EngineOption, lent,
     uci::{self, Line, Message, Search},
 };
 
@@ -25,6 +26,8 @@ pub struct EngineConfig {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub options: Vec<(String, String)>,
+    /// Lends its engine, so there is no program to start here.
+    pub computer: Option<Computer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -59,6 +62,8 @@ pub enum Error {
     NoElo,
     #[error("The engine stopped unexpectedly.")]
     Stopped,
+    #[error(transparent)]
+    Link(#[from] link::Error),
 }
 
 /// Windows would open a terminal for every engine.
@@ -66,6 +71,32 @@ pub(crate) fn hide_window(command: &mut Command) -> &mut Command {
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
     command
+}
+
+/// Ends with its last owner.
+pub(crate) struct Process(Child);
+
+impl Process {
+    pub(crate) fn spawn(config: &EngineConfig) -> Result<(Self, ChildStdin, ChildStdout), Error> {
+        let mut command = Command::new(&config.program);
+        let mut child = hide_window(&mut command)
+            .args(&config.args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let pipes = (child.stdin.take(), child.stdout.take());
+        let process = Self(child);
+        let (Some(stdin), Some(stdout)) = pipes else { return Err(Error::NotUci) };
+        Ok((process, stdin, stdout))
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }
 
 enum Event {
@@ -89,26 +120,28 @@ impl Engine {
         config: &EngineConfig,
         on_update: impl FnMut(Update) + Send + 'static,
     ) -> Result<Self, Error> {
-        let mut command = Command::new(&config.program);
-        let mut child = hide_window(&mut command)
-            .args(&config.args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
+        if let Some(computer) = &config.computer {
+            let (_, line) = lent::borrow(computer)?;
+            let (output, input) = line.split()?;
+            return Self::over(input, output, (), &config.options, on_update);
+        }
+        let (process, stdin, stdout) = Process::spawn(config)?;
+        Self::over(stdin, stdout, process, &config.options, on_update)
+    }
+
+    /// `process` is dropped when the engine is no longer needed, or did not answer.
+    fn over(
+        mut stdin: impl Write + Send + 'static,
+        stdout: impl Read + Send + 'static,
+        process: impl Send + 'static,
+        options: &[(String, String)],
+        on_update: impl FnMut(Update) + Send + 'static,
+    ) -> Result<Self, Error> {
         let (events, inbox) = mpsc::channel();
-
-        let (stdin, identity) = match connect(&mut child, &events, &inbox, &config.options) {
-            Ok(connected) => connected,
-            Err(error) => {
-                kill(&mut child);
-                return Err(error);
-            }
-        };
-
+        let identity = connect(&mut stdin, stdout, &events, &inbox, options)?;
         let worker = thread::spawn(move || {
             Session::new(stdin, on_update).run(&inbox);
-            kill(&mut child);
+            drop(process);
         });
         Ok(Self { identity, events, worker: Some(worker) })
     }
@@ -137,14 +170,12 @@ impl Drop for Engine {
 }
 
 fn connect(
-    child: &mut Child,
+    stdin: &mut impl Write,
+    stdout: impl Read + Send + 'static,
     events: &Sender<Event>,
     inbox: &Receiver<Event>,
     options: &[(String, String)],
-) -> Result<(ChildStdin, Identity), Error> {
-    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err(Error::NotUci);
-    };
+) -> Result<Identity, Error> {
     let events = events.clone();
     thread::spawn(move || read_output(stdout, &events));
 
@@ -156,13 +187,11 @@ fn connect(
         _ => {}
     })?;
     for (name, value) in options {
-        // A line break would start a new command.
-        let command = format!("setoption name {name} value {value}").replace(['\n', '\r'], " ");
-        writeln!(stdin, "{command}")?;
+        stdin.write_all(uci::set_option(name, value).as_bytes())?;
     }
     writeln!(stdin, "isready")?;
     wait_for(inbox, &Message::ReadyOk, |_| {})?;
-    Ok((stdin, identity))
+    Ok(identity)
 }
 
 fn read_output(stdout: impl Read, events: &Sender<Event>) {
@@ -189,11 +218,6 @@ fn wait_for(
             Ok(_) => {}
         }
     }
-}
-
-fn kill(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
 }
 
 /// Tracks one engine's searches. A new search waits for `bestmove`, so lines

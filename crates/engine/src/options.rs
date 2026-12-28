@@ -21,6 +21,18 @@ pub enum OptionKind {
 }
 
 impl EngineOption {
+    /// Whether a value fits. A text always does, so it needs care where it comes from.
+    pub fn accepts(&self, value: &str) -> bool {
+        match &self.kind {
+            OptionKind::Check { .. } => matches!(value, "true" | "false"),
+            OptionKind::Spin { min, max, .. } => {
+                value.parse::<i64>().is_ok_and(|value| (*min..=*max).contains(&value))
+            }
+            OptionKind::Combo { choices, .. } => choices.iter().any(|choice| choice == value),
+            OptionKind::Text { .. } => true,
+        }
+    }
+
     /// Reads the part after `option`. Buttons are left out: they are actions, not settings.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let (name, rest) = text.trim().strip_prefix("name ")?.split_once(" type ")?;

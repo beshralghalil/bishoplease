@@ -7,7 +7,7 @@ use std::{
 };
 
 use chess::{Document, Edit, Eval, Game, GameView, NodeId, Position, PositionView, ROOT};
-use library::{Entry, Library};
+use library::{Changes, Copies, Entry, Library, fingerprint};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Response};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -66,6 +66,37 @@ impl Workspace {
 
     pub fn save(&self, app: &AppHandle) -> Result<(), Error> {
         self.open().save(app)
+    }
+
+    /// Changes saved games as the other device wishes. Returns those that changed here in the
+    /// meantime and have to wait, and whether the open game is another one now.
+    pub fn receive(
+        &self,
+        app: &AppHandle,
+        changes: &Changes,
+        before: &Copies,
+    ) -> Result<(Vec<String>, bool), Error> {
+        let library = app.state::<Configuration>().library(app)?;
+        let (mut waiting, mut is_reloaded) = (Vec::new(), false);
+        let mut open = self.open();
+        for (name, after) in changes {
+            let old = before.get(name).and_then(Option::as_ref);
+            let is_open = open.name.as_ref() == Some(name);
+            // Deleting the open game would only last until its next change.
+            let is_free = !is_open
+                || after.is_some()
+                    && old.is_some_and(|old| {
+                        fingerprint(&old.text) == fingerprint(&open.document.to_pgn())
+                    });
+            if !is_free || !library.change(name, old, after.as_ref())? {
+                waiting.push(name.clone());
+            } else if is_open {
+                let document = library.open(name)?;
+                *open = Open { document, name: Some(name.clone()), ..Open::default() };
+                is_reloaded = true;
+            }
+        }
+        Ok((waiting, is_reloaded))
     }
 }
 

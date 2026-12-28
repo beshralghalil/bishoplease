@@ -21,6 +21,7 @@
   import SettingsDialog from './lib/settings/SettingsDialog.svelte';
   import { applyTheme } from './lib/settings/theme';
   import Setup from './lib/setup/Setup.svelte';
+  import { link } from './lib/link/link.svelte';
   import { goBack } from './lib/ui/back';
   import { isPhone } from './lib/ui/device';
   import { reviewer } from './lib/train/reviewer.svelte';
@@ -69,6 +70,7 @@
 
   onMount(async () => {
     if (isPhone) void notices.attempt(() => api.onBack(() => goBack(desk)));
+    else void notices.attempt(() => api.onSynced((round) => link.settle(round, study)));
     await settings.load();
     if (await api.benchEnabled()) {
       desk.go('board');
@@ -82,8 +84,10 @@
       collection.refresh(),
       people.refresh(),
       book.refresh(),
+      link.refresh(),
     ]);
     if (analysis.list?.engines.length === 0 || isAskedForAccounts()) desk.dialog = 'setup';
+    if (isPhone && link.state?.computer) await link.sync(study, undefined, true);
     await collection.syncDue(true);
   });
 

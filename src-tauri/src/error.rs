@@ -17,6 +17,10 @@ pub enum Error {
     #[error(transparent)]
     Human(#[from] human::Error),
     #[error(transparent)]
+    Link(#[from] link::Error),
+    #[error("No computer is connected.")]
+    NoComputer,
+    #[error(transparent)]
     Net(#[from] net::Error),
     #[error(transparent)]
     Training(#[from] training::Error),

@@ -38,6 +38,12 @@ impl Search {
     }
 }
 
+/// The command that changes a setting, with the end of its line.
+pub(crate) fn set_option(name: &str, value: &str) -> String {
+    // A line break would start a new command.
+    format!("setoption name {name} value {value}").replace(['\n', '\r'], " ") + "\n"
+}
+
 /// One candidate line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Line {

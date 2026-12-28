@@ -9,6 +9,7 @@ use std::{
 
 use engine::{EngineOption, Limit};
 use library::Library;
+use link::{Code, Computer};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tauri::{AppHandle, Manager, State};
 
@@ -23,6 +24,10 @@ pub struct Config {
     pub second_engine: Option<String>,
     pub games_folder: Option<PathBuf>,
     pub last_game: Option<String>,
+    /// Phones that know it may connect. `None` lets nobody in.
+    pub phone_code: Option<Code>,
+    /// On a phone: the computer to sync with.
+    pub computer: Option<Computer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,6 +38,9 @@ pub struct EngineEntry {
     /// Empty for engines on this computer.
     #[serde(default)]
     pub args: Vec<String>,
+    /// Lends its engine. Then there is no program here.
+    #[serde(default)]
+    pub computer: Option<Computer>,
     /// What the engine offers, as it said when it was added.
     pub available: Vec<EngineOption>,
     /// Only what the person changed. Everything else stays automatic.
@@ -94,7 +102,7 @@ pub fn games_folder(app: AppHandle, config: State<'_, Configuration>) -> Result<
 }
 
 /// A missing file means defaults. A damaged one is kept aside, not overwritten.
-fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
+pub fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
     let Ok(text) = fs::read(path) else { return T::default() };
     serde_json::from_slice(&text).unwrap_or_else(|error| {
         eprintln!("{} is damaged: {error}", path.display());
@@ -103,7 +111,7 @@ fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
     })
 }
 
-fn write(path: &Path, value: &impl Serialize) -> Result<(), Error> {
+pub fn write(path: &Path, value: &impl Serialize) -> Result<(), Error> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }

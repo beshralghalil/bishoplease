@@ -28,7 +28,7 @@ impl Default for Keeping {
 }
 
 /// `None` while nothing is kept.
-fn cache(app: &AppHandle) -> Result<Option<Cache>, Error> {
+pub fn cache(app: &AppHandle) -> Result<Option<Cache>, Error> {
     let is_on = app.state::<Keeping>().0.load(Ordering::Relaxed);
     Ok(if is_on { Some(cache_file(app)?) } else { None })
 }

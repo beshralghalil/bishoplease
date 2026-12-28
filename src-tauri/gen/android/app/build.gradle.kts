@@ -21,7 +21,8 @@ android {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "app.bishoplease"
         minSdk = 24
-        targetSdk = 37
+        // From 37 on, reaching your computer in the same network needs a permission.
+        targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }

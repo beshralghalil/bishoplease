@@ -22,6 +22,8 @@ use crate::{
 
 /// Longer lines are never read to the end.
 const LINE_LENGTH: usize = 24;
+/// The id of the engine that a phone borrows.
+pub const COMPUTER: &str = "computer";
 
 #[derive(Default)]
 pub struct Engines {
@@ -102,8 +104,8 @@ pub fn launch(entry: &EngineEntry) -> EngineConfig {
         options.insert("UCI_ShowWDL".into(), "true".into());
     }
     options.extend(entry.options.clone());
-    let (program, args) = (entry.program.clone(), entry.args.clone());
-    EngineConfig { program, args, options: options.into_iter().collect() }
+    let EngineEntry { program, args, computer, .. } = entry.clone();
+    EngineConfig { program, args, computer, options: options.into_iter().collect() }
 }
 
 #[tauri::command(async)]
@@ -278,11 +280,21 @@ pub fn add_remote_engine(app: AppHandle, address: &str, program: &str) -> Result
     // This computer says nothing about the memory of that one.
     let mut options = vec![("Hash".to_owned(), "512".to_owned())];
     options.extend(threads.map(|cores| ("Threads".to_owned(), cores.to_string())));
-    let setup = EngineConfig { program: engine::SSH.into(), args, options };
+    let setup = EngineConfig { program: engine::SSH.into(), args, options, computer: None };
     add(&app, format!("{address}:{program}"), setup, Some(address)).map_err(|error| match error {
         Error::Engine(_) => Error::Remote(address.to_owned()),
         error => error,
     })
+}
+
+/// Uses the engine of the computer that this phone belongs to.
+#[tauri::command(async)]
+pub fn use_computer_engine(app: AppHandle) -> Result<(), Error> {
+    let computer = app.state::<Configuration>().get().computer.ok_or(Error::NoComputer)?;
+    let (options, _) = engine::borrow(&computer)?;
+    let setup = EngineConfig { options, computer: Some(computer), ..EngineConfig::default() };
+    add(&app, COMPUTER.into(), setup, Some("your computer"))?;
+    use_engine(app.clone(), app.state(), COMPUTER.into())
 }
 
 fn add(app: &AppHandle, id: String, setup: EngineConfig, place: Option<&str>) -> Result<(), Error> {
@@ -293,7 +305,11 @@ fn add(app: &AppHandle, id: String, setup: EngineConfig, place: Option<&str>) ->
         // Adding it again keeps its settings.
         let old = config.engines.iter().position(|engine| engine.id == id);
         let old = old.map(|index| config.engines.remove(index));
-        let available = identity.options;
+        let mut available = identity.options;
+        if setup.computer.is_some() {
+            // Texts are files there, which a phone may not choose.
+            available.retain(|option| !matches!(option.kind, OptionKind::Text { .. }));
+        }
         let (options, limit) = old.map(|old| (old.options, old.limit)).unwrap_or_else(|| {
             let is_known = |name: &String| available.iter().any(|option| option.name == *name);
             let known = setup.options.into_iter().filter(|(name, _)| is_known(name));
@@ -303,8 +319,17 @@ fn add(app: &AppHandle, id: String, setup: EngineConfig, place: Option<&str>) ->
         if let Some(place) = place {
             name = format!("{name} on {place}");
         }
-        let (program, args) = (setup.program, setup.args);
-        let entry = EngineEntry { id: id.clone(), name, program, args, available, options, limit };
+        let EngineConfig { program, args, computer, .. } = setup;
+        let entry = EngineEntry {
+            id: id.clone(),
+            name,
+            program,
+            args,
+            computer,
+            available,
+            options,
+            limit,
+        };
         config.engines.push(entry);
         config.active_engine.get_or_insert(id);
         Ok(())
@@ -388,14 +413,7 @@ pub fn configure_engine(
         let entry = entry.ok_or(Error::UnknownEngine)?;
         let is_allowed = |name: &String, value: &String| {
             let option = entry.available.iter().find(|option| option.name == *name);
-            option.is_some_and(|option| match &option.kind {
-                OptionKind::Check { .. } => matches!(value.as_str(), "true" | "false"),
-                OptionKind::Spin { min, max, .. } => {
-                    value.parse::<i64>().is_ok_and(|value| (*min..=*max).contains(&value))
-                }
-                OptionKind::Combo { choices, .. } => choices.contains(value),
-                OptionKind::Text { .. } => true,
-            })
+            option.is_some_and(|option| option.accepts(value))
         };
         entry.options = options.into_iter().filter(|(n, v)| is_allowed(n, v)).collect();
         entry.limit = limit;

@@ -9,6 +9,7 @@ mod engines;
 mod error;
 mod openings;
 mod people;
+mod phone;
 mod review;
 mod tasks;
 mod workspace;
@@ -20,6 +21,7 @@ use collection::Syncing;
 use config::Configuration;
 use engines::Engines;
 use people::People;
+use phone::Phones;
 use review::{Judges, Keeping};
 use tasks::Stopping;
 use workspace::Workspace;
@@ -40,10 +42,14 @@ pub fn run() {
         .manage(Judges::default())
         .manage(Keeping::default())
         .manage(People::default())
+        .manage(Phones::default())
         .manage(Syncing::default())
         .manage(Stopping::default())
         .setup(|app| {
             app.state::<Configuration>().load(app.handle())?;
+            if let Err(error) = phone::listen(app.handle()) {
+                eprintln!("phones cannot connect: {error}");
+            }
             #[cfg(mobile)]
             if let Err(error) = engines::add_bundled(app.handle()) {
                 eprintln!("no engine: {error}");
@@ -86,6 +92,7 @@ pub fn run() {
             engines::cloud_analysis,
             engines::add_engine,
             engines::add_remote_engine,
+            engines::use_computer_engine,
             engines::remove_engine,
             engines::use_engine,
             engines::use_second_engine,
@@ -150,6 +157,11 @@ pub fn run() {
             coach::next_review,
             coach::keep_review,
             coach::mistake_patterns,
+            phone::linked,
+            phone::allow_phones,
+            phone::connect_computer,
+            phone::forget_computer,
+            phone::sync_computer,
             tasks::stop_task,
             config::load_settings,
             config::save_settings,

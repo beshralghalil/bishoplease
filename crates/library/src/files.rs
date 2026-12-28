@@ -106,11 +106,15 @@ impl Library {
 
     /// Replaces the file in one step, so a crash cannot leave half a game.
     pub fn save(&self, name: &str, document: &Document) -> Result<(), Error> {
+        self.write(name, &document.to_pgn())
+    }
+
+    pub(crate) fn write(&self, name: &str, text: &str) -> Result<(), Error> {
         let path = self.path(name)?;
         let (folder, title) = split(name);
         fs::create_dir_all(self.folder.join(folder))?;
         let new = self.folder.join(folder).join(format!(".{title}.new"));
-        fs::write(&new, document.to_pgn())?;
+        fs::write(&new, text)?;
         Ok(fs::rename(new, path)?)
     }
 
@@ -154,7 +158,7 @@ impl Library {
     }
 
     /// Refuses names that point outside the folder.
-    fn path(&self, name: &str) -> Result<PathBuf, Error> {
+    pub(crate) fn path(&self, name: &str) -> Result<PathBuf, Error> {
         let (folder, title) = split(name);
         if name.starts_with('/') {
             return Err(Error::Name(name.to_owned()));
@@ -165,7 +169,7 @@ impl Library {
 }
 
 /// The folder and the title in a name.
-fn split(name: &str) -> (&str, &str) {
+pub(crate) fn split(name: &str) -> (&str, &str) {
     name.split_once('/').unwrap_or(("", name))
 }
 
@@ -179,7 +183,7 @@ fn part(name: &str) -> Result<&str, Error> {
 }
 
 /// What a folder holds. A missing folder is empty.
-fn files(folder: &Path) -> Result<Vec<PathBuf>, Error> {
+pub(crate) fn files(folder: &Path) -> Result<Vec<PathBuf>, Error> {
     let files = match fs::read_dir(folder) {
         Ok(files) => files,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),

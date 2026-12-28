@@ -87,7 +87,7 @@ class Collection {
     });
     if (!isLinked) return false;
     await this.refresh();
-    void this.#syncNew();
+    void this.syncNew();
     return true;
   }
 
@@ -102,14 +102,14 @@ class Collection {
     if (!isAdded && id !== undefined) await notices.attempt(() => api.removePerson(id!));
     if (isAdded && id !== undefined) await notices.attempt(() => api.usePerson(id!));
     await this.refresh();
-    if (isAdded) void this.#syncNew();
+    if (isAdded) void this.syncNew();
     return isAdded ?? false;
   }
 
   /** Accounts that were never read to the end. */
-  #syncNew() {
+  syncNew(isQuiet = false) {
     return this.sync(
-      false,
+      isQuiet,
       this.accounts.filter(({ synced }) => synced === null),
     );
   }

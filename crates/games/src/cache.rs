@@ -29,7 +29,7 @@ impl Cache {
         Self { path }
     }
 
-    fn connect(&self) -> Result<Connection, Error> {
+    pub(crate) fn connect(&self) -> Result<Connection, Error> {
         if let Some(folder) = self.path.parent() {
             std::fs::create_dir_all(folder)?;
         }
