@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Step } from '../api';
   import Board from '../board/Board.svelte';
+  import PieceIcon from '../board/PieceIcon.svelte';
   import TypedMove from '../board/TypedMove.svelte';
   import { getDesk } from '../desk.svelte';
   import { moveNumber, showSan, speakPosition, speakSan } from '../moves/notation';
@@ -32,6 +33,10 @@
   }
 
   const focus = (button: HTMLElement) => button.focus();
+  /** On a small phone, what is above it may need all the room. */
+  const showAnswer = (element: HTMLElement) => {
+    if (state !== 'try') element.scrollIntoView({ block: 'nearest' });
+  };
 </script>
 
 <div class="page">
@@ -80,8 +85,8 @@
       </button>
     </section>
   {:else if exercise && node}
-    <main style:--board-size={values.boardSize / 100}>
-      <div class="board">
+    <main class="board-screen" style:--board-size={values.boardSize / 100}>
+      <div class="board parts">
         <Board
           {node}
           position={trainer.position}
@@ -109,76 +114,80 @@
 
       {#if rush}
         <RushPanel {rush} />
-      {:else}<section class="panel" aria-label="Exercise">
-          <h2>{exercise.mistake ? 'Your mistake' : `${sideName} to move`}</h2>
-          {#if exercise.mistake}
-            <p>
-              In <GameTitle title={exercise.title} />, you played
-              <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
-            </p>
-          {:else if exercise.kind === 'opening'}
-            <p>
-              {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
-                .split('/')
-                .at(-1)}”?
-            </p>
-          {:else if exercise.kind === 'master'}
-            <p>
-              {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What did the master play in
-              <GameTitle title={exercise.title} />?
-            </p>
-            <p class="muted numbers">Found {trainer.found} of {trainer.asked}</p>
-          {:else}
-            <p>Find the best move.</p>
-          {/if}
-
-          <p
+      {:else}<section class="panel parts" aria-label="Exercise">
+          <div
             class={[
-              'answer',
+              'ask',
               { wrong: state === 'wrong', solved: state === 'solved' && !trainer.hasFailed },
             ]}
-            aria-live="polite"
           >
-            {#if state === 'checking'}
-              Analysing…
-            {:else if state === 'wrong'}
-              {san(tried?.san)} is not it.
-            {:else if state === 'shown'}
-              {san(last?.san)} was the move.
-            {:else if tried}
-              {#if exercise.kind === 'opening'}
-                {san(tried.san)} is right too. This line goes on with another move.
-              {:else if exercise.kind === 'master'}
-                {san(tried.san)} is good too. The master chose another move.
-              {:else}
-                {san(tried.san)} works too.
-                {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
-              {/if}
-            {:else if state === 'solved' && exercise.kind === 'master'}
-              That was the last move.
-            {:else if state === 'solved'}
-              {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
-            {:else if trainer.ply > exercise.from && state === 'try'}
-              Right. Go on.
-            {/if}
-          </p>
-
-          {#if state === 'solved'}
-            {#if exercise.kind !== 'opening' && exercise.kind !== 'master'}
-              {const at = $derived(exercise.from)}
-              <Finds
-                fen={exercise.steps[at - 1]?.fen ?? exercise.fen}
-                best={exercise.steps[at]?.san ?? ''}
-              />
-            {/if}
-            {#if themes.length || exercise.rating}
-              <p class="muted">
-                {themes.join(', ')}{exercise.rating
-                  ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
-                  : ''}
+            <h2>
+              <PieceIcon letter="K" color={side} />
+              {exercise.mistake ? 'Your mistake' : `${sideName} to move`}
+            </h2>
+            {#if exercise.mistake}
+              <p>
+                In <GameTitle title={exercise.title} />, you played
+                <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
               </p>
+            {:else if exercise.kind === 'opening'}
+              <p>
+                {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
+                  .split('/')
+                  .at(-1)}”?
+              </p>
+            {:else if exercise.kind === 'master'}
+              <p>
+                {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What did the master play in
+                <GameTitle title={exercise.title} />?
+              </p>
+              <p class="muted numbers">Found {trainer.found} of {trainer.asked}</p>
+            {:else}
+              <p>Find the best move.</p>
             {/if}
-          {/if}
+
+            <p class="answer" aria-live="polite" {@attach showAnswer}>
+              {#if state === 'checking'}
+                Analysing…
+              {:else if state === 'wrong'}
+                {san(tried?.san)} is not it.
+              {:else if state === 'shown'}
+                {san(last?.san)} was the move.
+              {:else if tried}
+                {#if exercise.kind === 'opening'}
+                  {san(tried.san)} is right too. This line goes on with another move.
+                {:else if exercise.kind === 'master'}
+                  {san(tried.san)} is good too. The master chose another move.
+                {:else}
+                  {san(tried.san)} works too.
+                  {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
+                {/if}
+              {:else if state === 'solved' && exercise.kind === 'master'}
+                That was the last move.
+              {:else if state === 'solved'}
+                {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
+              {:else if trainer.ply > exercise.from && state === 'try'}
+                Right. Go on.
+              {/if}
+            </p>
+
+            {#if state === 'solved'}
+              {#if exercise.kind !== 'opening' && exercise.kind !== 'master'}
+                {const at = $derived(exercise.from)}
+                <Finds
+                  fen={exercise.steps[at - 1]?.fen ?? exercise.fen}
+                  best={exercise.steps[at]?.san ?? ''}
+                />
+              {/if}
+              {#if themes.length || exercise.rating}
+                <p class="muted">
+                  {themes.join(', ')}{exercise.rating
+                    ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
+                    : ''}
+                </p>
+              {/if}
+            {/if}
+          </div>
 
           <div class="actions">
             {#if state === 'solved'}
@@ -209,7 +218,7 @@
                 disabled={!step || !(trainer.canMove || state === 'wrong')}
                 onclick={() => trainer.giveUp()}
               >
-                Show the move
+                Show <span class="words">the</span> move
               </button>
               <button type="button" onclick={trainer.skip}>Skip</button>
             {/if}
@@ -248,11 +257,22 @@
     padding-top: 8px;
   }
 
-  section {
+  section,
+  .ask {
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  section {
     padding: 16px;
+  }
+
+  h2 {
+    --piece-size: 28px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
   }
 
   .end {
@@ -269,11 +289,11 @@
     color: var(--danger);
   }
 
-  .wrong {
+  .wrong .answer {
     color: var(--danger);
   }
 
-  .solved {
+  .solved .answer {
     color: var(--accent);
   }
 
@@ -283,12 +303,39 @@
     gap: 8px;
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-height: 500px) {
     main {
-      /* Leaves room for the question below it. */
-      --size: min(100vw - 56px, max(240px, 100dvh - 420px));
-      --board: round(down, var(--size) * var(--board-size), 8px);
-      grid-template-columns: minmax(0, 1fr);
+      --rest: 260px;
+    }
+
+    .ask {
+      font-size: 1.0625rem;
+    }
+
+    .wrong {
+      border-color: var(--danger);
+    }
+
+    .solved {
+      border-color: var(--accent);
+    }
+
+    .answer {
+      min-height: 1.5em;
+    }
+
+    .end {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: stretch;
+      max-width: none;
+      margin: 0 -2px;
+    }
+
+    .end > button {
+      min-height: 48px;
+      margin-top: auto;
     }
   }
 </style>

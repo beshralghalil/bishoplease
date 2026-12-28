@@ -12,36 +12,39 @@
   const isLast = $derived(replay.at === replay.mistakes.length - 1);
 </script>
 
-<section class="panel" aria-label="Replay mistakes">
+<section class="panel parts" aria-label="Replay mistakes">
   {#if state === 'done'}
-    <h2>You found {replay.solved} of {replay.mistakes.length}</h2>
-    <div>
+    <div class="ask"><h2>You found {replay.solved} of {replay.mistakes.length}</h2></div>
+    <div class="actions">
       <button type="button" class="primary" onclick={() => replay.stop()}>Back to the game</button>
       <button type="button" onclick={() => replay.start(replay.mistakes, replay.color)}>
         Again
       </button>
     </div>
   {:else if mistake}
-    <h2>Mistake {replay.at + 1} of {replay.mistakes.length}</h2>
-    <p>
-      On move {moveNumber(mistake.node.fen).number}, {side} played
-      <b>{san(mistake.node.san)}</b>. Find something better.
-    </p>
-    <p class="answer" aria-live="polite">
-      {#if state === 'checking'}
-        Analysing…
-      {:else if state === 'wrong' && tried}
-        {san(tried.san)} gives away {tried.atLeast ? 'at least ' : ''}{Math.round(tried.drop ?? 0)}%
-        of the winning chances.
-      {:else if state === 'solved' && tried}
-        {tried.san === mistake.verdict?.best
-          ? `${san(tried.san)} is the best move.`
-          : `${san(tried.san)} works. The engine likes ${san(mistake.verdict?.best)} most.`}
-      {:else if state === 'shown'}
-        {san(mistake.verdict?.best)} was the move.
-      {/if}
-    </p>
-    <div>
+    <div class={['ask', state]}>
+      <h2>Mistake {replay.at + 1} of {replay.mistakes.length}</h2>
+      <p>
+        On move {moveNumber(mistake.node.fen).number}, {side} played
+        <b>{san(mistake.node.san)}</b>. Find something better.
+      </p>
+      <p class="answer" aria-live="polite">
+        {#if state === 'checking'}
+          Analysing…
+        {:else if state === 'wrong' && tried}
+          {san(tried.san)} gives away {tried.atLeast ? 'at least ' : ''}{Math.round(
+            tried.drop ?? 0,
+          )}% of the winning chances.
+        {:else if state === 'solved' && tried}
+          {tried.san === mistake.verdict?.best
+            ? `${san(tried.san)} is the best move.`
+            : `${san(tried.san)} works. The engine likes ${san(mistake.verdict?.best)} most.`}
+        {:else if state === 'shown'}
+          {san(mistake.verdict?.best)} was the move.
+        {/if}
+      </p>
+    </div>
+    <div class="actions">
       {#if state === 'solved' || state === 'shown'}
         <button type="button" class="primary" onclick={replay.next}>
           {isLast ? 'Finish' : 'Next mistake'}
@@ -52,7 +55,9 @@
             Retry
           </button>
         {/if}
-        <button type="button" onclick={() => replay.giveUp()}>Show the move</button>
+        <button type="button" onclick={() => replay.giveUp()}>
+          Show <span class="words">the</span> move
+        </button>
         <button type="button" onclick={replay.next}>Skip</button>
       {/if}
       <button type="button" onclick={() => replay.stop()}>Stop</button>
@@ -61,14 +66,18 @@
 </section>
 
 <style>
-  section {
+  section,
+  .ask {
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  section {
     padding: 16px;
   }
 
-  div {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -77,5 +86,13 @@
   .answer {
     min-height: 3em;
     font-weight: 600;
+  }
+
+  .wrong .answer {
+    color: var(--danger);
+  }
+
+  .solved .answer {
+    color: var(--accent);
   }
 </style>

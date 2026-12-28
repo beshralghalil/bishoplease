@@ -10,10 +10,13 @@
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
   import { looseNode } from '../train/slips';
+  import { compact } from '../ui/device';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { notices } from '../ui/notices.svelte';
   import ShareBar from '../ui/ShareBar.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import { book } from './book.svelte';
   import BookText from './BookText.svelte';
   import type { Course } from './course.svelte';
@@ -31,6 +34,13 @@
     { side: 'white', label: 'White' },
     { side: 'black', label: 'Black' },
   ];
+
+  const PARTS = [
+    { id: 'plan' as const, label: 'The plan' },
+    { id: 'lines' as const, label: 'Lines to learn' },
+  ];
+  /** A phone has room for one of them. */
+  let part = $state<'plan' | 'lines'>('plan');
 
   const reading = new Lookup(
     () => ({ moves: course.moves, isInstalled: book.isInstalled }),
@@ -104,6 +114,11 @@
     notices.tell(`Added to “${opening.name}”. The daily training asks you for it.`);
   }
 
+  /** On a phone, the moves are one long row. */
+  const showMove = (element: HTMLElement) => {
+    void course.moves;
+    element.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
   const scrollUp = (element: HTMLElement) => {
     void course.moves;
     element.scrollTop = 0;
@@ -124,11 +139,18 @@
         </button>
       {/each}
     </div>
-    <button type="button" class="back" onclick={() => desk.learn('openings')}>All openings</button>
+    <button type="button" class="back" onclick={() => desk.learn('openings')}>
+      <span class="on-phone"><Icon name="back" /></span><span class="words">All openings</span>
+    </button>
   </header>
 
-  <main style:--board-size={values.boardSize / 100}>
-    <div class="board">
+  <main class="board-screen" style:--board-size={values.boardSize / 100}>
+    {#if compact.current}
+      <div class="tabs">
+        <Tabs label="About this opening" tabs={PARTS} controls="part-{part}" bind:value={part} />
+      </div>
+    {/if}
+    <div class="board parts">
       {#if node}
         <Board
           {node}
@@ -141,12 +163,14 @@
         />
       {/if}
       <div class="controls">
-        <IconButton
-          icon="first"
-          label="Go to the start"
-          shortcut={showKey(values.keyStart)}
-          onclick={() => course.step(-Infinity)}
-        />
+        {#if !compact.current}
+          <IconButton
+            icon="first"
+            label="Go to the start"
+            shortcut={showKey(values.keyStart)}
+            onclick={() => course.step(-Infinity)}
+          />
+        {/if}
         <IconButton
           icon="back"
           label="Back"
@@ -159,21 +183,23 @@
           shortcut={showKey(values.keyForward)}
           onclick={() => course.step(1)}
         />
-        <IconButton
-          icon="last"
-          label="Go to the end"
-          shortcut={showKey(values.keyEnd)}
-          onclick={() => course.step(Infinity)}
-        />
-        <IconButton
-          icon="flip"
-          label="Turn the board"
-          shortcut={showKey(values.keyFlip)}
-          onclick={() => (desk.isFlipped = !desk.isFlipped)}
-        />
+        {#if !compact.current}
+          <IconButton
+            icon="last"
+            label="Go to the end"
+            shortcut={showKey(values.keyEnd)}
+            onclick={() => course.step(Infinity)}
+          />
+          <IconButton
+            icon="flip"
+            label="Turn the board"
+            shortcut={showKey(values.keyFlip)}
+            onclick={() => (desk.isFlipped = !desk.isFlipped)}
+          />
+        {/if}
         <TypedMove onmove={play} />
       </div>
-      <p class="line">
+      <p class="line" {@attach showMove}>
         {#each course.line as san, index (index)}
           <button
             type="button"
@@ -191,9 +217,11 @@
       {#if course.line.length}
         <div class="actions">
           <button type="button" class="primary" onclick={() => practise(name, [current])}>
-            Practise this line
+            Practise <span class="words">this line</span>
           </button>
-          <button type="button" onclick={() => add([current])}>Add it to my repertoire</button>
+          <button type="button" onclick={() => add([current])}>
+            Add <span class="words">it</span> to <span class="words">my</span> repertoire
+          </button>
         </div>
       {/if}
       <div class="visually-hidden">
@@ -202,7 +230,12 @@
       </div>
     </div>
 
-    <section class="panel text" aria-label="The plan" {@attach scrollUp}>
+    <section
+      class={['panel', 'text', { away: part !== 'plan' }]}
+      id="part-plan"
+      aria-label="The plan"
+      {@attach scrollUp}
+    >
       <h2>{name}</h2>
       {#if next.length}
         <ul aria-label="Known moves here">
@@ -254,7 +287,11 @@
       {/if}
     </section>
 
-    <section class="panel lines" aria-label="Lines to learn">
+    <section
+      class={['panel', 'lines', { away: part !== 'lines' }]}
+      id="part-lines"
+      aria-label="Lines to learn"
+    >
       <h2>Lines to learn</h2>
       <Variations {course} onpractise={practise} onadd={add} />
     </section>
@@ -403,11 +440,55 @@
     }
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-height: 500px) {
     main {
-      --size: min(100vw - 56px, max(240px, 100dvh - 420px));
-      --board: round(down, var(--size) * var(--board-size), 8px);
-      grid-template-columns: minmax(0, 1fr);
+      --ask: auto;
+      --moves: minmax(0, 1fr);
+      --rest: 360px;
+    }
+
+    .back {
+      order: -1;
+      padding: 8px;
+      margin: 0;
+      background: none;
+      border: 0;
+    }
+
+    .sides {
+      margin-left: auto;
+    }
+
+    .tabs {
+      grid-area: ask;
+      min-width: 0;
+    }
+
+    .text,
+    .lines {
+      grid-area: moves;
+      margin: 0 0 6px;
+      overflow-y: auto;
+      border-width: 0 0 1px;
+      border-radius: 0;
+    }
+
+    .away {
+      display: none;
+    }
+
+    .line {
+      flex-wrap: nowrap;
+      grid-area: line;
+      min-height: 36px;
+      padding-inline: 8px;
+      overflow: auto hidden;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .line button {
+      flex: none;
     }
   }
 </style>

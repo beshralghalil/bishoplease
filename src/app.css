@@ -240,6 +240,161 @@ progress:indeterminate {
   }
 }
 
+/*
+ * A page with a board to answer on. On a phone, what it says is above the board and what you press
+ * is below it, near your thumb. Its parts may be nested, as long as what holds them is `.parts`.
+ */
+@media (max-width: 720px), (max-height: 500px) {
+  .page:has(> main.board-screen) {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .page:has(> main.board-screen) > header {
+    flex-wrap: nowrap;
+    gap: 10px;
+    align-items: center;
+    min-height: 52px;
+    padding: 4px 12px;
+  }
+
+  .page:has(> main.board-screen) h1 {
+    overflow: hidden;
+    font-size: 1.125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body main.board-screen {
+    --board: round(down, min(100vw - var(--bar, 0px), 100dvh - var(--rest, 300px)), 8px);
+    display: grid;
+    flex: 1;
+    grid-template:
+      'ask ask' var(--ask, minmax(0, 1fr))
+      'moves moves' var(--moves, auto)
+      'top top' auto
+      'board board' auto
+      'bottom bottom' auto
+      'line line' auto
+      'controls actions' auto / auto minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .board-screen .parts {
+    display: contents;
+  }
+
+  .board-screen .ask {
+    display: flex;
+    flex-direction: column;
+    grid-area: ask;
+    gap: 8px;
+    align-items: center;
+    /* Scrolls from the top when there is more than fits. */
+    justify-content: safe center;
+    min-height: 0;
+    padding: 10px 16px;
+    margin: 0 8px 8px;
+    overflow-y: auto;
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .board-screen .ask > * {
+    flex: none;
+    max-width: 100%;
+  }
+
+  .board-screen .frame {
+    grid-area: board;
+    justify-self: center;
+    width: var(--board);
+  }
+
+  /* One bar for both, also when one is missing. */
+  .board-screen::after {
+    grid-area: controls-start / controls-start / controls-end / actions-end;
+    margin-top: 8px;
+    content: '';
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .board-screen .controls,
+  .board-screen .actions {
+    z-index: 1;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    align-items: center;
+    padding: 16px 8px 8px;
+  }
+
+  .board-screen .controls {
+    grid-area: controls;
+    padding-right: 0;
+  }
+
+  .board-screen .actions {
+    grid-area: actions;
+  }
+
+  .board-screen .controls button,
+  .board-screen .actions button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  /* Two lines of text must not make the bar higher, or the board would move. */
+  .board-screen .actions button {
+    flex: 1;
+    padding: 4px 8px;
+    line-height: 1.15;
+  }
+
+  /* Always in the same corner, so you can press it without looking. */
+  .board-screen .actions .primary {
+    flex: 1.6;
+    order: 1;
+    font-weight: 650;
+  }
+}
+
+/* A phone on its side: the board fills the height, and the rest is beside it. */
+@media (max-height: 500px) {
+  body main.board-screen {
+    --board: round(down, 100dvh - var(--rest-sideways, 60px), 8px);
+    grid-template:
+      'board board ask' var(--ask, minmax(0, 1fr))
+      'board board moves' var(--moves, auto)
+      'board board line' auto
+      'board board actions' auto
+      'board board controls' auto / auto auto minmax(0, 1fr);
+  }
+
+  .board-screen .frame {
+    align-self: start;
+    /* As if it had no height, or it would stretch the rows beside it. */
+    margin: 0 0 calc(-1 * var(--board)) 8px;
+  }
+
+  .board-screen::after {
+    display: none;
+  }
+
+  .board-screen .controls,
+  .board-screen .actions {
+    padding: 0 8px 6px;
+  }
+}
+
 @media (min-width: 720.1px) {
   .on-phone {
     display: none;

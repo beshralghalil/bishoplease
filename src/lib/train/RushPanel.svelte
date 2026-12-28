@@ -13,7 +13,7 @@
   const focus = (button: HTMLElement) => button.focus();
 </script>
 
-<section class="panel" aria-label="Puzzle rush">
+<section class={['panel', rush.isOver ? 'over' : 'ask']} aria-label="Puzzle rush">
   {#if rush.isOver}
     <h2>{rush.score} solved</h2>
     <p aria-live="polite">
@@ -115,5 +115,33 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  /* Its buttons are near your thumb too. */
+  @media (max-width: 720px), (max-height: 500px) {
+    .over {
+      flex: 1;
+    }
+
+    .panel.ask {
+      flex-flow: row wrap;
+      gap: 8px 20px;
+      align-content: safe center;
+    }
+
+    .ask h2,
+    .answer {
+      width: 100%;
+    }
+
+    .over .actions {
+      width: 100%;
+      margin-top: auto;
+    }
+
+    .over .actions button {
+      flex: 1;
+      min-height: 48px;
+    }
   }
 </style>

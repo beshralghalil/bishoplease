@@ -100,13 +100,21 @@
     return isNew && collection.isLoaded && !collection.people.length;
   }
 
+  /** Without the menu there is more room, and no slip of the thumb. The back button still works. */
+  const isBusy = $derived(
+    isPhone &&
+      (desk.page === 'course' ||
+        (desk.page === 'train' && desk.trainer.state !== 'done') ||
+        (desk.page === 'board' && (desk.game.isPlaying || desk.replay.isOn))),
+  );
+
   const close = () => (desk.dialog = undefined);
 </script>
 
 <svelte:window onkeydown={(event) => runKeys(event, desk, commands)} />
 
-<div class="app">
-  <Rail />
+<div class={['app', { busy: isBusy }]}>
+  {#if !isBusy}<Rail />{/if}
   {#if desk.page === 'board'}
     <BoardPage />
   {:else if isReady}
@@ -151,6 +159,11 @@
     height: 100%;
     /* Phones draw under the clock and the camera. */
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  /* The menu keeps clear of the bottom edge by itself. */
+  .busy {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   @media (max-width: 720px) {
