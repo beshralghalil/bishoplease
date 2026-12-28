@@ -7,6 +7,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | Command | What it does |
 |---|---|
 | `pnpm tauri dev` | Runs the app. Install an engine from its first screen |
+| `scripts/build.sh [linux] [windows] [android]` | Builds the packages in Docker, into `target/docker`. Needs nothing else installed |
 | `scripts/android-stockfish.sh` | Puts Stockfish into the Android app |
 | `pnpm tauri android build --target aarch64 --apk` | Builds the Android app. Needs a JDK (21 works) and the Android SDK and NDK |
 | `pnpm check` | Formatting, types, lints and all tests. Run before calling work done |
@@ -57,6 +58,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **A borrowed engine** gets the commands of the phone after a check in `crates/engine/src/lent.rs`. A phone may never set a file or a folder.
 
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
+
+**Sounds** are plain WAV files in `src/assets/sounds`, read by `src/lib/board/sound.ts` itself, because the Linux web view has no decoder of its own. It also needs `gst-plugins-good` to be heard, so the packages ask for it.
 
 **A repertoire** is a saved game with the PGN tag `Repertoire`. The moves of that side are the answers to learn.
 

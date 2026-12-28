@@ -1,0 +1,34 @@
+.claude
+.dockerignore
+.git
+Dockerfile
+dist
+docs
+graft
+node_modules
+notes
+scripts/build.sh
+squashfs-root
+target
+
+# Made by the build
+src-tauri/gen/schemas
+src-tauri/gen/android/**/.gradle
+src-tauri/gen/android/**/.kotlin
+src-tauri/gen/android/**/build
+src-tauri/gen/android/.tauri
+src-tauri/gen/android/tauri.settings.gradle
+src-tauri/gen/android/app/proguard-tauri.pro
+src-tauri/gen/android/app/tauri.build.gradle.kts
+src-tauri/gen/android/app/tauri.properties
+src-tauri/gen/android/app/src/main/assets
+src-tauri/gen/android/app/src/main/java/app/bishoplease/generated
+src-tauri/gen/android/app/src/main/jniLibs
+
+# Never belongs in an image
+**/.env*
+**/*.jks
+**/*.keystore
+**/key.properties
+**/keystore.properties
+**/local.properties
