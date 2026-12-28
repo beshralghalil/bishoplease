@@ -732,7 +732,7 @@ export const DEFINITIONS = [
     step: 5,
     unit: '%',
   },
-  { key: 'sounds', area: 'General', label: 'Move sounds', kind: 'toggle', value: true },
+  { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
 
   ...SHORTCUTS,
 ] as const satisfies readonly Definition[];

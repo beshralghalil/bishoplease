@@ -11,7 +11,7 @@
   "app": {
     "windows": [{ "title": "Bishop, Please", "width": 1400, "height": 900 }],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {
@@ -22,9 +22,14 @@
     "shortDescription": "Play bots, analyse games and learn from your mistakes",
     "homepage": "https://github.com/beshralghalil/bishoplease",
     "linux": {
-      "deb": { "desktopTemplate": "linux.desktop" },
-      "rpm": { "desktopTemplate": "linux.desktop" },
-      "pacman": { "desktopTemplate": "linux.desktop", "pkgname": "bishoplease" }
+      "appimage": { "bundleMediaFramework": true },
+      "deb": { "desktopTemplate": "linux.desktop", "depends": ["gstreamer1.0-plugins-good"] },
+      "rpm": { "desktopTemplate": "linux.desktop", "depends": ["gstreamer1-plugins-good"] },
+      "pacman": {
+        "desktopTemplate": "linux.desktop",
+        "pkgname": "bishoplease",
+        "depends": ["gst-plugins-good"]
+      }
     },
     "macOS": { "bundleName": "Bishop, Please" }
   }

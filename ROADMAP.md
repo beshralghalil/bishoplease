@@ -49,6 +49,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Known evaluations from Lichess
 - [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games
+- [x] Sounds of real pieces, and for how a game ends
 - [ ] A smoother board on fast screens
 
 ## Now: your phone

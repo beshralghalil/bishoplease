@@ -1,5 +1,6 @@
 import * as api from '../api';
 import type { Color, Edit, InstalledEngine, Strength } from '../api';
+import { play } from '../board/sound';
 import { lineThrough } from '../map/lines';
 import { turnOf } from '../moves/notation';
 import type { Values } from '../settings/definitions';
@@ -12,6 +13,10 @@ import { ENDINGS, RESULTS, type Winner } from './endings';
 const TICK = 100;
 /** An instant reply feels like a glitch. */
 const SHORTEST_THINK = 400;
+/** When your clock warns you, in milliseconds. */
+const LOW = 10_000;
+/** Seconds, so the last move is heard first. */
+const AFTER_MOVE = 0.35;
 
 const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 
@@ -43,6 +48,7 @@ export class BotGame {
   readonly #study: Study;
   #clock: Clock | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
+  #isWarned = false;
   /** Changes whenever an answer the bot is working on no longer matters. */
   #turn = 0;
   /** The last move. A bot game has no side lines. */
@@ -87,6 +93,7 @@ export class BotGame {
     this.outcome = undefined;
     this.time = undefined;
     this.#clock = undefined;
+    this.#isWarned = false;
     this.isOpen = true;
     if (opening.length) await this.#move({ kind: 'play', node: 0, moves: opening });
     const turn = turnOf(this.#study.nodes.get(this.#tip)?.fen ?? '');
@@ -189,6 +196,7 @@ export class BotGame {
     this.#turn += 1;
     this.isThinking = false;
     this.outcome = outcome;
+    void play(winner === 'draw' ? 'draw' : winner === this.you ? 'win' : 'lose', AFTER_MOVE);
     this.#clock?.stop(performance.now());
     clearInterval(this.#timer);
     if (this.#tip === 0) return;
@@ -205,7 +213,11 @@ export class BotGame {
     if (!this.#clock) return;
     this.time = { white: this.#clock.left('white', now), black: this.#clock.left('black', now) };
     const flagged = this.#clock.flagged(now);
-    if (!flagged) return;
+    if (!flagged) {
+      if (this.time[this.you] < LOW && !this.#isWarned) void play('low');
+      this.#isWarned ||= this.time[this.you] < LOW;
+      return;
+    }
     const text = flagged === this.you ? 'You ran out of time' : 'The bot ran out of time';
     void this.#finish(other(flagged), text, 'on time');
   }

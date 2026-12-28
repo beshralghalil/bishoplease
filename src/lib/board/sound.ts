@@ -1,21 +1,60 @@
 import { settings } from '../settings/settings.svelte';
 
-let audio: AudioContext | undefined;
+export type Sound =
+  'move' | 'capture' | 'castle' | 'check' | 'mate' | 'win' | 'lose' | 'draw' | 'low';
 
-/** A short wooden knock, made on the spot. Captures are lower, checks higher. */
-export function playSound(san: string) {
+// Not inlined, because the app may only fetch its own files.
+const FILES = import.meta.glob<string>('../../assets/sounds/*.wav', {
+  query: '?url&no-inline',
+  import: 'default',
+  eager: true,
+});
+
+let audio: AudioContext | undefined;
+const loaded = new Map<Sound, Promise<AudioBuffer>>();
+
+export function soundOf(san: string): Sound {
+  if (san.includes('#')) return 'mate';
+  if (san.includes('+')) return 'check';
+  if (san.includes('x')) return 'capture';
+  return san.startsWith('O-O') ? 'castle' : 'move';
+}
+
+/**
+ * Mono, 16 bits, after a header of 44 bytes. Read here, because on Linux the web view needs extra
+ * packages to decode any sound file.
+ */
+export function readWav(file: ArrayBuffer): { rate: number; samples: Float32Array<ArrayBuffer> } {
+  const rate = new DataView(file).getUint32(24, true);
+  return { rate, samples: Float32Array.from(new Int16Array(file, 44), (value) => value / 32768) };
+}
+
+async function load(audio: AudioContext, sound: Sound): Promise<AudioBuffer> {
+  const file = await fetch(FILES[`../../assets/sounds/${sound}.wav`]!);
+  const { rate, samples } = readWav(await file.arrayBuffer());
+  const buffer = audio.createBuffer(1, samples.length, rate);
+  buffer.copyToChannel(samples, 0);
+  return buffer;
+}
+
+/** `delay` is in seconds. */
+export async function play(sound: Sound, delay = 0) {
   if (!settings.values.sounds) return;
   audio ??= new AudioContext();
-  const start = audio.currentTime;
-  const tone = audio.createOscillator();
-  const volume = audio.createGain();
-  const pitch = /[+#]/.test(san) ? 520 : san.includes('x') ? 190 : 300;
-  tone.type = 'triangle';
-  tone.frequency.setValueAtTime(pitch, start);
-  tone.frequency.exponentialRampToValueAtTime(pitch / 2, start + 0.06);
-  volume.gain.setValueAtTime(0.25, start);
-  volume.gain.exponentialRampToValueAtTime(0.001, start + 0.09);
-  tone.connect(volume).connect(audio.destination);
-  tone.start(start);
-  tone.stop(start + 0.1);
+  // Phones stop it while the app is in the background.
+  if (audio.state !== 'running') void audio.resume();
+  const start = audio.currentTime + delay;
+  if (!loaded.has(sound)) loaded.set(sound, load(audio, sound));
+  try {
+    const source = audio.createBufferSource();
+    source.buffer = await loaded.get(sound)!;
+    source.connect(audio.destination);
+    source.start(start);
+  } catch (problem) {
+    // A move without a sound is still a move.
+    loaded.delete(sound);
+    console.warn(`The sound “${sound}” could not be played.`, problem);
+  }
 }
+
+export const playSound = (san: string) => void play(soundOf(san));
