@@ -30,6 +30,7 @@
   import { isPhone, small } from './lib/ui/device';
   import { reviewer } from './lib/train/reviewer.svelte';
   import TrainPage from './lib/train/TrainPage.svelte';
+  import { updates } from './lib/updates/updates.svelte';
   import VisionPage from './lib/vision/VisionPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
   import { notices } from './lib/ui/notices.svelte';
@@ -58,10 +59,13 @@
     return () => clearTimeout(timer);
   });
 
-  // Each account says how often it wants to be read.
+  // Accounts and the search for updates say themselves how often.
   $effect(() => {
     if (!isReady) return;
-    const timer = setInterval(() => void collection.syncDue(), 60_000);
+    const timer = setInterval(() => {
+      void collection.syncDue();
+      void updates.lookIfDue();
+    }, 60_000);
     return () => clearInterval(timer);
   });
 
@@ -82,6 +86,7 @@
       return runBench(study, analysis);
     }
     if (settings.values.startPage === 'board') desk.go('board');
+    void updates.lookIfDue(true);
     isReady = true;
     prepareSounds();
     await Promise.all([

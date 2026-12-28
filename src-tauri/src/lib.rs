@@ -13,6 +13,7 @@ mod phone;
 mod reset;
 mod review;
 mod tasks;
+mod updates;
 mod workspace;
 
 use tauri::{Manager, RunEvent};
@@ -36,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Configuration::default())
         .manage(Workspace::default())
         .manage(Engines::default())
@@ -177,6 +179,8 @@ pub fn run() {
             reset::data_folders,
             reset::clear_data,
             reset::is_first_start,
+            updates::newer_version,
+            updates::open_downloads,
             bench::bench_enabled,
             bench::finish_bench,
         ])

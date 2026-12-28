@@ -1,4 +1,4 @@
-import { exit, onBackButtonPress } from '@tauri-apps/api/app';
+import { exit, getVersion, onBackButtonPress } from '@tauri-apps/api/app';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
@@ -766,6 +766,12 @@ export const dataFolders = () => invoke<string[]>('data_folders');
 export const clearData = (withGames: boolean) => invoke<void>('clear_data', { withGames });
 /** Only the first call says yes. */
 export const isFirstStart = () => invoke<boolean>('is_first_start');
+
+export const version = getVersion;
+/** Missing when this is the newest. */
+export const newerVersion = () => invoke<string | null>('newer_version');
+/** In the browser. */
+export const openDownloads = () => invoke<void>('open_downloads');
 
 export const loadSettings = () => invoke<unknown>('load_settings');
 export const saveSettings = (settings: unknown) => invoke<void>('save_settings', { settings });

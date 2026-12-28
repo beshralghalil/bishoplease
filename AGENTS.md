@@ -37,6 +37,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
 | `src/lib/editor` | Setting up a position | Chess rules |
 | `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
+| `src/lib/updates` | Looking for a new version, as often as the settings say | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |

@@ -716,6 +716,20 @@ export const DEFINITIONS = [
     unit: '%',
   },
   { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
+  {
+    key: 'updates',
+    area: 'General',
+    label: 'Look for new versions',
+    help: 'Asks GitHub.',
+    kind: 'choice',
+    value: 'start',
+    options: [
+      option('never', 'Only when I ask'),
+      option('start', 'When the app opens'),
+      option('1', 'Every day'),
+      option('7', 'Every week'),
+    ],
+  },
 
   ...SHORTCUTS,
 ] as const satisfies readonly Definition[];

@@ -44,6 +44,8 @@ pub enum Error {
     File,
     #[error("Copying failed: {0}.")]
     Clipboard(#[from] tauri_plugin_clipboard_manager::Error),
+    #[error("The page could not be opened: {0}.")]
+    Open(#[from] tauri_plugin_opener::Error),
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
 }

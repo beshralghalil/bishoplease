@@ -8,6 +8,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
   import { notices } from '../ui/notices.svelte';
+  import { updates } from '../updates/updates.svelte';
   import About from './About.svelte';
   import { DEFINITIONS, matches, relevant } from './definitions';
   import ClearData from './ClearData.svelte';
@@ -56,6 +57,8 @@
   let folders = $state.raw<string[]>([]);
   void notices.attempt(api.dataFolders).then((paths) => (folders = paths ?? []));
   let isClearing = $state(false);
+  let version = $state('');
+  void notices.attempt(api.version).then((text) => (version = text ?? ''));
 
   const areas = $derived(query ? AREAS : [shown]);
   const inArea = (area: string) =>
@@ -70,6 +73,7 @@
   const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
   const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer'));
   const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
+  const isVersionShown = $derived(matches(query, 'general', 'version update new download'));
   const isDataShown = $derived(matches(query, 'general', 'app data folder storage clear delete'));
 
   const megabytes = (bytes = 0) =>
@@ -122,7 +126,7 @@
           {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
             {#if query}<h3>{name}</h3>{/if}
             <About />
-          {:else if definitions.length || (name === 'General' && (isFolderShown || isDataShown)) || (name === 'Your games' && isCacheShown)}
+          {:else if definitions.length || (name === 'General' && (isFolderShown || isDataShown || isVersionShown)) || (name === 'Your games' && isCacheShown)}
             {#if query}<h3>{name}</h3>{/if}
             {#each definitions as definition (definition.key)}
               <SettingField {definition} />
@@ -141,6 +145,26 @@
                 >
                   Clear
                 </button>
+              </Field>
+            {/if}
+            {#if name === 'General' && isVersionShown}
+              <Field
+                id="version"
+                label="Version {version}"
+                help={updates.newer && `${updates.newer} is out.`}
+              >
+                {#if updates.newer}
+                  <button type="button" id="version" onclick={updates.download}>Download</button>
+                {:else}
+                  <button
+                    type="button"
+                    id="version"
+                    disabled={updates.isLooking}
+                    onclick={updates.look}
+                  >
+                    Look now
+                  </button>
+                {/if}
               </Field>
             {/if}
             {#if name === 'General' && isFolderShown}
