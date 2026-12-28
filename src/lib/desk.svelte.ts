@@ -27,7 +27,7 @@ const SPRINT_BATCH = 5;
 
 export type Page =
   'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'engines' | 'downloads';
-export type DialogName = 'play' | 'settings' | 'setup' | 'search';
+export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
 export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
 

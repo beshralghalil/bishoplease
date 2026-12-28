@@ -89,16 +89,17 @@
       book.refresh(),
       link.refresh(),
     ]);
-    if (analysis.list?.engines.length === 0 || isAskedForAccounts()) desk.dialog = 'setup';
+    if (isNew()) desk.dialog = 'welcome';
+    else if (analysis.list?.engines.length === 0) desk.dialog = 'setup';
     if (isPhone && link.state?.computer) await link.sync(study, undefined, true);
     await collection.syncDue(true);
   });
 
-  /** Once, for people who had the app before it could link accounts. */
-  function isAskedForAccounts(): boolean {
-    const isNew = !localStorage.getItem('asked-for-accounts');
-    localStorage.setItem('asked-for-accounts', 'yes');
-    return isNew && collection.isLoaded && !collection.people.length;
+  /** Once, on the first start. */
+  function isNew(): boolean {
+    const isFirst = !localStorage.getItem('welcomed');
+    localStorage.setItem('welcomed', 'yes');
+    return isFirst;
   }
 
   /** A board on a phone gets the room of the menu. Each has its own way back. */
@@ -152,8 +153,8 @@
     }}
     onclose={close}
   />
-{:else if desk.dialog === 'setup'}
-  <Setup {analysis} onclose={close} />
+{:else if desk.dialog === 'setup' || desk.dialog === 'welcome'}
+  <Setup {analysis} isWelcome={desk.dialog === 'welcome'} onclose={close} />
 {:else if desk.dialog === 'search'}
   <CommandBox {commands} isAvailable={(command) => isAvailable(command, desk)} onclose={close} />
 {/if}
