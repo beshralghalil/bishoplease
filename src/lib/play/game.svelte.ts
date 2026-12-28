@@ -196,7 +196,8 @@ export class BotGame {
     this.#turn += 1;
     this.isThinking = false;
     this.outcome = outcome;
-    void play(winner === 'draw' ? 'draw' : winner === this.you ? 'win' : 'lose', AFTER_MOVE);
+    // Checkmate has its own sound, and you know when you resign.
+    if (winner === 'draw') void play('draw', AFTER_MOVE);
     this.#clock?.stop(performance.now());
     clearInterval(this.#timer);
     if (this.#tip === 0) return;
@@ -218,6 +219,7 @@ export class BotGame {
       this.#isWarned ||= this.time[this.you] < LOW;
       return;
     }
+    void play(flagged === this.you ? 'lose' : 'win');
     const text = flagged === this.you ? 'You ran out of time' : 'The bot ran out of time';
     void this.#finish(other(flagged), text, 'on time');
   }
