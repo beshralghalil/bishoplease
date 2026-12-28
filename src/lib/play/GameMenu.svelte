@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
 
@@ -13,25 +14,25 @@
   }
 </script>
 
-<IconButton icon="more" label="Menu" caption="Menu" popovertarget={id} />
+<IconButton icon="more" label={t('Menu')} caption={t('Menu')} popovertarget={id} />
 <div {id} class="sheet menu" popover>
   <button type="button" onclick={() => choose(() => (desk.isFlipped = !desk.isFlipped))}>
-    <Icon name="flip" />Turn the board
+    <Icon name="flip" />{t('Turn the board')}
   </button>
   {#if desk.drill}
     {const drill = $derived(desk.drill)}
     <button type="button" onclick={() => choose(() => desk.startDrill(drill))}>
-      <Icon name="sync" />Start again
+      <Icon name="sync" />{t('Start again')}
     </button>
     <button type="button" onclick={() => choose(() => desk.analyseGame())}>
-      <Icon name="search" />Analyse
+      <Icon name="search" />{t('Analyse')}
     </button>
   {:else}
     <button type="button" onclick={() => choose(desk.playNew)}>
-      <Icon name="play" />New game
+      <Icon name="play" />{t('New game')}
     </button>
   {/if}
   <button type="button" onclick={() => choose(desk.leave)}>
-    <Icon name="home" />{desk.game.isPlaying ? 'Leave. The game waits for you' : 'Leave'}
+    <Icon name="home" />{desk.game.isPlaying ? t('Leave. The game waits for you') : t('Leave')}
   </button>
 </div>

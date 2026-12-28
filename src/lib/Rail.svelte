@@ -1,6 +1,7 @@
 <script lang="ts">
   import logo from '../assets/logo.svg';
   import { getDesk } from './desk.svelte';
+  import { t } from './language/language.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey, type Command } from './settings/shortcuts';
   import { small } from './ui/device';
@@ -23,7 +24,7 @@
   const places = $derived<Place[]>([
     {
       icon: 'home',
-      label: 'Home',
+      label: t('Home'),
       command: 'keyHome',
       // On a phone, the way to these starts there.
       isHere:
@@ -34,28 +35,28 @@
     },
     {
       icon: 'play',
-      label: 'Play',
+      label: t('Play'),
       command: 'keyPlay',
       isHere: desk.page === 'board' && game.isOpen,
       go: () => desk.play(),
     },
     {
       icon: 'map',
-      label: 'Analyse',
+      label: t('Analyse'),
       command: 'keyAnalyse',
       isHere: desk.page === 'board' && !game.isOpen,
       go: () => desk.analyse(),
     },
     {
       icon: 'learn',
-      label: 'Learn',
+      label: t('Learn'),
       command: 'keyLearn',
       isHere: ['learn', 'course', 'train'].includes(desk.page),
       go: () => desk.go('learn'),
     },
     {
       icon: 'open',
-      label: 'Games',
+      label: t('Games'),
       command: 'keyGames',
       isHere: desk.page === 'games',
       go: () => desk.go('games'),
@@ -65,21 +66,21 @@
   const others = $derived<Place[]>([
     {
       icon: 'person',
-      label: 'Accounts',
+      label: t('Accounts'),
       command: 'keyAccounts',
       isHere: desk.page === 'accounts',
       go: () => desk.go('accounts'),
     },
     {
       icon: 'engine',
-      label: 'Engines',
+      label: t('Engines'),
       command: 'keyEngines',
       isHere: desk.page === 'engines',
       go: () => desk.go('engines'),
     },
     {
       icon: 'download',
-      label: 'Downloads',
+      label: t('Downloads'),
       command: 'keyDownloads',
       isHere: desk.page === 'downloads',
       task: tasks.downloads[0],
@@ -89,14 +90,14 @@
   const tools: Place[] = [
     {
       icon: 'search',
-      label: 'Search',
+      label: t('Search'),
       command: 'keySearch',
       isHere: false,
       go: () => (desk.dialog = 'search'),
     },
     {
       icon: 'settings',
-      label: 'Settings',
+      label: t('Settings'),
       command: 'keySettings',
       isHere: false,
       go: () => desk.openSettings(),
@@ -117,8 +118,8 @@
   </button>
 {/snippet}
 
-<nav aria-label="Main">
-  <img src={logo} alt="Bishop, Please" width="40" height="40" />
+<nav aria-label={t('Main')}>
+  <img src={logo} alt={t('Bishop, Please')} width="40" height="40" />
   {#each places as place (place.label)}{@render item(place)}{/each}
   {#if !small.current}
     {#each others as place (place.label)}{@render item(place)}{/each}
@@ -143,7 +144,7 @@
     padding: 12px 6px;
     overflow-y: auto;
     background: var(--surface);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
   }
 
   img {
@@ -187,7 +188,7 @@
       width: auto;
       padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
-      border-right: 0;
+      border-inline-end: 0;
     }
 
     nav > button {

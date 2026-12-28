@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { locale, t } from '../language/language.svelte';
   import { startOfDay, streak } from '../train/plan';
   import { Lookup } from '../ui/lookup.svelte';
 
@@ -17,25 +18,39 @@
 
   const dayOf = (index: number) =>
     new Date(today.getFullYear(), today.getMonth(), today.getDate() - answer.length + 1 + index);
-  const letter = new Intl.DateTimeFormat('en', { weekday: 'narrow' });
-  const name = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric' });
+  const letter = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' });
+  const name = new Intl.DateTimeFormat(locale(), {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
 </script>
 
 <section aria-labelledby="progress">
-  <h2 id="progress">Last two weeks</h2>
+  <h2 id="progress">{t('Last two weeks')}</h2>
   <p>
-    {#if row > 1}<b>{row} days in a row.</b>{/if}
+    {#if row > 1}<b>{t('{n} days in a row.', { n: row })}</b>{/if}
     {#if total}
-      {right} of {total} right.
+      {t('{right} of {total} right.', { right, total })}
     {:else}
-      Nothing solved yet.
+      {t('Nothing solved yet.')}
     {/if}
   </p>
   <ol>
     {#each answer as { right, wrong }, index (index)}
-      <li title="{name.format(dayOf(index))}: {right} right, {wrong} wrong">
+      <li
+        title={t('{day}: {right} right, {wrong} wrong', {
+          day: name.format(dayOf(index)),
+          right,
+          wrong,
+        })}
+      >
         <span class="visually-hidden">
-          {name.format(dayOf(index))}: {right} right, {wrong} wrong
+          {t('{day}: {right} right, {wrong} wrong', {
+            day: name.format(dayOf(index)),
+            right,
+            wrong,
+          })}
         </span>
         <span class="bar" aria-hidden="true">
           <i class="wrong" style:height="{(wrong / most) * 100}%"></i>
@@ -49,8 +64,8 @@
   </ol>
   {#if total}
     <p class="legend muted" aria-hidden="true">
-      <span><i class="right"></i>Right</span>
-      <span><i class="wrong"></i>Wrong</span>
+      <span><i class="right"></i>{t('Right')}</span>
+      <span><i class="wrong"></i>{t('Wrong')}</span>
     </p>
   {/if}
 </section>

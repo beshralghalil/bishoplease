@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   /** `onmove` says whether the move was legal. */
   let { onmove }: { onmove: (text: string) => Promise<unknown> } = $props();
 
@@ -16,8 +17,8 @@
   <input
     type="text"
     id="typed-move"
-    aria-label="Type a move"
-    placeholder="Type a move (M)"
+    aria-label={t('Type a move')}
+    placeholder={t('Type a move (M)')}
     autocomplete="off"
     spellcheck="false"
     maxlength="10"

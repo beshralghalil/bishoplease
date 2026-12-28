@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from './language/language.svelte';
+  import Words from './ui/Words.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Color, Shape } from './api';
   import Board from './board/Board.svelte';
@@ -133,8 +135,8 @@
 <div class="desk">
   {#if replay.isOn && compact.current}
     <header>
-      <IconButton icon="back" label="Back to the game" onclick={() => replay.stop()} />
-      <h1>Your mistakes</h1>
+      <IconButton icon="back" label={t('Back to the game')} onclick={() => replay.stop()} />
+      <h1>{t('Your mistakes')}</h1>
     </header>
   {:else if !game.isOpen}<TopBar />{/if}
 
@@ -150,7 +152,7 @@
     >
       <div class="board parts">
         {@render player(top, shown.fen)}
-        <div class={['play', { side: isSideLine || demo.isOn }]}>
+        <div class={['play', { side: isSideLine || demo.isOn }]} dir="ltr">
           {#if hasEvalBar}<EvalBar score={study.scoreOf(node)} {chances} {orientation} />{/if}
           <Board
             node={shown}
@@ -167,12 +169,17 @@
         </div>
         {@render player(orientation, shown.fen)}
         {#if demo.isOn}
-          <div class="controls bar" role="group" aria-label={demo.title}>
-            <IconButton icon="back" label="Back" caption="Back" onclick={() => demo.step(-1)} />
+          <div class="controls bar" dir="ltr" role="group" aria-label={demo.title}>
+            <IconButton
+              icon="back"
+              label={t('Back')}
+              caption={t('Back')}
+              onclick={() => demo.step(-1)}
+            />
             <IconButton
               icon="forward"
-              label="Forward"
-              caption="Next"
+              label={t('Forward')}
+              caption={t('Next')}
               onclick={() => demo.step(1)}
             />
             <p class="line">
@@ -184,42 +191,42 @@
               {/each}
             </p>
             <button type="button" onclick={() => desk.addDemo()}>
-              <span class="on-phone"><Icon name="add" /></span>Add to the game
+              <span class="on-phone"><Icon name="add" /></span>{t('Add to the game')}
             </button>
-            <button type="button" class="primary" onclick={() => demo.stop()}>Done</button>
+            <button type="button" class="primary" onclick={() => demo.stop()}>{t('Done')}</button>
           </div>
         {:else}
-          <div class="controls bar">
+          <div class="controls bar" dir="ltr">
             {#if game.isOpen && compact.current}<GameMenu />{/if}
             {#if !replay.isOn}
               {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="first"
-                  caption="Start"
-                  label="Go to the start"
+                  caption={t('Start')}
+                  label={t('Go to the start')}
                   shortcut={showKey(values.keyStart)}
                   onclick={() => study.toStart()}
                 />
               {/if}
               <IconButton
                 icon="back"
-                label="Back"
-                caption="Back"
+                label={t('Back')}
+                caption={t('Back')}
                 shortcut={showKey(values.keyBack)}
                 onclick={() => study.back()}
               />
               <IconButton
                 icon="forward"
-                label="Forward"
-                caption="Next"
+                label={t('Forward')}
+                caption={t('Next')}
                 shortcut={showKey(values.keyForward)}
                 onclick={() => study.forward()}
               />
               {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="last"
-                  caption="End"
-                  label="Go to the end"
+                  caption={t('End')}
+                  label={t('Go to the end')}
                   shortcut={showKey(values.keyEnd)}
                   onclick={() => study.toEnd()}
                 />
@@ -229,8 +236,8 @@
             {#if !(compact.current && (game.isOpen || back != null))}
               <IconButton
                 icon="flip"
-                label="Turn the board"
-                caption="Turn"
+                label={t('Turn the board')}
+                caption={t('Turn')}
                 shortcut={showKey(values.keyFlip)}
                 onclick={() => (desk.isFlipped = !desk.isFlipped)}
               />
@@ -238,14 +245,14 @@
             {#if back != null}
               <button type="button" class="return" onclick={() => study.select(back)}>
                 <span class="on-phone"><Icon name="undo" /></span>
-                <span class="words">Side line. Back to the</span> <span>game</span>
+                <Words long={t('Side line. Back to the game')} short={t('Back to the game')} />
               </button>
             {/if}
             <TypedMove onmove={type} />
           </div>
         {/if}
         <div class="visually-hidden">
-          <p aria-live="polite">{shown.san ? speakSan(shown.san) : 'Start of the game'}</p>
+          <p aria-live="polite">{shown.san ? speakSan(shown.san) : t('Start of the game')}</p>
           <p>{speakPosition(shown.fen)}</p>
         </div>
       </div>
@@ -380,17 +387,17 @@
   }
 
   .controls > :global(form) {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .controls > button {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     white-space: nowrap;
   }
 
   .line {
     flex: 1;
-    margin-left: 6px;
+    margin-inline-start: 6px;
   }
 
   .now {

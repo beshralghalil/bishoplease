@@ -20,7 +20,7 @@
   {/each}
 {/snippet}
 
-<div>
+<div lang="en" dir="ltr">
   {#each blocks as block, index (index)}
     {#if block.kind === 'heading'}
       <h3>{block.text}</h3>
@@ -53,7 +53,7 @@
 
   .item {
     display: list-item;
-    margin-left: 1.2em;
+    margin-inline-start: 1.2em;
     list-style: disc;
   }
 

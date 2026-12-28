@@ -3,6 +3,7 @@
   import type { Opening } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { showFrom } from '../moves/notation';
   import { matches } from '../settings/definitions';
   import { settings } from '../settings/settings.svelte';
@@ -13,9 +14,9 @@
   const desk = getDesk();
   const FIRST = 12;
   const SIDES = [
-    { value: undefined, label: 'All' },
-    { value: false, label: 'For White' },
-    { value: true, label: 'For Black' },
+    { value: undefined, label: t('All') },
+    { value: false, label: t('For White') },
+    { value: true, label: t('For Black') },
   ];
 
   let query = $state('');
@@ -45,25 +46,29 @@
 </script>
 
 <section aria-labelledby="learn-opening" style:max-width="1180px">
-  <h2 id="learn-opening">Learn an opening</h2>
+  <h2 id="learn-opening">{t('Learn an opening')}</h2>
   {#if book.task}
     <div class="book"><TaskBar task={book.task} isTitled /></div>
   {:else if !book.isInstalled}
     <div class="book panel">
-      <p><b>Get the opening book.</b> {BOOK_ABOUT} It works offline after that.</p>
+      <p>
+        <b>{t('Get the opening book.')}</b>
+        {t(BOOK_ABOUT)}
+        {t('It works offline after that.')}
+      </p>
       <button type="button" class="primary" onclick={() => book.install()}>
-        Get the book (6 MB)
+        {t('Get the book (6 MB)')}
       </button>
     </div>
   {/if}
   <div class="row">
     <input
       type="search"
-      aria-label="Search openings"
-      placeholder="London, King’s Indian, Najdorf…"
+      aria-label={t('Search openings')}
+      placeholder={t('London, King’s Indian, Najdorf…')}
       bind:value={query}
     />
-    <div class="row" role="group" aria-label="Side">
+    <div class="row" role="group" aria-label={t('Side')}>
       {#each SIDES as { value, label } (label)}
         <button type="button" aria-pressed={isBlack === value} onclick={() => (isBlack = value)}>
           {label}
@@ -85,27 +90,25 @@
             <span class="about">
               <b>{opening.name}</b>
               <span class="muted">
-                {showFrom(opening.moves, 0, settings.values.notation === 'symbols')}
+                <bdi>{showFrom(opening.moves, 0, settings.values.notation === 'symbols')}</bdi>
               </span>
               <small class="muted">
                 {#if variation}
-                  Has the {variation}
+                  {t('Has: {variation}', { variation })}
                 {:else}
-                  {opening.variations.length === 1
-                    ? '1 variation'
-                    : `${opening.variations.length} variations`}
+                  {t('{n} variations', { n: opening.variations.length })}
                 {/if}
               </small>
             </span>
           </button>
         </li>
       {:else}
-        <li class="muted">No opening has this name.</li>
+        <li class="muted">{t('No opening has this name.')}</li>
       {/each}
     </ul>
     {#if shown.length < found.length}
       <button type="button" class="more" onclick={() => (isWhole = true)}>
-        Show all {found.length}
+        {t('Show all {n}', { n: found.length })}
       </button>
     {/if}
   {/if}
@@ -151,7 +154,7 @@
     width: 100%;
     height: 100%;
     padding: 10px;
-    text-align: left;
+    text-align: start;
   }
 
   .board {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { people } from '../people/people.svelte';
   import PeopleModel from '../people/PeopleModel.svelte';
   import { relevant } from '../settings/definitions';
@@ -20,13 +21,15 @@
   );
 </script>
 
-<Dialog title="Play a bot" {onclose}>
+<Dialog title={t('Play a bot')} {onclose}>
   <div>
     {#each definitions as definition (definition.key)}<SettingField {definition} />{/each}
   </div>
   {#if isElo && !hasRatings}
-    <p role="alert">This engine cannot play at a chosen rating. Pick another strength.</p>
+    <p role="alert">{t('This engine cannot play at a chosen rating. Pick another strength.')}</p>
   {/if}
   {#if isPerson}<PeopleModel />{/if}
-  <button type="button" class="primary" disabled={!isReady} onclick={onstart}>Start game</button>
+  <button type="button" class="primary" disabled={!isReady} onclick={onstart}>
+    {t('Start game')}
+  </button>
 </Dialog>

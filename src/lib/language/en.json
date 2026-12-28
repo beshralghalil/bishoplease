@@ -1,0 +1,171 @@
+{
+  "Added {n} moves.": {
+    "one": "Added {n} move.",
+    "other": "Added {n} moves."
+  },
+  "Added {n} new games.": {
+    "one": "Added {n} new game.",
+    "other": "Added {n} new games."
+  },
+  "Added {n} puzzles.": {
+    "one": "Added {n} puzzle.",
+    "other": "Added {n} puzzles."
+  },
+  "All {n} games are reviewed.": {
+    "one": "Your game is reviewed.",
+    "other": "All {n} games are reviewed."
+  },
+  "Deleted {n} moves.": {
+    "one": "Deleted {n} move.",
+    "other": "Deleted {n} moves."
+  },
+  "Done for today. You solved {n} things.": {
+    "one": "Done for today. You solved {n} thing.",
+    "other": "Done for today. You solved {n} things."
+  },
+  "Practise all {n}": {
+    "one": "Practise it",
+    "other": "Practise all {n}"
+  },
+  "Practise the {n} mistakes": {
+    "one": "Practise the mistake",
+    "other": "Practise the {n} mistakes"
+  },
+  "Remove {n} duplicates": {
+    "one": "Remove {n} duplicate",
+    "other": "Remove {n} duplicates"
+  },
+  "Remove {n} games": {
+    "one": "Remove {n} game",
+    "other": "Remove {n} games"
+  },
+  "Removed {n} games.": {
+    "one": "Removed {n} game.",
+    "other": "Removed {n} games."
+  },
+  "Start (button)": "Start",
+  "Takes about {n} minutes.": {
+    "one": "Takes about {n} minute.",
+    "other": "Takes about {n} minutes."
+  },
+  "Takes about {n} seconds.": {
+    "one": "Takes about {n} second.",
+    "other": "Takes about {n} seconds."
+  },
+  "The last {n} games of {name} as {side}: won, drawn, lost": {
+    "one": "The last game of {name} as {side}: won, drawn, lost",
+    "other": "The last {n} games of {name} as {side}: won, drawn, lost"
+  },
+  "The newest {n} games": {
+    "one": "The newest game",
+    "other": "The newest {n} games"
+  },
+  "The opening book is ready, with {n} pages.": {
+    "one": "The opening book is ready, with {n} page.",
+    "other": "The opening book is ready, with {n} pages."
+  },
+  "There are {n} answers so far.": {
+    "one": "There is {n} answer so far.",
+    "other": "There are {n} answers so far."
+  },
+  "Try the {n} failed ones again": {
+    "one": "Try the failed one again",
+    "other": "Try the {n} failed ones again"
+  },
+  "Try the {n} missed ones": {
+    "one": "Try the missed one",
+    "other": "Try the {n} missed ones"
+  },
+  "Unfold {name}, {n} more moves": {
+    "one": "Unfold {name}, {n} more move",
+    "other": "Unfold {name}, {n} more moves"
+  },
+  "Your last {n} results, the newest last": {
+    "one": "Your last result",
+    "other": "Your last {n} results, the newest last"
+  },
+  "Your weakest part: {n} mistakes in 100 moves": {
+    "one": "Your weakest part: {n} mistake in 100 moves",
+    "other": "Your weakest part: {n} mistakes in 100 moves"
+  },
+  "for Black, {n} moves": {
+    "one": "for Black, {n} move",
+    "other": "for Black, {n} moves"
+  },
+  "for White, {n} moves": {
+    "one": "for White, {n} move",
+    "other": "for White, {n} moves"
+  },
+  "{at} of {n} misses": {
+    "one": "{at} of {n} miss",
+    "other": "{at} of {n} misses"
+  },
+  "{change} in {n} games": {
+    "one": "{change} in {n} game",
+    "other": "{change} in {n} games"
+  },
+  "{moves} moves in {n} repertoires.": {
+    "one": "{moves} moves in {n} repertoire.",
+    "other": "{moves} moves in {n} repertoires."
+  },
+  "{n} games": {
+    "one": "{n} game",
+    "other": "{n} games"
+  },
+  "{n} games before": {
+    "one": "{n} game before",
+    "other": "{n} games before"
+  },
+  "{n} mistakes of yours": {
+    "one": "{n} mistake of yours",
+    "other": "{n} mistakes of yours"
+  },
+  "{n} months": {
+    "one": "{n} month",
+    "other": "{n} months"
+  },
+  "{n} openings": {
+    "one": "{n} opening",
+    "other": "{n} openings"
+  },
+  "{n} others hidden": {
+    "one": "{n} other hidden",
+    "other": "{n} others hidden"
+  },
+  "{n} pawns": {
+    "one": "a pawn",
+    "other": "{n} pawns"
+  },
+  "{n} pieces captured": {
+    "one": "{n} piece captured",
+    "other": "{n} pieces captured"
+  },
+  "{n} puzzles": {
+    "one": "{n} puzzle",
+    "other": "{n} puzzles"
+  },
+  "{n} puzzles come back in the daily training.": {
+    "one": "{n} puzzle comes back in the daily training.",
+    "other": "{n} puzzles come back in the daily training."
+  },
+  "{n} puzzles, ready to use offline.": {
+    "one": "{n} puzzle, ready to use offline.",
+    "other": "{n} puzzles, ready to use offline."
+  },
+  "{n} quiet moves": {
+    "one": "{n} quiet move",
+    "other": "{n} quiet moves"
+  },
+  "{n} times. {move} is better.": {
+    "one": "Once. {move} is better.",
+    "other": "{n} times. {move} is better."
+  },
+  "{n} variations": {
+    "one": "{n} variation",
+    "other": "{n} variations"
+  },
+  "{n} weeks": {
+    "one": "{n} week",
+    "other": "{n} weeks"
+  }
+}

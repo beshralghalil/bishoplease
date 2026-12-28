@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Say from '../language/Say.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { formatTime } from '../play/clock';
   import { settings } from '../settings/settings.svelte';
   import { Sprint, SPRINTS } from '../train/sprint.svelte';
@@ -61,16 +63,16 @@
 <div class="page">
   <header>
     <button type="button" class="leave" onclick={desk.leave}>
-      <span class="on-phone"><Icon name="close" /></span><span class="words">Stop</span>
+      <span class="on-phone"><Icon name="close" /></span><span class="words">{t('Stop')}</span>
     </button>
-    <h1>{SPRINTS[mode].name}</h1>
+    <h1>{t(SPRINTS[mode].name)}</h1>
   </header>
   <main
     class={['board-screen', { alone: mode === 'vision' }]}
     style:--board-size={settings.values.boardSize / 100}
   >
     {#if mode === 'coordinates'}
-      <div class="frame squares" role="group" aria-label="Board">
+      <div class="frame squares" dir="ltr" role="group" aria-label={t('Board')}>
         {#each squares as square (square)}
           <button
             type="button"
@@ -81,15 +83,17 @@
         {/each}
       </div>
     {/if}
-    <section class="panel parts" aria-label={SPRINTS[mode].name}>
+    <section class="panel parts" aria-label={t(SPRINTS[mode].name)}>
       <div class="ask">
         {#if run.isOver}
-          <h2>{run.score} right</h2>
+          <h2>{t('{score} right', { score: run.score })}</h2>
           <p aria-live="polite">
             {#if run.best !== undefined && run.score > run.best}
-              {run.best ? `A new record. Your best was ${run.best}.` : 'Your first score here.'}
+              {run.best
+                ? t('A new record. Your best was {best}.', { best: run.best })
+                : t('Your first score here.')}
             {:else if run.best}
-              Your best is {run.best}.
+              {t('Your best is {best}.', { best: run.best })}
             {/if}
           </p>
         {:else}
@@ -97,7 +101,9 @@
             <span class={{ short: (run.left ?? 0) < 10_000 }} role="timer">
               {formatTime(run.left ?? 0)}
             </span>
-            <span><b>{run.score}</b> right</span>
+            <span>
+              <Say text={'{score} right'}>{#snippet score()}<b>{run.score}</b>{/snippet}</Say>
+            </span>
           </p>
           <p class="target" aria-live="assertive">
             {mode === 'coordinates' ? target : question.text}
@@ -105,27 +111,33 @@
         {/if}
         {#if mode === 'vision'}
           <p class={['fact', { muted: last?.isRight }]}>
-            {last ? (last.isRight ? 'Right.' : `Wrong. ${last.fact}`) : ''}
+            {last
+              ? last.isRight
+                ? t('Right.')
+                : t('Wrong. {fact}', { fact: last.fact ?? '' })
+              : ''}
           </p>
         {/if}
       </div>
       <div class="actions">
         {#if run.isOver}
-          <button type="button" class="primary" onclick={again} {@attach focus}>Again</button>
+          <button type="button" class="primary" onclick={again} {@attach focus}>
+            {t('Again')}
+          </button>
           <button type="button" onclick={desk.leave}>
-            <span class="on-phone"><Icon name="back" /></span>Done
+            <span class="on-phone"><Icon name="back" /></span>{t('Done')}
           </button>
         {:else if mode === 'vision'}
-          <button type="button" class="answer" onclick={() => answer(false)}>No</button>
-          <button type="button" class="answer" onclick={() => answer(true)}>Yes</button>
+          <button type="button" class="answer" onclick={() => answer(false)}>{t('No')}</button>
+          <button type="button" class="answer" onclick={() => answer(true)}>{t('Yes')}</button>
         {/if}
       </div>
       {#if mode === 'coordinates'}
         <div class="controls">
           <IconButton
             icon="flip"
-            label="Turn the board"
-            caption="Turn"
+            label={t('Turn the board')}
+            caption={t('Turn')}
             onclick={() => (isFlipped = !isFlipped)}
           />
         </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showNumber, t } from '../language/language.svelte';
   import type { Definition, Key } from './definitions';
   import Field from './Field.svelte';
   import KeyField from './KeyField.svelte';
@@ -19,8 +20,8 @@
 
 <Field
   {id}
-  label={definition.label}
-  help={definition.help}
+  label={t(definition.label)}
+  help={definition.help && t(definition.help)}
   stacked={definition.kind === 'choice' && !!definition.preview}
   onreset={settings.isChanged(key) ? () => settings.reset([key]) : undefined}
 >
@@ -44,11 +45,11 @@
   {:else if definition.kind === 'choice'}
     <select {id} aria-describedby={described} bind:value={() => value, set}>
       {#each definition.options as option (option.value)}
-        <option value={option.value}>{option.label}</option>
+        <option value={option.value}>{t(option.label)}</option>
       {/each}
     </select>
   {:else if definition.kind === 'range'}
-    <output for={id} class="numbers">{value}{definition.unit}</output>
+    <output for={id} class="numbers">{showNumber(Number(value))}{t(definition.unit)}</output>
     <input
       {id}
       type="range"
@@ -59,11 +60,11 @@
       bind:value={() => value, set}
     />
   {:else if definition.kind === 'shortcut'}
-    <KeyField {id} name={key} label={definition.label} value={String(value)} onchange={set} />
+    <KeyField {id} name={key} label={t(definition.label)} value={String(value)} onchange={set} />
   {:else if definition.kind === 'opponent'}
     <OpponentPicker {id} value={String(value)} onchange={set} />
   {:else if definition.kind === 'layout'}
-    <output {id} class="muted">{value ? 'Arranged by you' : 'Default'}</output>
+    <output {id} class="muted">{value ? t('Arranged by you') : t('Default')}</output>
   {:else}
     <input
       {id}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { t } from '../language/language.svelte';
   import { showSan } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -28,10 +29,19 @@
 </script>
 
 {#if found.answer}
+  {const finds = $derived({
+    rating: String(values.yourRating),
+    share: showShare(share(best)),
+    best: show(best),
+  })}
   <p>
-    Of players rated {values.yourRating}, <b class="numbers">{showShare(share(best))}</b> find
-    {show(best)}{#if played && played !== best}{' '}and
-      <b class="numbers">{showShare(share(played))}</b> play {show(played)}{/if}.
+    {played && played !== best
+      ? t('Of players rated {rating}, {share} find {best} and {other} play {played}.', {
+          ...finds,
+          other: showShare(share(played)),
+          played: show(played),
+        })
+      : t('Of players rated {rating}, {share} find {best}.', finds)}
   </p>
 {/if}
 

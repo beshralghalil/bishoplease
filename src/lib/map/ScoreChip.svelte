@@ -8,7 +8,9 @@
   const side = $derived(settings.values.branchColours ? betterSide(score) : 'even');
 </script>
 
-<span class={['chip', 'numbers', side]} title={describeScore(score)}>{formatScore(score)}</span>
+<span dir="ltr" class={['chip', 'numbers', side]} title={describeScore(score)}>
+  {formatScore(score)}
+</span>
 
 <style>
   .chip {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { notices } from '../ui/notices.svelte';
 
   /** `onadded`: several games were saved, so none of them was opened. */
@@ -18,7 +19,7 @@
     if (names.length === 1 && only) return desk.openSaved(only);
     if (names.length) {
       text = '';
-      notices.tell(`Added ${names.length} games.`);
+      notices.tell(t('Added {n} new games.', { n: names.length }));
       onadded();
     }
   }
@@ -39,17 +40,17 @@
 <form onsubmit={open}>
   <textarea
     rows="1"
-    aria-label="Link, PGN or FEN"
-    placeholder="Paste a Lichess or Chess.com link, a PGN or a FEN"
+    aria-label={t('Link, PGN or FEN')}
+    placeholder={t('Paste a Lichess or Chess.com link, a PGN or a FEN')}
     bind:value={text}
     onkeydown={openOnEnter}></textarea>
   <button type="submit" class="primary" disabled={isBusy || !text.trim()}>
-    {isBusy ? 'Opening…' : 'Open'}
+    {isBusy ? t('Opening…') : t('Open')}
   </button>
   <button type="button" disabled={isBusy} onclick={() => add(api.importFile)}>
-    Choose a PGN file
+    {t('Choose a PGN file')}
   </button>
-  <button type="button" onclick={desk.setUp}>Set up a position</button>
+  <button type="button" onclick={desk.setUp}>{t('Set up a position')}</button>
 </form>
 
 <style>

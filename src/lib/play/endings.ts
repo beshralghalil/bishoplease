@@ -1,4 +1,5 @@
 import type { Color, Ending } from '../api';
+import { t } from '../language/language.svelte';
 
 export type Winner = Color | 'draw';
 
@@ -14,8 +15,8 @@ export const RESULTS: Record<Winner, string> = { white: '1-0', black: '0-1', dra
 
 export function describeEnding(ending: Ending): string {
   const { winner, reason } = ENDINGS[ending];
-  if (winner === 'draw') return `Draw ${reason}`;
-  return `${winner === 'white' ? 'White' : 'Black'} wins ${reason}`;
+  if (winner === 'draw') return `${t('Draw')} ${t(reason)}`;
+  return `${t(winner === 'white' ? 'White wins' : 'Black wins')} ${t(reason)}`;
 }
 
 /** Who won and why, from what the game says and how it ended on the board. */
@@ -25,7 +26,7 @@ export function describeResult(
 ): string | undefined {
   const winner = (['white', 'black', 'draw'] as const).find((side) => RESULTS[side] === Result);
   if (!winner) return ending ? describeEnding(ending) : undefined;
-  const start = winner === 'draw' ? 'Draw' : `${winner === 'white' ? 'White' : 'Black'} wins`;
+  const start = { white: 'White wins', black: 'Black wins', draw: 'Draw' }[winner];
   const reason = (): string => {
     // Chess.com writes a sentence: `Ann won by resignation`.
     const told = /\b(?:won|drawn) ((?:by|on) .+?)\.?$/.exec(Termination ?? '')?.[1];
@@ -41,5 +42,5 @@ export function describeResult(
     }
     return '';
   };
-  return `${start} ${reason()}`.trim();
+  return `${t(start)} ${t(reason())}`.trim();
 }

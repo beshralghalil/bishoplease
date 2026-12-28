@@ -43,12 +43,21 @@
 </script>
 
 <script lang="ts">
+  const TURNS: IconName[] = ['back', 'forward', 'right', 'undo', 'redo', 'skip'];
+
   let { name }: { name: IconName } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" class={{ turns: TURNS.includes(name) }}>
+  <path d={ICONS[name]} />
+</svg>
 
 <style>
+  /* Arrows point the way you read. What stays left to right, such as a board, has its own `dir`. */
+  .turns:dir(rtl) {
+    scale: -1 1;
+  }
+
   svg {
     display: block;
     flex: none;

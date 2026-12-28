@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Rules, Source, Speed } from '../api';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
   import Field from '../settings/Field.svelte';
   import { settings } from '../settings/settings.svelte';
   import { SPEEDS } from './rules';
@@ -48,19 +49,19 @@
   const focus = (select: HTMLSelectElement) => select.focus();
 </script>
 
-<form aria-label="Rules for {account.name}" onsubmit={save}>
-  <Field id="{id}-keep" label="Games to keep">
+<form aria-label={t('Rules for {name}', { name: account.name })} onsubmit={save}>
+  <Field id="{id}-keep" label={t('Games to keep')}>
     <select id="{id}-keep" bind:value={kind} {@attach focus}>
       <option value="general">
-        {settings.values.syncFirst.toLocaleString()} to start, then all new ones
+        {t('{n} to start, then all new ones', { n: settings.values.syncFirst })}
       </option>
-      <option value="newest">Only the newest</option>
-      <option value="since">Since a day</option>
-      <option value="all">All games</option>
+      <option value="newest">{t('Only the newest')}</option>
+      <option value="since">{t('Since a day')}</option>
+      <option value="all">{t('All games')}</option>
     </select>
   </Field>
   {#if kind === 'newest'}
-    <Field id="{id}-count" label="How many">
+    <Field id="{id}-count" label={t('How many')}>
       <input
         id="{id}-count"
         type="number"
@@ -72,35 +73,37 @@
       />
     </Field>
   {:else if kind === 'since'}
-    <Field id="{id}-day" label="First day">
+    <Field id="{id}-day" label={t('First day')}>
       <input id="{id}-day" type="date" max={today} required bind:value={day} />
     </Field>
   {/if}
   <fieldset>
-    <legend>Speeds</legend>
+    <legend>{t('Speeds')}</legend>
     {#each Object.entries(SPEEDS) as [speed, name] (speed)}
       <label><input type="checkbox" value={speed} bind:group={chosen} />{name}</label>
     {/each}
   </fieldset>
-  <Field id="{id}-rated" label="Only rated games">
+  <Field id="{id}-rated" label={t('Only rated games')}>
     <input id="{id}-rated" type="checkbox" role="switch" bind:checked={isRatedOnly} />
   </Field>
-  <Field id="{id}-often" label="Get new games">
+  <Field id="{id}-often" label={t('Get new games')}>
     <select id="{id}-often" bind:value={often}>
-      <option value="general">As in the settings</option>
-      <option value="never">Only when I ask</option>
-      <option value="start">When the app opens</option>
-      <option value="10">Every 10 minutes</option>
-      <option value="60">Every hour</option>
+      <option value="general">{t('As in the settings')}</option>
+      <option value="never">{t('Only when I ask')}</option>
+      <option value="start">{t('When the app opens')}</option>
+      <option value="10">{t('Every 10 minutes')}</option>
+      <option value="60">{t('Every hour')}</option>
     </select>
   </Field>
-  <Field id="{id}-review" label="Review its games in the background">
+  <Field id="{id}-review" label={t('Review its games in the background')}>
     <input id="{id}-review" type="checkbox" role="switch" bind:checked={isReviewed} />
   </Field>
-  <p class="muted">Other games are hidden, not deleted. They come back when you change this.</p>
+  <p class="muted">
+    {t('Other games are hidden, not deleted. They come back when you change this.')}
+  </p>
   <div class="actions">
-    <button type="submit" class="primary" disabled={isBusy || !chosen.length}>Save</button>
-    <button type="button" onclick={ondone}>Cancel</button>
+    <button type="submit" class="primary" disabled={isBusy || !chosen.length}>{t('Save')}</button>
+    <button type="button" onclick={ondone}>{t('Cancel')}</button>
   </div>
 </form>
 
@@ -120,7 +123,7 @@
   }
 
   legend {
-    float: left;
+    float: inline-start;
     width: 100%;
   }
 

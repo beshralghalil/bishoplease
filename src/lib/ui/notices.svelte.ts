@@ -1,3 +1,4 @@
+import { translateError } from '../language/language.svelte';
 export interface Notice {
   text: string;
   isError: boolean;
@@ -18,7 +19,8 @@ class Notices {
 
   /** Errors stay until dismissed. */
   fail(error: unknown) {
-    this.#show({ text: error instanceof Error ? error.message : String(error), isError: true });
+    const text = translateError(error instanceof Error ? error.message : String(error));
+    this.#show({ text, isError: true });
   }
 
   /** Runs something and reports what went wrong. */

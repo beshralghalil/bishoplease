@@ -82,4 +82,5 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Turn a picture or screenshot into a position
 - [ ] Turn a photo of a scoresheet into a game
 - [ ] First public release for Linux, Windows and macOS
+- [x] Arabic, and a setting for the language
 - [ ] More languages

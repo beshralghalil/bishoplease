@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { t } from '../language/language.svelte';
   import { notices } from '../ui/notices.svelte';
   import { link } from './link.svelte';
 
@@ -14,18 +15,25 @@
   void link.refresh();
 </script>
 
-<p>The same games, accounts, reviews and training on both. Encrypted, and only in your network.</p>
+<p>
+  {t(
+    'The same games, accounts, reviews and training on both. Encrypted, and only in your network.',
+  )}
+</p>
 {#if code}
-  <p>On your phone, open Settings, then Computer, and type this code.</p>
-  <p class="code"><b>{code}</b></p>
-  {#if address}<p class="muted">The address of this computer is {address}.</p>{/if}
+  <p>{t('On your phone, open Settings, then Computer, and type this code.')}</p>
+  <p dir="ltr" class="code"><b>{code}</b></p>
+  {#if address}<p class="muted">
+      {t('The address of this computer is {address}.', { address })}
+    </p>{/if}
   <p class="muted">
-    If your phone finds nothing, the firewall of this computer has to let port 17877 in. Whoever
-    knows the code can read and change your games, so keep it to yourself.
+    {t(
+      'If your phone finds nothing, the firewall of this computer has to let port 17877 in. Whoever knows the code can read and change your games, so keep it to yourself.',
+    )}
   </p>
-  <button type="button" onclick={() => allow(false)}>Disconnect all phones</button>
+  <button type="button" onclick={() => allow(false)}>{t('Disconnect all phones')}</button>
 {:else if link.state}
-  <button type="button" class="primary" onclick={() => allow(true)}>Connect a phone</button>
+  <button type="button" class="primary" onclick={() => allow(true)}>{t('Connect a phone')}</button>
 {/if}
 
 <style>

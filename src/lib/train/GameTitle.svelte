@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { showDay } from '../games/found';
+  import { showDay, showName } from '../games/found';
+  import { t } from '../language/language.svelte';
   import { readTitle } from './slips';
 
   /** Such as `Ann vs Bob, 2026-12-24`. */
@@ -7,7 +8,9 @@
   const { white, black, played } = $derived(readTitle(title));
 </script>
 
-<b>{white}</b> vs <b>{black}</b>{#if played}, <span>{showDay(played)}</span>{/if}
+<b><bdi>{showName(white)}</bdi></b>
+{t('vs')} <b><bdi>{showName(black)}</bdi></b>{#if played}{t(',')}
+  <span>{showDay(played)}</span>{/if}
 
 <style>
   span {

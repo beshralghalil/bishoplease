@@ -1,4 +1,5 @@
 import type { Day, Exercise, ExerciseKind, Plan } from '../api';
+import { showList, t } from '../language/language.svelte';
 import type { Values } from '../settings/definitions';
 
 const LEVELS = { easier: -300, normal: 0, harder: 300 };
@@ -33,17 +34,17 @@ export function planFor(values: Values, now: Date): Plan {
 /** What the board shows when it is your turn for the first time. */
 export const firstFen = ({ fen, steps, from }: Exercise) => steps[from - 1]?.fen ?? fen;
 
-const NAMES: Record<Exclude<ExerciseKind, 'master' | 'endgame'>, [string, string]> = {
-  opening: ['opening', 'openings'],
-  mistake: ['mistake of yours', 'mistakes of yours'],
-  puzzle: ['puzzle', 'puzzles'],
+const NAMES: Record<Exclude<ExerciseKind, 'master' | 'endgame'>, string> = {
+  opening: '{n} openings',
+  mistake: '{n} mistakes of yours',
+  puzzle: '{n} puzzles',
 };
 
 /** `3 openings and 1 puzzle`. */
 export function describe(exercises: Exercise[]): string {
   const parts = (['opening', 'mistake', 'puzzle'] as const).flatMap((kind) => {
     const count = exercises.filter((exercise) => exercise.kind === kind).length;
-    return count ? `${count} ${NAMES[kind][count === 1 ? 0 : 1]}` : [];
+    return count ? t(NAMES[kind], { n: count }) : [];
   });
-  return new Intl.ListFormat('en').format(parts);
+  return showList(parts);
 }

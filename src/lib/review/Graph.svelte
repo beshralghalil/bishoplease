@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { isKey, type Reviewed } from './judge';
 
   interface Props {
@@ -33,7 +34,13 @@
 
 <!-- Every move is also in the move list, which works by keyboard. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="graph" role="img" aria-label="White's winning chances through the game" onclick={pick}>
+<div
+  class="graph"
+  dir="ltr"
+  role="img"
+  aria-label={t("White's winning chances through the game")}
+  onclick={pick}
+>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">
     <path d={area} />
     <line x1="0" x2="100" y1="50" y2="50" />

@@ -1,3 +1,4 @@
+import { isolate, t } from '../language/language.svelte';
 const shortcut = <const K extends string>(key: K, label: string, value: string) =>
   ({ key, area: 'Shortcuts', label, kind: 'shortcut', value }) as const;
 
@@ -63,8 +64,16 @@ export function readKey({ key, ctrlKey, metaKey, altKey, shiftKey }: Press): str
     .join('+');
 }
 
+const ARROWS: Record<string, string> = {
+  Left: 'Left arrow',
+  Right: 'Right arrow',
+  Up: 'Up arrow',
+  Down: 'Down arrow',
+};
+
 /** `ArrowLeft` becomes `Left arrow`. */
-export const showKey = (keys: string) => keys.replace(/Arrow(\w+)/, '$1 arrow');
+export const showKey = (keys: string) =>
+  keys && isolate(keys.replace(/Arrow(\w+)/, (all, way: string) => t(ARROWS[way] ?? all)));
 
 /** Keys that text boxes need for themselves. */
 export const isEditingKey = (keys: string) =>

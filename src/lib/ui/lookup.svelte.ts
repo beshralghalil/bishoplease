@@ -1,3 +1,4 @@
+import { translateError } from '../language/language.svelte';
 /** Asks again whenever the question changes, and keeps only the newest answer. */
 export class Lookup<Question, Answer> {
   answer = $state.raw<Answer>();
@@ -24,7 +25,7 @@ export class Lookup<Question, Answer> {
           const answer = await ask(asked);
           if (isNewest) this.answer = answer;
         } catch (error) {
-          if (isNewest) [this.answer, this.problem] = [undefined, String(error)];
+          if (isNewest) [this.answer, this.problem] = [undefined, translateError(String(error))];
         }
         if (isNewest) this.isBusy = false;
       }, delay);

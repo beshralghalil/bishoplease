@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showNumber, t } from '../language/language.svelte';
   import { small } from '../ui/device';
   import * as api from '../api';
   import type { SavedGame, Scope, Source } from '../api';
@@ -70,12 +71,14 @@
   const id = $props.id();
   let isOpening = $state(false);
   const name = $derived.by(() => {
-    if (place.kind === 'saved') return place.folder ?? 'All saved games';
+    if (place.kind === 'saved') return place.folder ?? t('All saved games');
     const { source, scope } = place;
     if (source) return source.name;
     if (typeof scope === 'object')
       return collection.people.find(({ id }) => id === scope.person)?.name ?? '';
-    return { all: 'All games', accounts: 'All accounts', databases: 'All databases' }[scope];
+    return { all: t('All games'), accounts: t('All accounts'), databases: t('All databases') }[
+      scope
+    ];
   });
 
   function pick(chosen: typeof place) {
@@ -97,14 +100,16 @@
           {source.name}
           {#if source.kind !== 'database'}<small>{SITES[source.kind]}</small>{/if}
         </span>
-        <span class="muted numbers">{source.games.toLocaleString()}</span>
+        <span class="muted numbers">{showNumber(source.games)}</span>
       </button>
       {#if removing === source.id}
-        <button type="button" class="danger" onclick={() => removeSource(source.id)}>Remove</button>
+        <button type="button" class="danger" onclick={() => removeSource(source.id)}>
+          {t('Remove')}
+        </button>
       {:else}
         <IconButton
           icon="trash"
-          label="Remove {source.name} and its games"
+          label={t('Remove {name} and its games', { name: source.name })}
           onclick={() => (removing = source.id)}
         />
       {/if}
@@ -114,10 +119,10 @@
 
 <main class="page">
   <div class="top">
-    <h1>Games</h1>
+    <h1>{t('Games')}</h1>
     {#if small.current}
       <button type="button" aria-expanded={isOpening} onclick={() => (isOpening = !isOpening)}>
-        <Icon name="add" />Open a game
+        <Icon name="add" />{t('Open a game')}
       </button>
     {/if}
   </div>
@@ -133,10 +138,10 @@
     <nav
       {id}
       class="sheet"
-      aria-label="Where games come from"
+      aria-label={t('Where games come from')}
       popover={small.current ? 'auto' : null}
     >
-      <h2>Saved</h2>
+      <h2>{t('Saved')}</h2>
       <ul>
         <li>
           <button
@@ -145,7 +150,7 @@
             aria-pressed={isIn()}
             onclick={() => pick({ kind: 'saved' })}
           >
-            All saved games <span class="muted numbers">{games.length}</span>
+            {t('All saved games')} <span class="muted numbers">{games.length}</span>
           </button>
         </li>
         {#each folders as folder (folder)}
@@ -169,26 +174,26 @@
           <input
             type="text"
             name="title"
-            aria-label="Name of the new folder"
+            aria-label={t('Name of the new folder')}
             maxlength="60"
             required
             onkeydown={(event) => event.key === 'Escape' && (isAddingFolder = false)}
             {@attach focus}
           />
-          <button type="submit" class="primary">Add</button>
+          <button type="submit" class="primary">{t('Add')}</button>
         </form>
       {:else}
         <button type="button" class="link" onclick={() => (isAddingFolder = true)}>
-          New folder
+          {t('New folder')}
         </button>
       {/if}
 
       <h2>
-        Accounts
+        {t('Accounts')}
         {#if collection.accounts.length}
           <IconButton
             icon="sync"
-            label="Get new games"
+            label={t('Get new games')}
             disabled={collection.syncing !== undefined}
             onclick={() => collection.sync()}
           />
@@ -198,18 +203,18 @@
       {#each collection.problems as problem (problem)}<p class="problem">{problem}</p>{/each}
       <ul>{@render sourceList(collection.accounts, 'accounts')}</ul>
       <button type="button" class="link" onclick={() => desk.go('accounts')}>
-        {collection.accounts.length ? 'Manage accounts' : 'Link an account'}
+        {collection.accounts.length ? t('Manage accounts') : t('Link an account')}
       </button>
 
-      <h2>Databases</h2>
+      <h2>{t('Databases')}</h2>
       <ul>{@render sourceList(collection.databases, 'databases')}</ul>
       {#if collection.adding}<TaskBar task={collection.adding} isTitled />{/if}
       <button type="button" class="link" onclick={() => desk.download('databases')}>
-        Add a database
+        {t('Add a database')}
       </button>
     </nav>
 
-    <section class="panel" aria-label="Games">
+    <section class="panel" aria-label={t('Games')}>
       {#if place.kind === 'saved'}
         <SavedGames
           {games}
@@ -242,7 +247,7 @@
     align-items: center;
     justify-content: space-between;
     min-height: 48px;
-    text-align: left;
+    text-align: start;
   }
 
   .layout {
@@ -293,7 +298,7 @@
     min-width: 0;
     padding: 6px 10px;
     overflow-wrap: anywhere;
-    text-align: left;
+    text-align: start;
   }
 
   .place .numbers {
@@ -307,7 +312,7 @@
 
   .link {
     align-self: flex-start;
-    margin-left: 10px;
+    margin-inline-start: 10px;
   }
 
   p {

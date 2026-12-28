@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { tasks, type Task } from './tasks.svelte';
 
   /** `isTitled`: nothing next to it says what it is. */
@@ -10,20 +11,20 @@
   <progress value={task.done} aria-label={task.title}></progress>
   <span class="muted numbers">
     {#if task.isStopping}
-      Stopping…
+      {t('Stopping…')}
     {:else}
       {[task.done === undefined ? '' : `${Math.floor(task.done * 100)}%`, task.detail]
         .filter(Boolean)
-        .join(', ') || 'Starting…'}
+        .join(', ') || t('Starting…')}
     {/if}
   </span>
   <button
     type="button"
-    aria-label="Cancel: {task.title}"
+    aria-label={t('Cancel: {title}', { title: task.title })}
     disabled={task.isStopping}
     onclick={() => tasks.stop(task.id)}
   >
-    Cancel
+    {t('Cancel')}
   </button>
 </div>
 
@@ -43,7 +44,7 @@
   span {
     min-width: 3rem;
     font-size: 0.875rem;
-    text-align: right;
+    text-align: end;
     white-space: nowrap;
   }
 

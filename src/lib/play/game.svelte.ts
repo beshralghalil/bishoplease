@@ -1,6 +1,7 @@
 import * as api from '../api';
 import type { Color, Edit, InstalledEngine, Strength } from '../api';
 import { play } from '../board/sound';
+import { t } from '../language/language.svelte';
 import { lineThrough } from '../map/lines';
 import { turnOf } from '../moves/notation';
 import type { Values } from '../settings/definitions';
@@ -146,9 +147,9 @@ export class BotGame {
     this.#clock?.start(this.you, performance.now());
   }
 
-  resign = () => this.#finish(other(this.you), 'You resigned', 'by resignation');
+  resign = () => this.#finish(other(this.you), t('You resigned'), 'by resignation');
 
-  agreeDraw = () => this.#finish('draw', 'Draw');
+  agreeDraw = () => this.#finish('draw', t('Draw'));
 
   /** Ends the game if it is still going, and frees the board. */
   leave() {
@@ -176,7 +177,7 @@ export class BotGame {
       await this.#study.select(this.#tip, false);
       await this.#move({ kind: 'play', node: this.#tip, moves: [uci] });
     } else {
-      await this.#finish('draw', 'The bot could not move');
+      await this.#finish('draw', t('The bot could not move'));
     }
   }
 
@@ -190,7 +191,7 @@ export class BotGame {
     if (!ending) return true;
     const { winner, reason } = ENDINGS[ending];
     const result = winner === 'draw' ? 'Draw' : winner === this.you ? 'You won' : 'You lost';
-    await this.#finish(winner, `${result} ${reason}`);
+    await this.#finish(winner, `${t(result)} ${t(reason)}`);
     return false;
   }
 
@@ -233,7 +234,7 @@ export class BotGame {
       return;
     }
     void play(flagged === this.you ? 'lose' : 'win');
-    const text = flagged === this.you ? 'You ran out of time' : 'The bot ran out of time';
+    const text = flagged === this.you ? t('You ran out of time') : t('The bot ran out of time');
     void this.#finish(other(flagged), text, 'on time');
   }
 }

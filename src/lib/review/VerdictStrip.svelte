@@ -1,6 +1,8 @@
 <script lang="ts">
+  import Say from '../language/Say.svelte';
   import type { MoveNode } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber } from '../moves/notation';
   import San from '../moves/San.svelte';
@@ -33,22 +35,28 @@
       <h3>
         <Badge {label} isSilent />
         <span style:color="var(--{label})" aria-live="polite">
-          {number}{color === 'white' ? '.' : '…'}
-          <San san={node.san} {color} />
-          {SENTENCES[label]}
+          <bdi dir="ltr">
+            {number}{color === 'white' ? '.' : '…'}
+            <San san={node.san} {color} />
+          </bdi>
+          {t(SENTENCES[label])}
         </span>
         {#if score}<ScoreChip {score} />{/if}
       </h3>
-      <p title="The engine looked {depth} moves ahead">
+      <p title={t('The engine looked {depth} moves ahead', { depth })}>
         {#if label === 'book' && node.opening}{node.opening}.{/if}
         {#if drop >= 1}
-          Winning chances went from <b class="numbers">{Math.round(before)}%</b> to
-          <b class="numbers">{Math.round(after)}%</b>.
+          {t('Winning chances went from {before} to {after}.', {
+            before: `${Math.round(before)}%`,
+            after: `${Math.round(after)}%`,
+          })}
         {/if}
         {#if best && best !== node.san}
-          <b><San san={best} {color} /></b> was {drop < 1 ? 'about as good' : 'better'}.
+          <Say text={drop < 1 ? '{move} was about as good.' : '{move} was better.'}>
+            {#snippet move()}<b><San san={best} {color} /></b>{/snippet}
+          </Say>
         {:else if best && label !== 'book'}
-          The engine would play this too.
+          {t('The engine would play this too.')}
         {/if}
       </p>
       {#if from && had && has && label !== 'book'}
@@ -59,16 +67,16 @@
       <div class="actions">
         {#if isBlunt(label)}
           <button type="button" title={showKey(values.keyWhy)} onclick={() => desk.showWhy()}>
-            Show why
+            {t('Show why')}
           </button>
         {/if}
         {#if best && best !== node.san}
           <button type="button" title={showKey(values.keyBest)} onclick={() => desk.showBest()}>
-            Show best
+            {t('Show best')}
           </button>
         {/if}
         {#if reviewed && isBlunt(label)}
-          <button type="button" onclick={() => desk.retry([reviewed], color)}>Retry</button>
+          <button type="button" onclick={() => desk.retry([reviewed], color)}>{t('Retry')}</button>
         {/if}
         {#if review.isComplete}
           <button
@@ -78,7 +86,7 @@
             disabled={!desk.nextMoment}
             onclick={() => desk.toNextMoment()}
           >
-            Next key move
+            {t('Next key move')}
           </button>
         {/if}
       </div>
@@ -86,7 +94,9 @@
   {/key}
 {:else}
   <p class="empty muted">
-    {node.parent === null ? 'Step to a move to see how good it was.' : 'Looking at this move…'}
+    {node.parent === null
+      ? t('Step to a move to see how good it was.')
+      : t('Looking at this move…')}
   </p>
 {/if}
 
@@ -132,7 +142,7 @@
   }
 
   .actions .primary {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   p,

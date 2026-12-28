@@ -8,7 +8,7 @@
   const place = (index: number) => (orientation === 'white' ? index : 7 - index) * 12.5;
 </script>
 
-<div class="board squares" aria-hidden="true">
+<div class="board squares" dir="ltr" aria-hidden="true">
   {#each pieces as { letter, file, row } (`${file}${row}`)}
     <i
       style:left="{place(file)}%"

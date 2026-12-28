@@ -3,6 +3,7 @@
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { describe, firstFen, planFor } from './plan';
@@ -36,32 +37,45 @@
       </button>
     {/if}
     <div class="text">
-      <h2 id="today">Today’s training</h2>
+      <h2 id="today">{t('Today’s training')}</h2>
       {#if today.problem}
         <p role="alert">{today.problem}</p>
       {:else if first}
         <p>
-          {describe(exercises)}{done ? ` left. You have done ${done}.` : '.'}
+          {done
+            ? t('{what} left. You have done {n}.', { what: describe(exercises), n: done })
+            : t('{what}.', { what: describe(exercises) })}
         </p>
         {#if done}
-          <progress max={done + exercises.length} value={done} aria-label="Done today"></progress>
+          <progress max={done + exercises.length} value={done} aria-label={t('Done today')}
+          ></progress>
         {/if}
         <div>
           <button type="button" class="primary" onclick={() => desk.train()}>
-            {done ? 'Go on' : 'Start'}
+            {done ? t('Go on') : t('Start (button)')}
           </button>
           <button type="button" onclick={() => desk.openSettings('Training')}>
-            Change the plan
+            {t('Change the plan')}
           </button>
         </div>
       {:else if done}
-        <p>Done for today. You solved {done} {done === 1 ? 'thing' : 'things'}.</p>
+        <p>
+          {t('Done for today. You solved {n} things.', { n: done })}
+        </p>
       {:else if today.answer}
-        <p>It is built from your openings, your mistakes and puzzles. Add at least one of them.</p>
+        <p>
+          {t(
+            'It is built from your openings, your mistakes and puzzles. Add at least one of them.',
+          )}
+        </p>
         <div>
-          <button type="button" onclick={() => desk.learn('puzzles')}>Get puzzles</button>
-          <button type="button" onclick={() => desk.learn('openings')}>Build a repertoire</button>
-          <button type="button" onclick={() => desk.learn('mistakes')}>Find my mistakes</button>
+          <button type="button" onclick={() => desk.learn('puzzles')}>{t('Get puzzles')}</button>
+          <button type="button" onclick={() => desk.learn('openings')}>
+            {t('Build a repertoire')}
+          </button>
+          <button type="button" onclick={() => desk.learn('mistakes')}>
+            {t('Find my mistakes')}
+          </button>
         </div>
       {/if}
     </div>

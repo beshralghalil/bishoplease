@@ -2,6 +2,7 @@
   import * as api from '../api';
   import type { SavedGame } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { locale, t } from '../language/language.svelte';
   import { matches } from '../settings/definitions';
   import IconButton from '../ui/IconButton.svelte';
   import { notices } from '../ui/notices.svelte';
@@ -30,7 +31,7 @@
   const found = $derived(
     inFolder.filter(({ name, white, black, date }) => matches(query, name, white, black, date)),
   );
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+  const day = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' });
 
   const titleOf = ({ name, folder }: SavedGame) => (folder ? name.slice(folder.length + 1) : name);
 
@@ -54,9 +55,14 @@
 </script>
 
 <header>
-  <input type="search" placeholder="Search" aria-label="Search saved games" bind:value={query} />
+  <input
+    type="search"
+    placeholder={t('Search')}
+    aria-label={t('Search saved games')}
+    bind:value={query}
+  />
   {#if folder !== undefined && !inFolder.length}
-    <button type="button" onclick={() => ondeletefolder(folder)}>Delete this folder</button>
+    <button type="button" onclick={() => ondeletefolder(folder)}>{t('Delete this folder')}</button>
   {/if}
 </header>
 <ul>
@@ -70,35 +76,37 @@
         aria-current={study.name === name}
         onclick={() => desk.openSaved(name)}
       >
-        <span class="name">{title}</span>
+        <span class="name" dir="auto">{title}</span>
         {#if folder === undefined && game.folder}<span class="muted">{game.folder}</span>{/if}
         {#if result && result !== '*'}<span class="numbers">{result}</span>{/if}
         <span class="muted date">{day.format(modified * 1000)}</span>
       </button>
       {#if asking?.name === name && asking.what === 'delete'}
-        <button type="button" class="danger" onclick={() => remove(name)}>Delete for good</button>
-        <button type="button" onclick={() => (asking = undefined)}>Keep</button>
+        <button type="button" class="danger" onclick={() => remove(name)}>
+          {t('Delete for good')}
+        </button>
+        <button type="button" onclick={() => (asking = undefined)}>{t('Keep')}</button>
       {:else if asking?.name === name}
         <select
-          aria-label="Move {title} to"
+          aria-label={t('Move {title} to', { title })}
           value={game.folder}
           onchange={(event) => move(name, event.currentTarget.value)}
         >
-          <option value="">No folder</option>
+          <option value="">{t('No folder')}</option>
           {#each folders as folder (folder)}<option value={folder}>{folder}</option>{/each}
         </select>
-        <button type="button" onclick={() => (asking = undefined)}>Cancel</button>
+        <button type="button" onclick={() => (asking = undefined)}>{t('Cancel')}</button>
       {:else}
         {#if folders.length}
           <IconButton
             icon="open"
-            label="Move {title} to a folder"
+            label={t('Move {title} to a folder', { title })}
             onclick={() => (asking = { name, what: 'move' })}
           />
         {/if}
         <IconButton
           icon="trash"
-          label="Delete {title}"
+          label={t('Delete {title}', { title })}
           onclick={() => (asking = { name, what: 'delete' })}
         />
       {/if}
@@ -106,11 +114,11 @@
   {:else}
     <li class="empty muted">
       {#if inFolder.length}
-        No game matches your search.
+        {t('No game matches your search.')}
       {:else if folder === undefined}
-        Games you analyse or play are saved here by themselves.
+        {t('Games you analyse or play are saved here by themselves.')}
       {:else}
-        This folder is empty. Move a game here from the list of all games.
+        {t('This folder is empty. Move a game here from the list of all games.')}
       {/if}
     </li>
   {/each}
@@ -151,7 +159,7 @@
     flex: 1;
     gap: 12px;
     min-width: 0;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }
@@ -175,7 +183,7 @@
   }
 
   .date {
-    margin-left: auto;
+    margin-inline-start: auto;
     white-space: nowrap;
   }
 

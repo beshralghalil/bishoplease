@@ -717,6 +717,14 @@ export const DEFINITIONS = [
   },
   { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
   {
+    key: 'language',
+    area: 'General',
+    label: 'Language',
+    kind: 'choice',
+    value: 'auto',
+    options: [option('auto', 'Same as system'), option('en', 'English'), option('ar', 'العربية')],
+  },
+  {
     key: 'updates',
     area: 'General',
     label: 'Look for new versions',

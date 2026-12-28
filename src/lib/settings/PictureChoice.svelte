@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import type { Preview } from './definitions';
   import { settings } from './settings.svelte';
   import { boardColors, pieceUrl } from './theme';
@@ -50,7 +51,7 @@
           <span class="lines"><i></i><i></i><i></i></span>
         </span>
       {/if}
-      {option.label}
+      {t(option.label)}
     </label>
   {/each}
 </div>

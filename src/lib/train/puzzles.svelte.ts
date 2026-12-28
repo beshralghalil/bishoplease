@@ -1,4 +1,5 @@
 import * as api from '../api';
+import { t } from '../language/language.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks } from '../ui/tasks.svelte';
 
@@ -10,10 +11,10 @@ class Puzzles {
 
   async install() {
     const count = await notices.attempt(() =>
-      tasks.run('puzzles', 'Lichess puzzles', api.installPuzzles),
+      tasks.run('puzzles', t('Lichess puzzles'), api.installPuzzles),
     );
     this.version += 1;
-    if (count) notices.tell(`Added ${count.toLocaleString()} puzzles.`);
+    if (count) notices.tell(t('Added {n} puzzles.', { n: count }));
   }
 }
 

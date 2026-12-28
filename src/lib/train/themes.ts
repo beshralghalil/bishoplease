@@ -1,3 +1,4 @@
+import { t } from '../language/language.svelte';
 /** The names are the ones Lichess uses. Rust knows the same list. */
 export const THEMES: { group: string; themes: Record<string, string> }[] = [
   {
@@ -78,5 +79,9 @@ export const THEMES: { group: string; themes: Record<string, string> }[] = [
 
 const NAMES = new Map(THEMES.flatMap(({ themes }) => Object.entries(themes)));
 
-/** Themes without a name here say little, such as `mate`. */
-export const themeNames = (themes: string[]) => themes.flatMap((theme) => NAMES.get(theme) ?? []);
+/** Translated. Themes without a name here say little, such as `mate`. */
+export const themeNames = (themes: string[]) =>
+  themes.flatMap((theme) => {
+    const name = NAMES.get(theme);
+    return name ? t(name) : [];
+  });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isRightToLeft, t } from '../language/language.svelte';
   import type { Snippet } from 'svelte';
   import type { IconName } from '../ui/Icon.svelte';
   import Tabs from '../ui/Tabs.svelte';
@@ -102,8 +103,8 @@
     const group = Number(target.dataset.group);
     const { left, top, width, height } = target.getBoundingClientRect();
     const [across, down] = [(x - left) / width, (y - top) / height];
-    const box = (l: number, t: number, w: number, h: number) =>
-      `left:${left + l * width}px;top:${top + t * height}px;width:${w * width}px;height:${h * height}px`;
+    const box = (x: number, y: number, w: number, h: number) =>
+      `left:${left + x * width}px;top:${top + y * height}px;width:${w * width}px;height:${h * height}px`;
     if (y - top > 32) {
       if (across < 0.2) return { to: { kind: 'column', index: column }, box: box(0, 0, 0.3, 1) };
       if (across > 0.8) {
@@ -131,7 +132,8 @@
     first.size / (first.size + second.size);
 </script>
 
-<div class="dock" bind:this={dock}>
+<!-- Where panels are and go is counted from the left, in every language. -->
+<div class="dock" dir="ltr" bind:this={dock}>
   {#each columns as { column, size, groups }, index (column)}
     {const before = $derived(columns[index - 1])}
     {#if before}
@@ -158,13 +160,19 @@
               )}
           />
         {/if}
-        <div class="group panel" data-column={column} data-group={group} style:flex-grow={size}>
+        <div
+          class="group panel"
+          dir={isRightToLeft() ? 'rtl' : 'ltr'}
+          data-column={column}
+          data-group={group}
+          style:flex-grow={size}
+        >
           <Tabs
-            label="Panels"
+            label={t('Panels')}
             isCompact
-            tabs={visible.map((id) => ({ id, label: PANELS[id], icon: ICONS[id] }))}
+            tabs={visible.map((id) => ({ id, label: t(PANELS[id]), icon: ICONS[id] }))}
             controls="panel-{front}"
-            hint={onchange && 'Drag to move this panel, or press Alt and an arrow key'}
+            hint={onchange && t('Drag to move this panel, or press Alt and an arrow key')}
             ongrab={onchange && grab}
             onkey={onchange && nudge}
             bind:value={() => front, onshow}
@@ -181,7 +189,7 @@
 {#if dragged}
   {#if dragged.box}<div class="target" style={dragged.box}></div>{/if}
   <div class="ghost" style:left="{dragged.x}px" style:top="{dragged.y}px">
-    {PANELS[dragged.id]}
+    {t(PANELS[dragged.id])}
   </div>
 {/if}
 

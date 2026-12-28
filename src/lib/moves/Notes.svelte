@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MoveNode } from '../api';
+  import { t } from '../language/language.svelte';
   import type { Study } from '../study.svelte';
   import { MOVE_SYMBOLS, POSITION_SYMBOLS, symbolText, toggleSymbol } from './notation';
 
@@ -35,11 +36,11 @@
   }
 </script>
 
-<section class="panel" aria-label="Notes on this move">
+<section class="panel" aria-label={t('Notes on this move')}>
   <textarea
     rows="2"
-    aria-label="Comment"
-    placeholder="Write what you think about this move"
+    aria-label={t('Comment')}
+    placeholder={t('Write what you think about this move')}
     oninput={write}
     onblur={flush}
     {@attach show}></textarea>
@@ -49,8 +50,8 @@
         <button
           type="button"
           class="quiet"
-          title={label}
-          aria-label={label}
+          title={t(label)}
+          aria-label={t(label)}
           aria-pressed={node.symbols.includes(code)}
           disabled={index === 0 && node.parent === null}
           onclick={() => study.annotate(node.id, { symbols: toggleSymbol(node.symbols, code) })}
@@ -60,7 +61,7 @@
       {/each}
     </div>
   {/each}
-  <p class="muted">Drag with the right mouse button to draw arrows on the board.</p>
+  <p class="muted">{t('Drag with the right mouse button to draw arrows on the board.')}</p>
 </section>
 
 <style>

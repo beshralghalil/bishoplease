@@ -1,4 +1,5 @@
 import type { Color } from '../api';
+import { t } from '../language/language.svelte';
 
 const FIGURINES: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
 const NAMES: Record<string, string> = {
@@ -117,19 +118,19 @@ export function showFrom(moves: string[], start: number, figurines: boolean): st
 
 /** `Nxf7+` becomes `knight takes f7, check`. */
 export function speakSan(san: string): string {
-  if (san.startsWith('O-O-O')) return `castles queenside${speakEnd(san)}`;
-  if (san.startsWith('O-O')) return `castles kingside${speakEnd(san)}`;
+  if (san.startsWith('O-O-O')) return t('castles queenside') + speakEnd(san);
+  if (san.startsWith('O-O')) return t('castles kingside') + speakEnd(san);
   const parts = /^([KQRBN]?)([a-h]?[1-8]?)(x?)([a-h][1-8])(?:=([QRBN]))?/.exec(san);
   if (!parts) return san;
   const [, piece, from, takes, to, promotion] = parts;
-  const words = [NAMES[piece || 'P'], from, takes ? 'takes' : '', to];
-  if (promotion) words.push('becomes', NAMES[promotion]);
+  const words = [t(NAMES[piece || 'P']!), from, takes ? t('takes') : '', to];
+  if (promotion) words.push(t('becomes'), t(NAMES[promotion]!));
   return words.filter(Boolean).join(' ') + speakEnd(san);
 }
 
 function speakEnd(san: string): string {
-  if (san.endsWith('#')) return ', checkmate';
-  return san.endsWith('+') ? ', check' : '';
+  if (san.endsWith('#')) return t(', checkmate');
+  return san.endsWith('+') ? t(', check') : '';
 }
 
 export interface Piece {
@@ -152,6 +153,15 @@ export function readPieces(fen: string): Piece[] {
   return pieces;
 }
 
+const SEVERAL: Record<string, string> = {
+  ...NAMES,
+  Q: 'queens',
+  R: 'rooks',
+  B: 'bishops',
+  N: 'knights',
+  P: 'pawns',
+};
+
 /** Where every piece stands, for people who cannot see the board. */
 export function speakPosition(fen: string): string {
   const pieces = readPieces(fen);
@@ -161,13 +171,13 @@ export function speakPosition(fen: string): string {
         .filter(({ letter }) => isOurs(letter) && letter.toUpperCase() === kind)
         .map(({ file, row }) => `${'abcdefgh'[file]}${8 - row}`);
       if (!squares.length) return [];
-      return `${NAMES[kind]}${squares.length > 1 ? 's' : ''} ${squares.join(' ')}`;
+      return `${t((squares.length > 1 ? SEVERAL : NAMES)[kind]!)} ${squares.join(' ')}`;
     });
     return `${name}: ${places.join(', ')}.`;
   };
   return [
-    side('White', (letter) => letter < 'a'),
-    side('Black', (letter) => letter >= 'a'),
-    turnOf(fen) === 'white' ? 'White to move.' : 'Black to move.',
+    side(t('White'), (letter) => letter < 'a'),
+    side(t('Black'), (letter) => letter >= 'a'),
+    `${t(turnOf(fen) === 'white' ? 'White to move' : 'Black to move')}.`,
   ].join(' ');
 }

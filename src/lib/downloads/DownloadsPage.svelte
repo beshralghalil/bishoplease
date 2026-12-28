@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import { getDesk, type DownloadsTab } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { book, BOOK_ABOUT } from '../learn/book.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -12,53 +13,63 @@
 
   const desk = getDesk();
   const TABS: { id: DownloadsTab; label: string }[] = [
-    { id: 'databases', label: 'Databases' },
-    { id: 'openings', label: 'Openings' },
-    { id: 'puzzles', label: 'Puzzles' },
+    { id: 'databases', label: t('Databases') },
+    { id: 'openings', label: t('Openings') },
+    { id: 'puzzles', label: t('Puzzles') },
   ];
   const totals = new Lookup(() => puzzles.version, api.trainingTotals);
   const count = $derived(totals.answer?.puzzles ?? 0);
 </script>
 
 <main class="page">
-  <h1>Downloads</h1>
+  <h1>{t('Downloads')}</h1>
   {#if tasks.downloads.length}
-    <section class="panel running" aria-label="Running now">
+    <section class="panel running" aria-label={t('Running now')}>
       {#each tasks.downloads as task (task.id)}<TaskBar {task} isTitled />{/each}
     </section>
   {/if}
   <div class="tabs">
-    <Tabs label="Kind" tabs={TABS} controls="downloads" bind:value={desk.downloadsTab} />
+    <Tabs label={t('Kind')} tabs={TABS} controls="downloads" bind:value={desk.downloadsTab} />
   </div>
   <div class="content" id="downloads" role="tabpanel" aria-labelledby="tab-{desk.downloadsTab}">
     {#if desk.downloadsTab === 'databases'}
       <Databases />
     {:else if desk.downloadsTab === 'openings'}
       <ul>
-        <Row title="Opening book" about="{BOOK_ABOUT} About 6 MB." task={book.task}>
+        <Row
+          title={t('Opening book')}
+          about={`${t(BOOK_ABOUT)} ${t('About 6 MB.')}`}
+          task={book.task}
+        >
           {#if book.isInstalled}
-            <b class="on">Installed</b>
-            <button type="button" onclick={() => book.install()}>Get the newest</button>
-            <button type="button" onclick={() => desk.learn('openings')}>Learn openings</button>
+            <b class="on">{t('Installed')}</b>
+            <button type="button" onclick={() => book.install()}>{t('Get the newest')}</button>
+            <button type="button" onclick={() => desk.learn('openings')}>
+              {t('Learn openings')}
+            </button>
           {:else}
-            <button type="button" class="primary" onclick={() => book.install()}>Get</button>
+            <button type="button" class="primary" onclick={() => book.install()}>{t('Get')}</button>
           {/if}
         </Row>
       </ul>
     {:else}
       <ul>
         <Row
-          title="Lichess puzzles"
+          title={t('Lichess puzzles')}
           about={count
-            ? `${count.toLocaleString()} puzzles, ready to use offline.`
-            : '300,000 puzzles from real games, sorted by theme and rating (CC0). 30 MB.'}
+            ? t('{n} puzzles, ready to use offline.', { n: count })
+            : t('300,000 puzzles from real games, sorted by theme and rating (CC0). 30 MB.')}
           task={puzzles.task}
         >
           {#if count}
-            <b class="on">Installed</b>
-            <button type="button" onclick={() => desk.learn('puzzles')}>Solve puzzles</button>
+            <b class="on">{t('Installed')}</b>
+            <button type="button" onclick={() => desk.learn('puzzles')}>
+              {t('Solve puzzles')}
+            </button>
           {:else if totals.answer}
-            <button type="button" class="primary" onclick={() => puzzles.install()}>Get</button>
+            <button type="button" class="primary" onclick={() => puzzles.install()}>
+              {t('Get')}
+            </button>
           {/if}
         </Row>
       </ul>

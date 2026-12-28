@@ -1,10 +1,12 @@
 <script lang="ts">
+  import Say from '../language/Say.svelte';
   import * as api from '../api';
   import NoAccount from '../accounts/NoAccount.svelte';
   import { SPEEDS } from '../accounts/rules';
   import type { Rate, Speed } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { LEFT, PHASES, REASONS, SPENT } from './spots';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
@@ -71,7 +73,7 @@
 {#if !hasAccount}
   {#if collection.isLoaded}
     <section>
-      <p>Link your account, and the engine looks for the mistakes in your games.</p>
+      <p>{t('Link your account, and the engine looks for the mistakes in your games.')}</p>
       <NoAccount />
     </section>
   {/if}
@@ -80,36 +82,37 @@
 {:else if found.answer}
   {const { games, waiting, accuracy, phases, reasons, openings, repeated } = $derived(found.answer)}
   <section>
-    <h2>Find them in all your games</h2>
+    <h2>{t('Find them in all your games')}</h2>
     {#if reviewer.current}
       {const { title, left, done } = $derived(reviewer.current)}
       <p>
-        Looking at <GameTitle {title} />. {left.toLocaleString()} to go. You can do something else.
+        <Say text={'Looking at {game}. {n} to go. You can do something else.'} n={left}>
+          {#snippet game()}<GameTitle {title} />{/snippet}
+        </Say>
       </p>
-      <progress value={done} aria-label="This game"></progress>
+      <progress value={done} aria-label={t('This game')}></progress>
     {:else if waiting}
       <p>
-        {games ? `${games.toLocaleString()} reviewed, ` : ''}{waiting.toLocaleString()}
-        to go. Runs in the background.
+        {games
+          ? t('{games} reviewed, {waiting} to go. Runs in the background.', { games, waiting })
+          : t('{waiting} to go. Runs in the background.', { waiting })}
       </p>
     {:else}
       <p>
-        {games ? `All ${games.toLocaleString()} games are reviewed.` : 'No games to review yet.'}
+        {games ? t('All {n} games are reviewed.', { n: games }) : t('No games to review yet.')}
       </p>
     {/if}
     <div class="row">
       {#if reviewer.isOn}
-        <button type="button" onclick={() => reviewer.stop()}>Pause</button>
+        <button type="button" onclick={() => reviewer.stop()}>{t('Pause')}</button>
       {:else if waiting}
         <button type="button" class="primary" onclick={() => reviewer.start()}>
-          {games ? 'Go on' : 'Start'}
+          {games ? t('Go on') : t('Start (button)')}
         </button>
       {/if}
       {#if totals.answer?.mistakes}
         <button type="button" onclick={() => desk.practise('mistake')}>
-          Practise {totals.answer.mistakes === 1
-            ? 'the mistake'
-            : `the ${totals.answer.mistakes.toLocaleString()} mistakes`}
+          {t('Practise the {n} mistakes', { n: totals.answer.mistakes })}
         </button>
       {/if}
     </div>
@@ -117,34 +120,35 @@
 
   {#if games}
     <section>
-      <h2>What they have in common</h2>
+      <h2>{t('What they have in common')}</h2>
       {#if accuracy !== null}
-        <p>Your average accuracy is {Math.round(accuracy)}%.</p>
+        <p>{t('Your average accuracy is {accuracy}.', { accuracy: `${Math.round(accuracy)}%` })}</p>
       {/if}
       <div class="tables">
         {@render rates(
-          'Part of the game',
+          t('Part of the game'),
           phases.filter(({ of }) => of),
-          ({ name }) => PHASES[name] ?? name,
+          ({ name }) => t(PHASES[name] ?? name),
           100,
-          'Mistakes in 100 moves',
+          t('Mistakes in 100 moves'),
         )}
         {#if reasons.length}
           {@render rates(
-            'What went wrong',
+            t('What went wrong'),
             reasons,
-            ({ name }) => REASONS[name] ?? name,
+            ({ name }) => t(REASONS[name] ?? name),
             100,
-            '% of mistakes',
+            t('% of mistakes'),
           )}
         {/if}
         {#if openings.length}
           {@render rates(
-            'Opening',
+            t('Opening'),
             openings,
-            ({ name, you }) => `${name} as ${you === 'white' ? 'White' : 'Black'}`,
+            ({ name, you }) =>
+              t(you === 'white' ? '{opening} as White' : '{opening} as Black', { opening: name }),
             1,
-            'Mistakes per game',
+            t('Mistakes per game'),
           )}
         {/if}
       </div>
@@ -152,44 +156,44 @@
     {#if pace}
       <section>
         <header>
-          <h2>Mistakes and your clock</h2>
-          <select aria-label="Speed" bind:value={() => pace.speed, (value) => (speed = value)}>
+          <h2>{t('Mistakes and your clock')}</h2>
+          <select aria-label={t('Speed')} bind:value={() => pace.speed, (value) => (speed = value)}>
             {#each found.answer.paces as { speed } (speed)}
-              <option value={speed}>{SPEEDS[speed]}</option>
+              <option value={speed}>{t(SPEEDS[speed])}</option>
             {/each}
           </select>
         </header>
-        <p class="muted">Without the first ten moves.</p>
+        <p class="muted">{t('Without the first ten moves.')}</p>
         <div class="tables">
           {@render rates(
-            'Time for the move',
+            t('Time for the move'),
             pace.spent,
-            ({ name }) => SPENT[name] ?? name,
+            ({ name }) => t(SPENT[name] ?? name),
             100,
-            'Mistakes in 100 moves',
+            t('Mistakes in 100 moves'),
           )}
           {@render rates(
-            'Time left',
+            t('Time left'),
             pace.left,
-            ({ name }) => LEFT[name] ?? name,
+            ({ name }) => t(LEFT[name] ?? name),
             100,
-            'Mistakes in 100 moves',
+            t('Mistakes in 100 moves'),
           )}
         </div>
       </section>
     {/if}
     {#if repeated.length}
       <section>
-        <h2>Mistakes you made more than once</h2>
+        <h2>{t('Mistakes you made more than once')}</h2>
         <ul class="repeated">
           {#each repeated as { fen, san: played, best, times, game } (`${fen} ${played}`)}
             <li>
               <MiniBoard {fen} orientation={turnOf(fen)} />
               <span>
                 <b>{san(played)}</b>
-                {times} times. {san(best)} is better.
+                {t('{n} times. {move} is better.', { n: times, move: san(best) })}
               </span>
-              <button type="button" onclick={() => desk.openFound(game)}>Show a game</button>
+              <button type="button" onclick={() => desk.openFound(game)}>{t('Show a game')}</button>
             </li>
           {/each}
         </ul>
@@ -198,18 +202,18 @@
   {/if}
 
   <section>
-    <h2>Go through a game you lost</h2>
+    <h2>{t('Go through a game you lost')}</h2>
     {#if lost.answer?.games.length}
       <GameList games={lost.answer.games.slice(0, LOST)} onopen={({ id }) => desk.openFound(id)}>
         {#snippet actions({ id, you })}
           <button type="button" onclick={() => desk.learnFrom(id, you ?? 'white')}>
-            Replay mistakes
+            {t('Replay mistakes')}
           </button>
         {/snippet}
       </GameList>
     {:else}
       <p class="muted">
-        {collection.syncing ? 'Getting your games…' : 'No lost games. Well played.'}
+        {collection.syncing ? t('Getting your games…') : t('No lost games. Well played.')}
       </p>
     {/if}
   </section>
@@ -243,13 +247,14 @@
 
   th,
   td {
-    padding: 5px 0 5px 12px;
-    text-align: right;
+    padding-block: 5px;
+    padding-inline: 12px 0;
+    text-align: end;
   }
 
   th:first-child {
-    padding-left: 0;
-    text-align: left;
+    padding-inline-start: 0;
+    text-align: start;
   }
 
   thead th {
@@ -276,7 +281,8 @@
     display: block;
     height: 10px;
     background: var(--accent);
-    border-radius: 0 3px 3px 0;
+    border-start-end-radius: 3px;
+    border-end-end-radius: 3px;
   }
 
   .repeated {

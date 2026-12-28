@@ -40,6 +40,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/updates` | Looking for a new version, as often as the settings say | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
+| `src/lib/language` | Every translation, plurals, dates and numbers | Other logic |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
@@ -67,6 +68,12 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **A borrowed engine** gets the commands of the phone after a check in `crates/engine/src/lent.rs`. A phone may never set a file or a folder.
 
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
+
+**Every text** is written in English in the code and goes through `t()`, or `Say.svelte` when a part of it is not plain text. Write whole sentences with `{names}`, never glued pieces. A number called `n` picks the plural. Lists such as `definitions.ts` stay English and are translated where they are shown. So do names inside PGN files, opening names and the Wikibooks pages. Errors from Rust are translated by `translateError`, with `{0}` for each value. A new text needs its line in every JSON file, a missing one is shown in English.
+
+**A new language** is a JSON file and an entry in `LANGUAGES` (`language.svelte.ts`), and an option in `definitions.ts`.
+
+**Right to left**: use `margin-inline-start` and `text-align: start`, never left and right. Boards, moves and engine lines have `dir="ltr"`, names from outside have `dir="auto"` or a `<bdi>`.
 
 **Sounds** are plain WAV files in `src/assets/sounds`, read by `src/lib/board/sound.ts` itself, because the Linux web view has no decoder of its own. It also needs `gst-plugins-good` to be heard, so the packages ask for it.
 
