@@ -34,6 +34,9 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/downloads` | One page for everything that can be downloaded, except engines | Direct `invoke` calls |
 | `src/lib/engine` | The engine panel, and the page to add engines and change their settings | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
+| `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
+| `src/lib/editor` | Setting up a position | Chess rules |
+| `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
@@ -80,11 +83,15 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
-**A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use.
+**A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.
 
 **Account rules** (`crates/games/src/rules.rs`) say which games of an account count. The others are hidden, never deleted, so every query about your games must leave out `hidden`.
 
-**Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept.
+**Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept. Coordinates and the questions without a board are sprints without puzzles.
+
+**Endgame drills** are listed in `src/lib/learn/drills.ts` and played as a game against the engine. Check a new one with a tablebase. The game is not saved (`is_drill` in `workspace.rs`), only the result, as an exercise of `Kind::Endgame`.
+
+**The first start** (`src/lib/setup/Setup.svelte`) asks only for what is still missing.
 
 **Adding an engine to the installer** needs one entry in `crates/engine/src/catalog.rs`, with a checksum for each system. An engine that does not speak UCI gets its own module in `crates/engine` that produces the same `Update`s.
 
