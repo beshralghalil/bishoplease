@@ -47,6 +47,13 @@
     box-shadow: var(--shadow);
   }
 
+  /* Above the main menu. */
+  @media (max-width: 720px) {
+    .notice {
+      margin-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+  }
+
   .error {
     border-color: var(--danger);
   }

@@ -64,7 +64,8 @@ pub fn automatic(options: &[EngineOption]) -> Vec<(String, String)> {
     let wanted = [
         // Half the cores, so the computer stays usable.
         ("Threads", cores / 2),
-        ("Hash", (megabytes / 16).clamp(64, 2048)),
+        // Phones close apps that take too much.
+        ("Hash", (megabytes / 16).clamp(64, if cfg!(target_os = "android") { 128 } else { 2048 })),
         ("MultiPV", 3),
     ];
     options

@@ -11,7 +11,7 @@
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
   import Dock from './layout/Dock.svelte';
-  import { LAYOUTS, readLayout, writeLayout, type PanelId } from './layout/layout';
+  import { LAYOUTS, PHONE, readLayout, writeLayout, type PanelId } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
   import { speakPosition, speakSan } from './moves/notation';
@@ -24,6 +24,7 @@
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
+  import { isPhone, small } from './ui/device';
   import IconButton from './ui/IconButton.svelte';
 
   const desk = getDesk();
@@ -49,7 +50,9 @@
   const layoutKey = $derived(
     isSimple ? 'layoutSimple' : narrow.current ? 'layoutNarrow' : 'layoutPro',
   );
-  const layout = $derived(readLayout(values[layoutKey], LAYOUTS[layoutKey]));
+  const layout = $derived(
+    small.current ? PHONE : readLayout(values[layoutKey], LAYOUTS[layoutKey]),
+  );
 
   function isAvailable(panel: PanelId): boolean {
     if (panel === 'map' || panel === 'notes') return !isSimple;
@@ -65,8 +68,10 @@
     return game.isOpen ? game.movable : study.position?.turn;
   });
 
+  /** An engine in the background would only empty the battery. */
+  let isAway = $state(false);
   const isAnalysing = $derived.by(() => {
-    if (replay.isOn || review.progress) return false;
+    if (isAway || replay.isOn || review.progress) return false;
     return game.isPlaying ? values.botEvalBar : values.engineOn && !study.position?.ending;
   });
   const hasEvalBar = $derived(
@@ -118,6 +123,8 @@
   />
 {/snippet}
 
+<svelte:document onvisibilitychange={() => (isAway = isPhone && document.hidden)} />
+
 <div class="desk">
   {#if !game.isOpen}<TopBar />{/if}
 
@@ -125,6 +132,7 @@
     <main
       class={{ game: game.isOpen, roomy: isSimple }}
       style:--board-size={values.boardSize / 100}
+      style:--bar={hasEvalBar ? '30px' : '0px'}
     >
       <div class="board">
         {@render player(top, shown.fen)}
@@ -228,7 +236,9 @@
           {isAvailable}
           recent={desk.recent}
           onshow={desk.show}
-          onchange={(layout) => settings.set(layoutKey, writeLayout(layout))}
+          onchange={small.current
+            ? undefined
+            : (layout) => settings.set(layoutKey, writeLayout(layout))}
         >
           {#snippet panel(id)}
             {#if id === 'map'}
@@ -371,18 +381,52 @@
 
   @media (max-width: 720px) {
     main {
-      --board: round(down, (100vw - 90px) * var(--board-size), 8px);
+      --board: round(down, 100vw - 12px - var(--bar), 8px);
       display: flex;
       flex-direction: column;
+      gap: 4px;
+      padding: 0;
       overflow-y: auto;
     }
 
-    main > :global(*) {
+    .board {
       flex: none;
+      gap: 2px;
+      width: auto;
+      padding: 0 6px;
+    }
+
+    .play {
+      gap: 4px;
+      justify-content: center;
+      margin-inline: -4px;
+      padding: 2px;
+      border-width: 2px;
+      border-radius: 6px;
+    }
+
+    .wide {
+      flex: 1 0 240px;
+      padding: 0 6px 6px;
     }
 
     .controls {
       flex-wrap: wrap;
+      justify-content: space-around;
+    }
+  }
+
+  /* A phone on its side: only the board and the panels fit. */
+  @media (max-height: 500px) {
+    .desk > :global(header),
+    .board > :global(.strip) {
+      display: none;
+    }
+
+    main,
+    .game {
+      --rest: 80px;
+      padding-top: 8px;
     }
   }
 </style>

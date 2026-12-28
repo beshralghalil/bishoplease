@@ -190,10 +190,33 @@
     font-size: 1rem;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 720px) {
     .layout {
-      grid-template-columns: 1fr;
-      overflow-y: auto;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      height: 74dvh;
+    }
+
+    /* The areas become a row that scrolls sideways. */
+    nav {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    nav > * {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    nav input {
+      width: 9rem;
+      margin: 0;
+    }
+
+    nav .reset {
+      margin: 0;
     }
   }
 </style>

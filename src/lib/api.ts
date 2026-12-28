@@ -1,3 +1,4 @@
+import { exit, onBackButtonPress } from '@tauri-apps/api/app';
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 export type Color = 'white' | 'black';
@@ -730,3 +731,7 @@ export const saveSettings = (settings: unknown) => invoke<void>('save_settings',
 export const benchEnabled = () => invoke<boolean>('bench_enabled');
 export const openSample = (size: number) => invoke<GameView>('open_sample', { size });
 export const finishBench = (report: unknown) => invoke<void>('finish_bench', { report });
+
+/** The back button of a phone. The app decides what it does. */
+export const onBack = (handler: () => void) => onBackButtonPress(handler);
+export const leave = () => exit(0);

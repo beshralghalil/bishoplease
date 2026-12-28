@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { small } from '../ui/device';
   import * as api from '../api';
   import type { SavedGame, Source } from '../api';
   import { getDesk } from '../desk.svelte';
@@ -60,6 +61,14 @@
   const isIn = (folder?: string) => place.kind === 'saved' && place.folder === folder;
   const isFrom = (id: number) => place.kind === 'found' && place.source?.id === id;
   const focus = (input: HTMLInputElement) => input.focus();
+
+  let list: HTMLElement;
+
+  function pick(chosen: typeof place) {
+    place = chosen;
+    // On a phone the games are below the accounts.
+    if (small.current) list.scrollIntoView({ block: 'start' });
+  }
 </script>
 
 {#snippet sourceList(sources: Source[], scope: 'accounts' | 'databases')}
@@ -69,7 +78,7 @@
         type="button"
         class="quiet place"
         aria-pressed={isFrom(source.id)}
-        onclick={() => (place = { kind: 'found', source, scope })}
+        onclick={() => pick({ kind: 'found', source, scope })}
       >
         <span>
           {source.name}
@@ -103,7 +112,7 @@
             type="button"
             class="quiet place"
             aria-pressed={isIn()}
-            onclick={() => (place = { kind: 'saved' })}
+            onclick={() => pick({ kind: 'saved' })}
           >
             All saved games <span class="muted numbers">{games.length}</span>
           </button>
@@ -114,7 +123,7 @@
               type="button"
               class="quiet place"
               aria-pressed={isIn(folder)}
-              onclick={() => (place = { kind: 'saved', folder })}
+              onclick={() => pick({ kind: 'saved', folder })}
             >
               {folder}
               <span class="muted numbers">
@@ -169,7 +178,7 @@
       </button>
     </nav>
 
-    <section class="panel" aria-label="Games">
+    <section class="panel" aria-label="Games" bind:this={list}>
       {#if place.kind === 'saved'}
         <SavedGames
           {games}
@@ -271,12 +280,17 @@
 
   @media (max-width: 820px) {
     .layout {
-      grid-template-columns: 1fr;
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     nav,
     section {
       overflow: visible;
+    }
+
+    section {
+      min-height: 80dvh;
     }
   }
 </style>

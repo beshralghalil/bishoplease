@@ -105,4 +105,20 @@
   .day {
     flex: none;
   }
+
+  /* On a phone the names matter more than the day. */
+  @media (max-width: 720px) {
+    li > button:first-child {
+      gap: 8px;
+      padding-inline: 4px;
+    }
+
+    .outcome {
+      width: 2.75rem;
+    }
+
+    li:has(> :global(button + button)) .day {
+      display: none;
+    }
+  }
 </style>

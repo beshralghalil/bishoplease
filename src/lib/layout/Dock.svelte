@@ -19,7 +19,8 @@
     /** The ones shown last come first. Decides which tab of a group is in front. */
     recent: PanelId[];
     onshow: (panel: PanelId) => void;
-    onchange: (layout: Layout) => void;
+    /** Without it, the panels stay where they are. */
+    onchange?: (layout: Layout) => void;
     panel: Snippet<[PanelId]>;
   }
 
@@ -73,7 +74,7 @@
         const to = dragged?.to;
         end();
         if (!to) return;
-        onchange(movePanel(layout, id, to));
+        onchange?.(movePanel(layout, id, to));
         onshow(id);
       },
       { signal },
@@ -110,7 +111,7 @@
     if (!direction || !event.altKey) return;
     event.preventDefault();
     event.stopPropagation();
-    onchange(nudgePanel(layout, id, direction));
+    onchange?.(nudgePanel(layout, id, direction));
     onshow(id);
     requestAnimationFrame(() => document.getElementById(`tab-${id}`)?.focus());
   }
@@ -126,7 +127,7 @@
       <Resizer
         isBeside
         share={share(before, { size })}
-        onchange={(share) => onchange(resize(layout, before.column, column, share))}
+        onchange={(share) => onchange?.(resize(layout, before.column, column, share))}
       />
     {/if}
     <div class="column" style:flex-grow={size}>
@@ -137,7 +138,7 @@
             isBeside={false}
             share={share(above, { size })}
             onchange={(share) =>
-              onchange(
+              onchange?.(
                 layout.map((other, index) =>
                   index === column
                     ? { ...other, groups: resize(other.groups, above.group, group, share) }
@@ -152,9 +153,9 @@
             isCompact
             tabs={visible.map((id) => ({ id, label: PANELS[id] }))}
             controls="panel-{front}"
-            hint="Drag to move this panel, or press Alt and an arrow key"
-            ongrab={grab}
-            onkey={nudge}
+            hint={onchange && 'Drag to move this panel, or press Alt and an arrow key'}
+            ongrab={onchange && grab}
+            onkey={onchange && nudge}
             bind:value={() => front, onshow}
           />
           <div class="content" id="panel-{front}" role="tabpanel" aria-labelledby="tab-{front}">
@@ -235,13 +236,10 @@
   }
 
   @media (max-width: 720px) {
+    /* Below the board, and scrolling with it on a very small phone. */
     .dock {
-      flex-direction: column;
-    }
-
-    .group {
-      flex: none;
-      max-height: 480px;
+      flex: 1 0 240px;
+      padding: 0 6px 6px;
     }
   }
 </style>

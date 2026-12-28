@@ -69,14 +69,17 @@
   <div class="actions">
     <button
       type="button"
+      class="view"
       title={showKey(values.keyView)}
       onclick={() => settings.set('view', isSimple ? 'pro' : 'simple')}
     >
       {isSimple ? 'Pro view' : 'Simple view'}
     </button>
-    <button type="button" class="share" popovertarget={menu}><Icon name="share" />Export</button>
+    <button type="button" class="share" popovertarget={menu}>
+      <Icon name="share" /><span class="words">Export</span>
+    </button>
     <button type="button" title={showKey(values.keyNew)} onclick={() => desk.openNew()}>
-      <Icon name="add" />New
+      <Icon name="add" /><span class="words">New</span>
     </button>
   </div>
 </header>
@@ -141,6 +144,24 @@
   input.name:focus {
     background: var(--raised);
     border-color: var(--border);
+  }
+
+  @media (max-width: 720px) {
+    header {
+      flex-wrap: nowrap;
+      gap: 4px;
+      padding: 6px 8px 2px;
+    }
+
+    .name {
+      flex: 1;
+      min-width: 0;
+      padding-inline: 4px;
+    }
+
+    .view {
+      display: none !important;
+    }
   }
 
   .share {

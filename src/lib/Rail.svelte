@@ -3,6 +3,7 @@
   import { getDesk } from './desk.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey, type Command } from './settings/shortcuts';
+  import { small } from './ui/device';
   import { tasks, type Task } from './ui/tasks.svelte';
   import Icon, { type IconName } from './ui/Icon.svelte';
 
@@ -55,6 +56,9 @@
       isHere: desk.page === 'games',
       go: () => desk.go('games'),
     },
+  ]);
+  /** A phone has no room for these. */
+  const others = $derived<Place[]>([
     {
       icon: 'person',
       label: 'Accounts',
@@ -71,6 +75,25 @@
       go: () => desk.go('downloads'),
     },
   ]);
+  const tools: Place[] = [
+    {
+      icon: 'search',
+      label: 'Search',
+      command: 'keySearch',
+      isHere: false,
+      go: () => (desk.dialog = 'search'),
+    },
+    {
+      icon: 'settings',
+      label: 'Settings',
+      command: 'keySettings',
+      isHere: false,
+      go: () => desk.openSettings(),
+    },
+  ];
+
+  const id = $props.id();
+  const hideMenu = () => document.getElementById(id)?.hidePopover();
 </script>
 
 {#snippet item({ icon, label, command, isHere, task, go }: Place)}
@@ -89,22 +112,29 @@
 <nav aria-label="Main">
   <img src={logo} alt="Bishop, Please" width="40" height="40" />
   {#each places as place (place.label)}{@render item(place)}{/each}
-  <div class="last">
-    {@render item({
-      icon: 'search',
-      label: 'Search',
-      command: 'keySearch',
-      isHere: false,
-      go: () => (desk.dialog = 'search'),
-    })}
-    {@render item({
-      icon: 'settings',
-      label: 'Settings',
-      command: 'keySettings',
-      isHere: false,
-      go: () => desk.openSettings(),
-    })}
-  </div>
+  {#if small.current}
+    <button
+      type="button"
+      class="quiet"
+      popovertarget={id}
+      aria-current={others.some(({ isHere }) => isHere) ? 'page' : undefined}
+    >
+      <Icon name="more" />More
+      {#if tasks.downloads[0]}
+        <progress value={tasks.downloads[0].done} aria-label={tasks.downloads[0].title}></progress>
+      {/if}
+    </button>
+    <div {id} class="menu" popover>
+      {#each [...others, ...tools] as place (place.label)}
+        {@render item({ ...place, go: () => (hideMenu(), place.go()) })}
+      {/each}
+    </div>
+  {:else}
+    {#each others as place (place.label)}{@render item(place)}{/each}
+    <div class="last">
+      {#each tools as tool (tool.label)}{@render item(tool)}{/each}
+    </div>
+  {/if}
 </nav>
 
 <style>
@@ -164,22 +194,34 @@
       flex-direction: row;
       order: 1;
       width: auto;
-      padding: 4px;
+      padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       border-right: 0;
     }
 
     nav > button {
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
     }
 
     img {
       display: none;
     }
 
-    .last {
-      flex-direction: row;
+    .menu {
+      inset: auto 8px calc(72px + env(safe-area-inset-bottom)) auto;
       margin: 0;
+      padding: 8px;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .menu:popover-open {
+      display: grid;
+      grid-template-columns: repeat(2, 96px);
+      gap: 4px;
     }
   }
 </style>

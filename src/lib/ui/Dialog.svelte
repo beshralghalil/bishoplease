@@ -56,6 +56,17 @@
     padding: 20px;
   }
 
+  @media (max-width: 720px) {
+    dialog {
+      max-width: calc(100vw - 16px);
+      max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+
+    .content {
+      padding: 14px;
+    }
+  }
+
   header {
     display: flex;
     align-items: center;

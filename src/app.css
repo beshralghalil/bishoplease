@@ -223,6 +223,37 @@ progress:indeterminate {
   white-space: nowrap;
 }
 
+@media (max-width: 720px) {
+  .page {
+    gap: 16px;
+    padding: 16px 14px 20px;
+  }
+
+  /* The icon next to it says enough. */
+  .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 720.1px) {
+  .on-phone {
+    display: none;
+  }
+}
+
+/* Fingers need more room than a mouse. */
+@media (pointer: coarse) {
+  button.quiet {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -25,6 +25,13 @@
     onkey,
   }: Props = $props();
 
+  /** A long row scrolls sideways on a phone. */
+  $effect(() => {
+    document
+      .getElementById(`tab-${value}`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
   function change(event: KeyboardEvent) {
     onkey?.(event, value);
     if (event.defaultPrevented) return;
@@ -73,12 +80,15 @@
     display: flex;
     flex: none;
     padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
     border-bottom: 1px solid var(--border);
   }
 
   [role='tab'] {
-    flex: 1;
-    padding: 9px 4px 7px;
+    flex: 1 0 auto;
+    padding: 9px 10px 7px;
+    white-space: nowrap;
     color: var(--muted);
     background: none;
     border: 0;

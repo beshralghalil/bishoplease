@@ -21,6 +21,8 @@
   import SettingsDialog from './lib/settings/SettingsDialog.svelte';
   import { applyTheme } from './lib/settings/theme';
   import Setup from './lib/setup/Setup.svelte';
+  import { goBack } from './lib/ui/back';
+  import { isPhone } from './lib/ui/device';
   import { reviewer } from './lib/train/reviewer.svelte';
   import TrainPage from './lib/train/TrainPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
@@ -66,6 +68,7 @@
   });
 
   onMount(async () => {
+    if (isPhone) void notices.attempt(() => api.onBack(() => goBack(desk)));
     await settings.load();
     if (await api.benchEnabled()) {
       desk.go('board');
@@ -140,6 +143,8 @@
   .app {
     display: flex;
     height: 100%;
+    /* Phones draw under the clock and the camera. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
 
   @media (max-width: 720px) {

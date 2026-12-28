@@ -68,6 +68,16 @@ export const LAYOUTS = {
     },
   ],
 } satisfies Record<string, Layout>;
+
+/** All in one row of tabs. A phone has no room to arrange anything. */
+export const PHONE: Layout = [
+  {
+    size: 1,
+    groups: [
+      group(1, 'verdict', 'moves', 'engine', 'map', 'report', 'openings', 'repertoire', 'notes'),
+    ],
+  },
+];
 export type LayoutKey = keyof typeof LAYOUTS;
 
 export const writeLayout = (layout: Layout) =>

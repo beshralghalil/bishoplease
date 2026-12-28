@@ -30,4 +30,11 @@
     width: 10.5rem;
     padding-block: 5px;
   }
+
+  /* Nobody types moves on a phone. */
+  @media (max-width: 720px) {
+    form {
+      display: none;
+    }
+  }
 </style>

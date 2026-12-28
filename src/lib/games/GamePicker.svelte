@@ -61,7 +61,9 @@
 </script>
 
 <button type="button" class="open" popovertarget={menu} bind:this={button}>
-  Choose a game<Icon name="down" />
+  <span class="on-phone"><Icon name="open" /></span><span class="words">Choose a game</span><Icon
+    name="down"
+  />
 </button>
 <div
   id={menu}
