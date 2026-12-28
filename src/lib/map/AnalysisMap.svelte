@@ -36,6 +36,8 @@
   const ROWS = { tight: 28, normal: 34, wide: 42 };
   const LANE = 86;
   const NAMED_LANE = 190;
+  /** With room for the arrow that folds a line. */
+  const FOLDABLE_LANE = 104;
   const GUTTER = 38;
   /** From the left of a lane to the middle of its line. */
   const MIDDLE = 14;
@@ -63,14 +65,19 @@
   const scale = $derived(values.textSize / 100);
   const step = $derived(ROWS[values.mapSpacing] * scale);
   const { rows, lanes } = $derived(view.graph);
+  const isFoldable = (id: number) => view.isOpen(id) && view.count(id) > 1;
   /** Where each lane starts. Lanes with a named line need more room. */
   const lefts = $derived.by(() => {
-    const isNamed = new Set(
-      rows.flatMap(({ dots }) => dots.filter(({ node }) => node.name).map(({ lane }) => lane)),
-    );
+    const widths = Array.from({ length: lanes }, () => LANE);
+    for (const { node, lane, isBranch } of rows.flatMap(({ dots }) => dots)) {
+      if (node.name) widths[lane] = NAMED_LANE;
+      else if (isBranch && isFoldable(node.id)) {
+        widths[lane] = Math.max(widths[lane]!, FOLDABLE_LANE);
+      }
+    }
     const lefts = [GUTTER * scale];
     for (let lane = 0; lane < lanes; lane++) {
-      lefts.push(lefts[lane]! + (isNamed.has(lane) ? NAMED_LANE : LANE) * scale);
+      lefts.push(lefts[lane]! + widths[lane]! * scale);
     }
     return lefts;
   });
@@ -318,7 +325,7 @@
                   {/if}
                   {#if node.name}<strong title={node.name}>{node.name}</strong>{/if}
                 </button>
-                {#if isBranch && view.isOpen(node.id) && view.count(node.id) > 1 && !study.path.has(node.id)}
+                {#if isBranch && isFoldable(node.id) && !study.path.has(node.id)}
                   <button
                     type="button"
                     class="quiet close"
@@ -563,6 +570,7 @@
   }
 
   .close {
+    flex: none;
     padding: 1px;
     font-size: 0.75rem;
     color: var(--muted);
