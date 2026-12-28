@@ -62,7 +62,7 @@
       id: key,
       label,
       hint: `${area} setting`,
-      run: () => desk.openSettings(label),
+      run: () => (area === 'Engines' ? desk.go('engines') : desk.openSettings(label)),
     }));
     return [...actions, ...saved, ...options].slice(0, MOST);
   });

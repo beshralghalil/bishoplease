@@ -10,6 +10,7 @@
   import { Desk, setDesk } from './lib/desk.svelte';
   import { collection } from './lib/games/collection.svelte';
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
+  import EnginesPage from './lib/engine/EnginesPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
   import { book } from './lib/learn/book.svelte';
@@ -130,6 +131,8 @@
       <GamesPage />
     {:else if desk.page === 'accounts'}
       <AccountsPage />
+    {:else if desk.page === 'engines'}
+      <EnginesPage />
     {:else}
       <DownloadsPage />
     {/if}
@@ -143,7 +146,10 @@
     {analysis}
     {study}
     query={desk.settingsQuery}
-    onengines={() => desk.download('engines')}
+    onengines={() => {
+      close();
+      desk.go('engines');
+    }}
     onclose={close}
   />
 {:else if desk.dialog === 'setup'}

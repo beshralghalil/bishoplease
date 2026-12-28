@@ -16,7 +16,7 @@ mod store;
 mod sync;
 
 pub use cache::{Cache, Limits};
-pub use cloud::cloud;
+pub use cloud::{Cloud, cloud};
 pub use databases::{Collection, Offer, offers};
 pub use endgame::{Endgame, Verdict, endgame};
 pub use pace::Pace;

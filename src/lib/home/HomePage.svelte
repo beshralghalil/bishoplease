@@ -70,6 +70,7 @@
     {#if small.current}
       <IconButton icon="search" label="Search" onclick={() => (desk.dialog = 'search')} />
       <IconButton icon="person" label="Accounts" onclick={() => desk.go('accounts')} />
+      <IconButton icon="engine" label="Engines" onclick={() => desk.go('engines')} />
       <IconButton icon="download" label="Downloads" onclick={() => desk.go('downloads')} />
       <IconButton icon="settings" label="Settings" onclick={() => desk.openSettings()} />
     {/if}

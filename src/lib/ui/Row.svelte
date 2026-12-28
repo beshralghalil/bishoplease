@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import TaskBar from '../ui/TaskBar.svelte';
-  import type { Task } from '../ui/tasks.svelte';
+  import TaskBar from './TaskBar.svelte';
+  import type { Task } from './tasks.svelte';
 
   interface Props {
     title: string;
@@ -44,6 +44,11 @@
 
   p {
     font-size: 0.875rem;
+  }
+
+  /* It is installed, or in use. */
+  li :global(.on) {
+    color: var(--accent);
   }
 
   .bar {

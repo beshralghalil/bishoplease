@@ -179,6 +179,8 @@ export interface Thinking {
   lines: EngineLine[];
 }
 
+export type CloudId = 'lichess' | 'chessdb';
+
 export type AnalysisUpdate =
   ({ kind: 'lines' } & Thinking) | { kind: 'finished'; fen: string } | { kind: 'exited' };
 
@@ -581,8 +583,9 @@ export const startEngine = (second: boolean, onUpdate: (update: AnalysisUpdate) 
 export const analyse = (fen: string, threat: boolean, second: boolean) =>
   invoke<string>('analyse', { fen, threat, second });
 export const stopAnalysis = (second: boolean) => invoke<void>('stop_analysis', { second });
-/** What Lichess knows about a position. Sends it there. */
-export const cloudAnalysis = (fen: string) => invoke<Thinking | null>('cloud_analysis', { fen });
+/** What an engine on the internet knows about a position. Sends it there. */
+export const cloudAnalysis = (source: CloudId, fen: string) =>
+  invoke<Thinking | null>('cloud_analysis', { source, fen });
 export const installEngine = (id: string, onProgress: (done: number) => void) =>
   invoke<void>('install_engine', { id, onProgress: new Channel(onProgress) });
 export const addEngine = () => invoke<boolean>('add_engine');

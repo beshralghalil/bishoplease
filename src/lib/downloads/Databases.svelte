@@ -7,7 +7,7 @@
   import { Lookup } from '../ui/lookup.svelte';
   import { notices } from '../ui/notices.svelte';
   import { tasks } from '../ui/tasks.svelte';
-  import Row from './Row.svelte';
+  import Row from '../ui/Row.svelte';
 
   const desk = getDesk();
   const COLLECTIONS = [

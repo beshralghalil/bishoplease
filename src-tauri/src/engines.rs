@@ -9,6 +9,7 @@ use std::{
 
 use chess::{Eval, Position, Score};
 use engine::{Engine, EngineConfig, Limit, Line, Offer, OptionKind, Search, Update};
+use games::Cloud;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
@@ -192,14 +193,21 @@ pub fn stop_analysis(engines: State<'_, Engines>, second: bool) {
     }
 }
 
-/// What Lichess knows about a position. `None` if nobody analysed it there.
+/// What an engine on the internet knows about a position. `None` if nobody analysed it there.
 #[tauri::command(async)]
-pub fn cloud_analysis(app: AppHandle, fen: String) -> Result<Option<AnalysisUpdate>, Error> {
-    let found = games::cloud(&fen)?;
+pub fn cloud_analysis(
+    app: AppHandle,
+    source: Cloud,
+    fen: String,
+) -> Result<Option<AnalysisUpdate>, Error> {
+    let found = games::cloud(source, &fen)?;
     let Some(best) = found.first() else { return Ok(None) };
     let depth = best.depth;
     let second = found.get(1).map(|line| line.score);
-    app.state::<Workspace>().record(&fen, Eval { second, ..best.clone() });
+    // Without a depth, nobody can tell if it is better than the score that is kept.
+    if depth > 0 {
+        app.state::<Workspace>().record(&fen, Eval { second, ..best.clone() });
+    }
     let lines = found.into_iter().map(|Eval { score, moves, san, .. }| AnalysisLine {
         score,
         chances: None,

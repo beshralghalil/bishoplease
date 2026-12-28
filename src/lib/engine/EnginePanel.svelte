@@ -5,10 +5,14 @@
   import San from '../moves/San.svelte';
   import { describeEnding } from '../play/endings';
   import { settings } from '../settings/settings.svelte';
+  import { Lookup } from '../ui/lookup.svelte';
   import type { Analysis } from './analysis.svelte';
+  import { CLOUDS } from './clouds';
 
   interface Props {
     analysis: Analysis;
+    /** The position on the board. */
+    fen: string;
     ending: Ending | null | undefined;
     /** Only the best line, without numbers about the search. */
     isSimple: boolean;
@@ -16,15 +20,30 @@
     onsetup: () => void;
   }
 
-  let { analysis, ending, isSimple, onplay, onsetup }: Props = $props();
+  let { analysis, fen, ending, isSimple, onplay, onsetup }: Props = $props();
 
   const isOn = $derived(settings.values.engineOn);
-  const isThreat = $derived(settings.values.threat);
+  const isThreat = $derived(analysis.active !== undefined && settings.values.threat);
   const hasPlan = $derived(settings.values.plan);
   const hasArrow = $derived(settings.values.engineArrows);
   const thinking = $derived(analysis.thinking);
   const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
   const second = $derived(isSimple ? undefined : analysis.second);
+
+  /** Without an installed engine there is no switch to turn it on. */
+  const isAsking = $derived(!ending && !isThreat && (isOn || !analysis.active));
+  /** So stepping through a game does not ask for every position on the way. */
+  const CLOUD_DELAY = 300;
+  const clouds = CLOUDS.map(({ id, setting, name }) => ({
+    id,
+    name,
+    isShown: () => isAsking && settings.values[setting],
+    lookup: new Lookup(
+      () => (isAsking && settings.values[setting] ? fen : undefined),
+      async (asked) => ({ fen: asked, known: await analysis.askCloud(id, asked) }),
+      CLOUD_DELAY,
+    ),
+  }));
 
   /** Adds move numbers, starting from the analysed position. */
   function numbered(fen: string, line: string[]): { label: string; san: string; color: Color }[] {
@@ -91,7 +110,7 @@
   </header>
 
   {#if !analysis.active}
-    <p>No engine yet. <button type="button" onclick={onsetup}>Install one</button></p>
+    <p>No engine installed. <button type="button" onclick={onsetup}>Install one</button></p>
   {:else if ending}
     <p>{describeEnding(ending)}</p>
   {:else if !isOn || !analysis.isRunning}
@@ -100,8 +119,9 @@
     {#if !isSimple}<p class="muted numbers">
         {#if thinking}
           {isThreat ? 'Threat, depth' : 'Depth'}
-          {thinking.depth}{#if analysis.isFromCloud}, from Lichess{:else if analysis.isFinished},
-            finished{:else}, {(thinking.nps / 1_000_000).toFixed(1)} million positions per second{/if}
+          {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
+              thinking.nps / 1_000_000
+            ).toFixed(1)} million positions per second{/if}
         {:else}
           Thinking…
         {/if}
@@ -117,6 +137,22 @@
       {@render ranked(second.thinking?.fen ?? '', second.thinking?.lines ?? [])}
     {/if}
   {/if}
+  {#each clouds.filter(({ isShown }) => isShown()) as { id, name, lookup } (id)}
+    {const answer = $derived(lookup.answer?.fen === fen ? lookup.answer : undefined)}
+    <h3>
+      {name}
+      {#if answer?.known?.depth}
+        <span class="muted numbers">Depth {answer.known.depth}</span>
+      {/if}
+    </h3>
+    {#if answer?.known}
+      {@render ranked(fen, answer.known.lines.slice(0, isSimple ? 1 : undefined))}
+    {:else}
+      <p class="muted">
+        {lookup.problem ?? (answer ? 'It does not know this position.' : 'Asking…')}
+      </p>
+    {/if}
+  {/each}
 </section>
 
 {#snippet ranked(fen: string, lines: EngineLine[])}
@@ -184,6 +220,14 @@
 
     header label {
       margin-left: auto;
+    }
+
+    header {
+      gap: 2px;
+    }
+
+    header button {
+      padding-inline: 6px;
     }
   }
 

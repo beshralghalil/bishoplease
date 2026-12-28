@@ -1,7 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Analysis } from '../engine/analysis.svelte';
-  import EngineSettings from '../engine/EngineSettings.svelte';
   import ComputerSettings from '../link/ComputerSettings.svelte';
   import PhoneSettings from '../link/PhoneSettings.svelte';
   import type { Study } from '../study.svelte';
@@ -20,21 +19,19 @@
     study: Study;
     /** An area to open, or what to look for. */
     query?: string;
-    /** Opens the page to add engines. */
+    /** Opens the page of the engines, which have their settings there. */
     onengines: () => void;
     onclose: () => void;
   }
 
   let { analysis, study, query: first = '', onengines, onclose }: Props = $props();
 
-  const ENGINES = 'Engines';
   const ABOUT = 'About';
   const LINK = isPhone ? 'Computer' : 'Phone';
   const AREAS = [
     'General',
     'Board',
     'Pieces',
-    ENGINES,
     'Analysis',
     'Analysis map',
     'Bot games',
@@ -113,10 +110,7 @@
     {#if showsFields}<div class="fields">
         {#each areas as name (name)}
           {const definitions = $derived(inArea(name))}
-          {#if name === ENGINES}
-            {#if query}<h3>{name}</h3>{/if}
-            <EngineSettings {analysis} {query} onmore={onengines} />
-          {:else if name === LINK && isLinkShown}
+          {#if name === LINK && isLinkShown}
             {#if query}<h3>{name}</h3>{/if}
             {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
           {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
@@ -164,16 +158,16 @@
             {/if}
           {/if}
         {/each}
+        {#if query && matches(query, 'engines threads memory hash lines depth cloud')}
+          <button type="button" class="reset" onclick={onengines}>
+            Open the settings of engines
+          </button>
+        {/if}
       </div>{/if}
   </div>
 </Dialog>
 
 <style>
-  /* No engine setting matches the search. */
-  h3:has(+ h3) {
-    display: none;
-  }
-
   .layout {
     display: grid;
     grid-template-columns: 170px 1fr;

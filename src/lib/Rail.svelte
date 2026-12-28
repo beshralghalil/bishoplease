@@ -27,7 +27,8 @@
       command: 'keyHome',
       // On a phone, the way to these starts there.
       isHere:
-        desk.page === 'home' || (small.current && ['accounts', 'downloads'].includes(desk.page)),
+        desk.page === 'home' ||
+        (small.current && ['accounts', 'engines', 'downloads'].includes(desk.page)),
       task: small.current ? tasks.downloads[0] : undefined,
       go: () => desk.go('home'),
     },
@@ -68,6 +69,13 @@
       command: 'keyAccounts',
       isHere: desk.page === 'accounts',
       go: () => desk.go('accounts'),
+    },
+    {
+      icon: 'engine',
+      label: 'Engines',
+      command: 'keyEngines',
+      isHere: desk.page === 'engines',
+      go: () => desk.go('engines'),
     },
     {
       icon: 'download',

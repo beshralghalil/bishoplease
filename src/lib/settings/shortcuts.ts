@@ -12,6 +12,7 @@ export const SHORTCUTS = [
   shortcut('keyGames', 'Games', 'Ctrl+O'),
   shortcut('keyAccounts', 'Accounts', 'Ctrl+5'),
   shortcut('keyDownloads', 'Downloads', 'Ctrl+6'),
+  shortcut('keyEngines', 'Engines', 'Ctrl+7'),
   shortcut('keySettings', 'Settings', 'Ctrl+,'),
   shortcut('keyNew', 'New analysis', 'Ctrl+N'),
   shortcut('keyUndo', 'Undo', 'Ctrl+Z'),

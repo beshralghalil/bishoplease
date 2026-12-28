@@ -1,6 +1,8 @@
 import * as api from '../api';
-import type { AnalysisUpdate, EngineList, Eval, Thinking } from '../api';
+import type { AnalysisUpdate, CloudId, EngineList, Eval, Thinking } from '../api';
 import { notices } from '../ui/notices.svelte';
+
+const CLOUD_PAUSE = 60_000;
 
 /** The installed engines, and what the active one says about a position. */
 export class Analysis {
@@ -12,23 +14,14 @@ export class Analysis {
   #finished = $state<string>();
   #wanted = '';
   #starting: Promise<void> = Promise.resolve();
-  /** What Lichess knows about the position, if you allow the question. */
-  #known = $state.raw<Thinking>();
-  #cloudPause = 0;
+  /** Until when not to ask an engine on the internet again, and why. */
+  readonly #pauses = new Map<CloudId, { until: number; error: unknown }>();
   #startedAt = 0;
   readonly #onEval: (fen: string, found: Eval) => void;
   /** Another engine that looks at the same positions. */
   readonly second: Analysis | undefined;
 
-  readonly isFromCloud = $derived(
-    this.#known !== undefined &&
-      this.#known.fen === this.target &&
-      (this.#latest?.fen !== this.target || this.#latest!.depth < this.#known.depth),
-  );
-  readonly thinking = $derived.by(() => {
-    if (this.isFromCloud) return this.#known;
-    return this.#latest?.fen === this.target ? this.#latest : undefined;
-  });
+  readonly thinking = $derived(this.#latest?.fen === this.target ? this.#latest : undefined);
   // Short searches can end before `analyse` has returned, so compare here, not on arrival.
   readonly isFinished = $derived(this.#finished !== undefined && this.#finished === this.target);
   readonly active = $derived(
@@ -84,29 +77,28 @@ export class Analysis {
     await this.start();
   }
 
-  async look(fen: string, threat: boolean, cloud = false) {
+  async look(fen: string, threat: boolean) {
     if (this.second?.isRunning) void this.second.look(fen, threat);
     const wanted = `${fen} ${threat}`;
     if (wanted === this.#wanted) return;
     this.#wanted = wanted;
     this.#finished = undefined;
     const target = await notices.attempt(() => api.analyse(fen, threat, !this.second));
-    if (this.#wanted !== wanted) return;
-    this.target = target;
-    if (cloud && !threat) this.#askCloud(fen, () => this.#wanted === wanted);
+    if (this.#wanted === wanted) this.target = target;
   }
 
-  /** Only once you stay at a position, and not for a minute after a failure. */
-  #askCloud(fen: string, isWanted: () => boolean) {
-    setTimeout(async () => {
-      if (!isWanted() || Date.now() < this.#cloudPause) return;
-      try {
-        const known = await api.cloudAnalysis(fen);
-        if (known && isWanted()) this.#take((this.#known = { ...known, fen: this.target ?? fen }));
-      } catch {
-        this.#cloudPause = Date.now() + 60_000;
-      }
-    }, 300);
+  /** What an engine on the internet knows about a position. A failure is not repeated at once. */
+  async askCloud(id: CloudId, fen: string): Promise<Thinking | null> {
+    const pause = this.#pauses.get(id);
+    if (pause && Date.now() < pause.until) throw pause.error;
+    try {
+      const known = await api.cloudAnalysis(id, fen);
+      if (known) this.#take(known);
+      return known;
+    } catch (error) {
+      this.#pauses.set(id, { until: Date.now() + CLOUD_PAUSE, error });
+      throw error;
+    }
   }
 
   stop() {
@@ -120,7 +112,6 @@ export class Analysis {
     this.#wanted = '';
     this.target = undefined;
     this.#latest = undefined;
-    this.#known = undefined;
     this.#finished = undefined;
   }
 

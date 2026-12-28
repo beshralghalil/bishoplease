@@ -1,13 +1,11 @@
 <script lang="ts">
   import * as api from '../api';
   import type { EngineOption, InstalledEngine, Limit } from '../api';
-  import { matches } from '../settings/definitions';
   import Field from '../settings/Field.svelte';
   import { notices } from '../ui/notices.svelte';
   import type { Analysis } from './analysis.svelte';
 
-  let { analysis, query, onmore }: { analysis: Analysis; query: string; onmore: () => void } =
-    $props();
+  let { analysis, engine }: { analysis: Analysis; engine: InstalledEngine } = $props();
 
   const id = $props.id();
   /** Shown first, in plain words. The rest keep the engine's own names. */
@@ -19,16 +17,11 @@
   /** The app sets these itself. */
   const HIDDEN = ['UCI_ShowWDL', 'UCI_LimitStrength', 'UCI_Elo', 'UCI_Chess960', 'Ponder'];
 
-  let chosen = $state<string>();
-  const engines = $derived(analysis.list?.engines ?? []);
-  const engine = $derived(engines.find(({ id }) => id === chosen) ?? analysis.active ?? engines[0]);
   const options = $derived.by(() => {
-    const shown = (engine?.available ?? []).filter(({ name }) => !HIDDEN.includes(name));
+    const shown = engine.available.filter(({ name }) => !HIDDEN.includes(name));
     const common = Object.keys(COMMON);
     const rank = ({ name }: EngineOption) => common.indexOf(name) + 1 || common.length + 1;
-    return shown
-      .sort((a, b) => rank(a) - rank(b))
-      .filter(({ name }) => matches(query, 'engine', name, COMMON[name]?.label));
+    return shown.sort((a, b) => rank(a) - rank(b));
   });
 
   const valueOf = ({ options, automatic }: InstalledEngine, option: EngineOption) =>
@@ -75,130 +68,101 @@
   }
 </script>
 
-{#if engine}
-  {#if !query}
-    <Field id="{id}-engine" label="Engine" help={engine.program}>
-      <select id="{id}-engine" bind:value={() => engine.id, (next) => (chosen = next)}>
-        {#each engines as { id, name } (id)}<option value={id}>{name}</option>{/each}
-      </select>
-    </Field>
-    <div class="actions">
-      {#if engine.id === analysis.active?.id}
-        <span class="muted">Used for analysis</span>
-      {:else}
-        <button type="button" onclick={() => run(() => api.useEngine(engine.id))}>
-          Use for analysis
-        </button>
-        <label title="Shows its best lines too. Two engines share the threads.">
-          <input
-            type="checkbox"
-            checked={engine.id === analysis.second?.active?.id}
-            onchange={({ currentTarget: { checked } }) =>
-              run(() => api.useSecondEngine(checked ? engine.id : null))}
-          />
-          Second engine
-        </label>
-      {/if}
-      <button
-        type="button"
-        disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
-        onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
-      >
-        Reset this engine
-      </button>
-    </div>
-  {/if}
-
-  {#if matches(query, 'engine stop thinking time depth')}
-    {const { limit } = $derived(engine)}
-    <Field
-      id="{id}-limit"
-      label="Stop thinking"
-      onreset={limit.kind === 'never' ? undefined : () => setLimit(engine, LIMITS.never)}
-    >
-      {#if limit.kind !== 'never'}
-        <input
-          type="number"
-          min="1"
-          aria-label={limit.kind === 'depth' ? 'Depth' : 'Seconds'}
-          value={limit.kind === 'depth' ? limit.value : limit.value / 1000}
-          onchange={(event) => setLimitValue(engine, event.currentTarget)}
-        />
-      {/if}
-      <select
-        id="{id}-limit"
-        bind:value={() => limit.kind, (kind) => void setLimit(engine, LIMITS[kind])}
-      >
-        <option value="never">Never</option>
-        <option value="depth">At a depth</option>
-        <option value="milliseconds">After some seconds</option>
-      </select>
-    </Field>
-  {/if}
-
-  {#each options as option (engine.id + option.name)}
-    {const { name } = $derived(option)}
-    {const field = $derived(`${id}-${name}`)}
-    {const value = $derived(valueOf(engine, option))}
-    {const isAutomatic = $derived(!(name in engine.options) && name in engine.automatic)}
-    <Field
-      id={field}
-      label={COMMON[name]?.label ?? name}
-      help={[COMMON[name]?.help, isAutomatic && 'Set automatically.'].filter(Boolean).join(' ')}
-      onreset={name in engine.options ? () => set(engine, name, undefined) : undefined}
-    >
-      {#if option.kind === 'check'}
-        <input
-          id={field}
-          type="checkbox"
-          role="switch"
-          checked={value === 'true'}
-          onchange={(event) => set(engine, name, String(event.currentTarget.checked))}
-        />
-      {:else if option.kind === 'spin'}
-        <input
-          id={field}
-          type="number"
-          min={option.min}
-          max={option.max}
-          {value}
-          onchange={(event) => setNumber(engine, option, event.currentTarget)}
-        />
-      {:else if option.kind === 'combo'}
-        <select id={field} bind:value={() => value, (next) => void set(engine, name, next)}>
-          {#each option.choices as choice (choice)}<option>{choice}</option>{/each}
-        </select>
-      {:else}
-        <input
-          id={field}
-          type="text"
-          {value}
-          onchange={(event) => set(engine, name, event.currentTarget.value)}
-        />
-      {/if}
-    </Field>
-  {/each}
+{#if engine.id !== analysis.active?.id}
+  <Field
+    id="{id}-second"
+    label="Second engine"
+    help="Shows its best lines below the ones of the engine in use. The two share the threads."
+  >
+    <input
+      id="{id}-second"
+      type="checkbox"
+      role="switch"
+      checked={engine.id === analysis.second?.active?.id}
+      onchange={({ currentTarget: { checked } }) =>
+        run(() => api.useSecondEngine(checked ? engine.id : null))}
+    />
+  </Field>
 {/if}
 
-{#if matches(query, 'install add engine download')}
-  <button type="button" class="more" onclick={onmore}>Add or remove engines</button>
-{/if}
+{const { limit } = $derived(engine)}
+<Field
+  id="{id}-limit"
+  label="Stop thinking"
+  onreset={limit.kind === 'never' ? undefined : () => setLimit(engine, LIMITS.never)}
+>
+  {#if limit.kind !== 'never'}
+    <input
+      type="number"
+      min="1"
+      aria-label={limit.kind === 'depth' ? 'Depth' : 'Seconds'}
+      value={limit.kind === 'depth' ? limit.value : limit.value / 1000}
+      onchange={(event) => setLimitValue(engine, event.currentTarget)}
+    />
+  {/if}
+  <select
+    id="{id}-limit"
+    bind:value={() => limit.kind, (kind) => void setLimit(engine, LIMITS[kind])}
+  >
+    <option value="never">Never</option>
+    <option value="depth">At a depth</option>
+    <option value="milliseconds">After some seconds</option>
+  </select>
+</Field>
+
+{#each options as option (engine.id + option.name)}
+  {const { name } = $derived(option)}
+  {const field = $derived(`${id}-${name}`)}
+  {const value = $derived(valueOf(engine, option))}
+  {const isAutomatic = $derived(!(name in engine.options) && name in engine.automatic)}
+  <Field
+    id={field}
+    label={COMMON[name]?.label ?? name}
+    help={[COMMON[name]?.help, isAutomatic && 'Set automatically.'].filter(Boolean).join(' ')}
+    onreset={name in engine.options ? () => set(engine, name, undefined) : undefined}
+  >
+    {#if option.kind === 'check'}
+      <input
+        id={field}
+        type="checkbox"
+        role="switch"
+        checked={value === 'true'}
+        onchange={(event) => set(engine, name, String(event.currentTarget.checked))}
+      />
+    {:else if option.kind === 'spin'}
+      <input
+        id={field}
+        type="number"
+        min={option.min}
+        max={option.max}
+        {value}
+        onchange={(event) => setNumber(engine, option, event.currentTarget)}
+      />
+    {:else if option.kind === 'combo'}
+      <select id={field} bind:value={() => value, (next) => void set(engine, name, next)}>
+        {#each option.choices as choice (choice)}<option>{choice}</option>{/each}
+      </select>
+    {:else}
+      <input
+        id={field}
+        type="text"
+        {value}
+        onchange={(event) => set(engine, name, event.currentTarget.value)}
+      />
+    {/if}
+  </Field>
+{/each}
+
+<button
+  type="button"
+  class="reset"
+  disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
+  onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
+>
+  Reset this engine
+</button>
 
 <style>
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    padding-block: 4px 12px;
-  }
-
-  label {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-
   input[type='number'] {
     width: 6rem;
     padding: 5px 8px;
@@ -207,7 +171,7 @@
     border-radius: 6px;
   }
 
-  .more {
+  .reset {
     margin-top: 16px;
   }
 </style>

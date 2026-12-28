@@ -2,23 +2,19 @@
   import * as api from '../api';
   import { getDesk, type DownloadsTab } from '../desk.svelte';
   import { book, BOOK_ABOUT } from '../learn/book.svelte';
-  import { people } from '../people/people.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
+  import Row from '../ui/Row.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { tasks } from '../ui/tasks.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Databases from './Databases.svelte';
-  import Engines from './Engines.svelte';
-  import Row from './Row.svelte';
 
   const desk = getDesk();
   const TABS: { id: DownloadsTab; label: string }[] = [
-    { id: 'engines', label: 'Engines' },
     { id: 'databases', label: 'Databases' },
     { id: 'openings', label: 'Openings' },
     { id: 'puzzles', label: 'Puzzles' },
-    { id: 'people', label: 'Human-like play' },
   ];
   const totals = new Lookup(() => puzzles.version, api.trainingTotals);
   const count = $derived(totals.answer?.puzzles ?? 0);
@@ -35,9 +31,7 @@
     <Tabs label="Kind" tabs={TABS} controls="downloads" bind:value={desk.downloadsTab} />
   </div>
   <div class="content" id="downloads" role="tabpanel" aria-labelledby="tab-{desk.downloadsTab}">
-    {#if desk.downloadsTab === 'engines'}
-      <Engines />
-    {:else if desk.downloadsTab === 'databases'}
+    {#if desk.downloadsTab === 'databases'}
       <Databases />
     {:else if desk.downloadsTab === 'openings'}
       <ul>
@@ -51,7 +45,7 @@
           {/if}
         </Row>
       </ul>
-    {:else if desk.downloadsTab === 'puzzles'}
+    {:else}
       <ul>
         <Row
           title="Lichess puzzles"
@@ -65,20 +59,6 @@
             <button type="button" onclick={() => desk.learn('puzzles')}>Solve puzzles</button>
           {:else if totals.answer}
             <button type="button" class="primary" onclick={() => puzzles.install()}>Get</button>
-          {/if}
-        </Row>
-      </ul>
-    {:else}
-      <ul>
-        <Row
-          title="Maia-3, a model of people"
-          about="Learned from millions of games what people of each rating play. For bots that play like people, and to see how many would find a move. By the University of Toronto (AGPL-3.0). 21 MB."
-          task={people.task}
-        >
-          {#if people.isInstalled}
-            <b class="on">Installed</b>
-          {:else}
-            <button type="button" class="primary" onclick={() => people.install()}>Get</button>
           {/if}
         </Row>
       </ul>
@@ -111,9 +91,5 @@
 
   .content :global(section > p) {
     max-width: 68ch;
-  }
-
-  .content :global(.on) {
-    color: var(--accent);
   }
 </style>

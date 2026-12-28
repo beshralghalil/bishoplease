@@ -96,7 +96,7 @@
   // Keeps the engine on the position you are looking at.
   $effect(() => {
     if (!analysis.isRunning || !node) return;
-    if (isAnalysing) void analysis.look(node.fen, isThreat, values.cloudEval);
+    if (isAnalysing) void analysis.look(node.fen, isThreat);
     else analysis.stop();
   });
   $effect(() => () => {
@@ -280,6 +280,7 @@
               <EnginePanel
                 {analysis}
                 {isSimple}
+                fen={node.fen}
                 ending={study.position?.ending}
                 onplay={(moves) => study.play(...moves)}
                 onsetup={() => (desk.dialog = 'setup')}

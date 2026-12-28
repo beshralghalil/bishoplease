@@ -31,7 +31,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/study.svelte.ts` | The open game as the interface sees it | Markup, chess rules |
 | `src/lib/desk.svelte.ts` | Everything that is open, and how to get from one page or mode to the next | Markup |
 | `src/lib/review` | Judging moves: labels, accuracy, reports, replaying mistakes | Direct `invoke` calls |
-| `src/lib/downloads` | One page for everything that can be downloaded | Direct `invoke` calls |
+| `src/lib/downloads` | One page for everything that can be downloaded, except engines | Direct `invoke` calls |
+| `src/lib/engine` | The engine panel, and the page to add engines and change their settings | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
@@ -48,6 +49,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **Explanations** say only what the engine's line proves. `crates/chess/src/explain.rs` finds what a line wins and how, `src/lib/review/reasons.ts` puts it into words. No sure fact means no sentence.
 
 **The second engine** is only shown. Its scores are never kept, because engines count depth in their own way.
+
+**Cloud engines** (`crates/games/src/cloud.rs`, `src/lib/engine/clouds.ts`) are off until the user adds them, because they are told every position. Only scores with a depth are kept.
 
 **An engine on another computer** is `ssh` with arguments. `crates/engine/src/remote.rs` checks the address and the program, because both end up in a shell.
 

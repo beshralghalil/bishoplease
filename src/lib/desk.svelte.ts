@@ -26,10 +26,10 @@ const BATCH = 20;
 const SPRINT_BATCH = 5;
 
 export type Page =
-  'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'downloads';
+  'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'engines' | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
-export type DownloadsTab = 'engines' | 'databases' | 'openings' | 'puzzles' | 'people';
+export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
@@ -46,7 +46,7 @@ export class Desk {
   /** The panels next to the board, the ones shown last first. */
   recent = $state.raw<PanelId[]>([]);
   learnTab = $state<LearnTab>('today');
-  downloadsTab = $state<DownloadsTab>('engines');
+  downloadsTab = $state<DownloadsTab>('databases');
   isFlipped = $state(false);
   /** The opening you are learning. */
   course = $state.raw<Course>();
@@ -311,7 +311,7 @@ export class Desk {
     if (!node) return;
     if (!this.analysis.active) return (this.dialog = 'setup');
     if (!people.isInstalled) {
-      const action = { label: 'Get it', run: () => this.download('people') };
+      const action = { label: 'Get it', run: () => this.go('engines') };
       return notices.tell('This needs the model of how people play.', action);
     }
     const { reportTime, yourRating, mapGrow } = settings.values;

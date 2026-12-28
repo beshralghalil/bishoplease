@@ -186,14 +186,9 @@ export const DEFINITIONS = [
     kind: 'toggle',
     value: true,
   },
-  {
-    key: 'cloudEval',
-    area: 'Analysis',
-    label: 'Ask Lichess what it knows',
-    help: 'Shows a deep analysis at once if somebody made one before. Every position you stay at is sent to Lichess, without your name.',
-    kind: 'toggle',
-    value: false,
-  },
+  // The Engines page has the switches for these.
+  { key: 'cloudEval', area: 'Engines', label: 'Lichess Cloud', kind: 'toggle', value: false },
+  { key: 'chessdb', area: 'Engines', label: 'ChessDB', kind: 'toggle', value: false },
   { key: 'evalBar', area: 'Analysis', label: 'Evaluation bar', kind: 'toggle', value: true },
   {
     key: 'evalStyle',
@@ -255,7 +250,7 @@ export const DEFINITIONS = [
     key: 'people',
     area: 'Analysis',
     label: 'Say what people find, and how often they win',
-    help: 'At your rating. Needs the model of people, which you can get in Downloads.',
+    help: 'At your rating. Needs the model of people, which you can get in Engines.',
     kind: 'toggle',
     value: true,
   },
