@@ -1,6 +1,7 @@
 .claude
 .dockerignore
 .git
+.github
 Dockerfile
 dist
 docs

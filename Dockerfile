@@ -17,11 +17,13 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS linux-build
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends file gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-    librsvg2-dev libwebkit2gtk-4.1-dev patchelf xdg-utils \
+  && apt-get install -y --no-install-recommends file flatpak gstreamer1.0-plugins-base \
+    gstreamer1.0-plugins-good librsvg2-dev libwebkit2gtk-4.1-dev patchelf xdg-utils zsync \
   && rm -rf /var/lib/apt/lists/*
 # The AppImage tools are AppImages, and containers cannot mount those.
 ENV APPIMAGE_EXTRACT_AND_RUN=1
+# Where programs such as Gear Lever look for a newer AppImage.
+ENV LDAI_UPDATE_INFORMATION="gh-releases-zsync|beshralghalil|bishoplease|latest|bishoplease_*_amd64.AppImage.zsync"
 COPY --from=modules /app/node_modules node_modules
 COPY . .
 RUN --mount=type=cache,id=cargo,target=/usr/local/cargo/registry \
@@ -31,7 +33,11 @@ RUN --mount=type=cache,id=cargo,target=/usr/local/cargo/registry \
   && pnpm tauri build \
   && mkdir /out \
   && cd target/release/bundle \
-  && cp appimage/*.AppImage deb/*.deb rpm/*.rpm pacman/PKGBUILD pacman/*.tar.gz /out
+  && cp appimage/*.AppImage deb/*.deb rpm/*.rpm pacman/PKGBUILD pacman/*.tar.gz /out \
+  && cd /out \
+  && zsyncmake *.AppImage \
+  && readelf -p .upd_info *.AppImage | grep -q gh-releases-zsync \
+  && for deb in *.deb; do /app/scripts/flatpak.sh "$deb" "${deb%.deb}.flatpak"; done
 
 # A newer Debian, because the installer needs NSIS 3.09.
 FROM rust:1.98.1-slim-trixie AS windows-build
