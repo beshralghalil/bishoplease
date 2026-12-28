@@ -1,4 +1,4 @@
-//! Puzzle rush: as many puzzles as you can. Only the scores are kept.
+//! Puzzle sprint: as many puzzles as you can. Only the scores are kept.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -53,7 +53,7 @@ pub struct Best {
 }
 
 impl Training {
-    pub fn keep_rush(&self, mode: Mode, score: u32) -> Result<(), Error> {
+    pub fn keep_sprint(&self, mode: Mode, score: u32) -> Result<(), Error> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         self.connect()?.execute(
             "INSERT INTO rushes (mode, score, at) VALUES (?, ?, ?)",
@@ -62,7 +62,7 @@ impl Training {
         Ok(())
     }
 
-    pub fn rush_bests(&self) -> Result<Vec<Best>, Error> {
+    pub fn sprint_bests(&self) -> Result<Vec<Best>, Error> {
         let connection = self.connect()?;
         let mut bests = connection.prepare("SELECT mode, max(score) FROM rushes GROUP BY mode")?;
         let bests =
@@ -79,13 +79,13 @@ mod tests {
     #[test]
     fn keeps_the_best_score_of_each_kind() {
         let (_folder, training) = training();
-        assert_eq!(training.rush_bests().unwrap(), []);
+        assert_eq!(training.sprint_bests().unwrap(), []);
         for (mode, score) in
             [(Mode::Three, 4), (Mode::Three, 9), (Mode::Three, 7), (Mode::Streak, 2)]
         {
-            training.keep_rush(mode, score).unwrap();
+            training.keep_sprint(mode, score).unwrap();
         }
-        let bests = training.rush_bests().unwrap();
+        let bests = training.sprint_bests().unwrap();
         assert_eq!(bests.len(), 2);
         assert!(bests.contains(&Best { mode: Mode::Three, score: 9 }));
     }
@@ -95,7 +95,7 @@ mod tests {
         let (_folder, training) = training();
         let old = "DROP TABLE rushes; PRAGMA user_version = 1;";
         training.connect().unwrap().execute_batch(old).unwrap();
-        training.keep_rush(Mode::Five, 1).unwrap();
-        assert_eq!(training.rush_bests().unwrap().len(), 1);
+        training.keep_sprint(Mode::Five, 1).unwrap();
+        assert_eq!(training.sprint_bests().unwrap().len(), 1);
     }
 }

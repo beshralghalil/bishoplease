@@ -65,7 +65,7 @@ export const DEFINITIONS = [
     area: 'Board',
     label: 'My light squares',
     kind: 'color',
-    value: '#eceed8',
+    value: '#e7ebdf',
     onlyIf: { key: 'boardTheme', value: 'custom' },
   },
   {
@@ -73,7 +73,7 @@ export const DEFINITIONS = [
     area: 'Board',
     label: 'My dark squares',
     kind: 'color',
-    value: '#6f9b5c',
+    value: '#7a9b82',
     onlyIf: { key: 'boardTheme', value: 'custom' },
   },
   {
@@ -718,7 +718,7 @@ export const DEFINITIONS = [
     area: 'General',
     label: 'My accent colour',
     kind: 'color',
-    value: '#346a27',
+    value: '#2c6a47',
     onlyIf: { key: 'scheme', value: 'custom' },
   },
   {

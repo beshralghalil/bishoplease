@@ -2,53 +2,60 @@
   import { getDesk } from '../desk.svelte';
   import { formatTime } from '../play/clock';
   import Icon from '../ui/Icon.svelte';
-  import { RUSHES, type Rush } from './rush.svelte';
+  import { SPRINTS, type Sprint } from './sprint.svelte';
 
-  let { rush }: { rush: Rush } = $props();
+  let { sprint }: { sprint: Sprint } = $props();
 
   const desk = getDesk();
   const { trainer } = desk;
-  const { misses } = $derived(RUSHES[rush.mode]);
-  const isRecord = $derived(rush.best !== undefined && rush.score > rush.best);
+  const { misses } = $derived(SPRINTS[sprint.mode]);
+  const isRecord = $derived(sprint.best !== undefined && sprint.score > sprint.best);
   const focus = (button: HTMLElement) => button.focus();
 </script>
 
-<section class={['panel', rush.isOver ? 'over' : 'ask']} aria-label="Puzzle rush">
-  {#if rush.isOver}
-    <h2>{rush.score} solved</h2>
+<section class={['panel', sprint.isOver ? 'over' : 'ask']} aria-label="Puzzle sprint">
+  {#if sprint.isOver}
+    <h2>{sprint.score} solved</h2>
     <p aria-live="polite">
-      {#if isRecord && rush.best}
-        A new record. Your best was {rush.best}.
+      {#if isRecord && sprint.best}
+        A new record. Your best was {sprint.best}.
       {:else if isRecord}
         Your first score here.
-      {:else if rush.best}
-        Your best is {rush.best}.
+      {:else if sprint.best}
+        Your best is {sprint.best}.
       {/if}
     </p>
     <div class="actions">
-      <button type="button" class="primary" onclick={() => desk.rush(rush.mode)} {@attach focus}>
+      <button
+        type="button"
+        class="primary"
+        onclick={() => desk.sprint(sprint.mode)}
+        {@attach focus}
+      >
         Again
       </button>
-      {#if rush.missed.length}
+      {#if sprint.missed.length}
         <button
           type="button"
-          onclick={() => desk.solve({ title: 'Missed puzzles', exercises: rush.missed })}
+          onclick={() => desk.solve({ title: 'Missed puzzles', exercises: sprint.missed })}
         >
-          Try the {rush.missed.length === 1 ? 'missed one' : `${rush.missed.length} missed ones`}
+          Try the {sprint.missed.length === 1
+            ? 'missed one'
+            : `${sprint.missed.length} missed ones`}
         </button>
       {/if}
       <button type="button" onclick={() => desk.go(desk.trainedFrom)}>Done</button>
     </div>
   {:else}
-    {#if rush.left !== undefined}
-      <p class={['clock', 'numbers', { short: rush.left < 20_000 }]} role="timer">
-        {formatTime(rush.left)}
+    {#if sprint.left !== undefined}
+      <p class={['clock', 'numbers', { short: sprint.left < 20_000 }]} role="timer">
+        {formatTime(sprint.left)}
       </p>
     {/if}
-    <p class="score numbers"><b>{rush.score}</b> solved</p>
-    <p class="misses" role="img" aria-label="{rush.misses} of {misses} misses">
+    <p class="score numbers"><b>{sprint.score}</b> solved</p>
+    <p class="misses" role="img" aria-label="{sprint.misses} of {misses} misses">
       {#each { length: misses }, index}
-        <span class={{ used: index < rush.misses }}><Icon name="close" /></span>
+        <span class={{ used: index < sprint.misses }}><Icon name="close" /></span>
       {/each}
     </p>
     <h2>{trainer.exercise?.side === 'black' ? 'Black' : 'White'} to move</h2>

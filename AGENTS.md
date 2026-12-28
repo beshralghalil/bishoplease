@@ -23,7 +23,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
 | `crates/book` | The opening book: openings, their variations and lines, and the Wikibooks pages about them | Engines, your games, Tauri |
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
-| `crates/training` | Repertoires, puzzles, rush scores, what to ask today and when to ask again | Engines, Tauri |
+| `crates/training` | Repertoires, puzzles, sprint scores, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
 | `crates/link` | The encrypted line between a phone and a computer: code, search, messages | What is said on it |
 | `src-tauri` | Thin commands that call the crates | Logic |
@@ -81,7 +81,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Account rules** (`crates/games/src/rules.rs`) say which games of an account count. The others are hidden, never deleted, so every query about your games must leave out `hidden`.
 
-**Puzzle rush** (`src/lib/train/rush.svelte.ts`) is not graded. Only the score is kept.
+**Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept.
 
 **Adding an engine to the installer** needs one entry in `crates/engine/src/catalog.rs`, with a checksum for each system. An engine that does not speak UCI gets its own module in `crates/engine` that produces the same `Update`s.
 

@@ -118,15 +118,15 @@ pub fn record_answer(app: AppHandle, answer: Answer) -> Result<(), Error> {
     Ok(store(&app)?.answer(&answer, now.as_secs().cast_signed())?)
 }
 
-/// The best score in each kind of puzzle rush.
+/// The best score in each kind of puzzle sprint.
 #[tauri::command(async)]
-pub fn rush_bests(app: AppHandle) -> Result<Vec<Best>, Error> {
-    Ok(store(&app)?.rush_bests()?)
+pub fn sprint_bests(app: AppHandle) -> Result<Vec<Best>, Error> {
+    Ok(store(&app)?.sprint_bests()?)
 }
 
 #[tauri::command(async)]
-pub fn keep_rush(app: AppHandle, mode: Mode, score: u32) -> Result<(), Error> {
-    Ok(store(&app)?.keep_rush(mode, score)?)
+pub fn keep_sprint(app: AppHandle, mode: Mode, score: u32) -> Result<(), Error> {
+    Ok(store(&app)?.keep_sprint(mode, score)?)
 }
 
 #[tauri::command(async)]

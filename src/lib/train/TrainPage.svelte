@@ -10,12 +10,12 @@
   import { showKey } from '../settings/shortcuts';
   import IconButton from '../ui/IconButton.svelte';
   import GameTitle from './GameTitle.svelte';
-  import RushPanel from './RushPanel.svelte';
+  import SprintPanel from './SprintPanel.svelte';
   import { themeNames } from './themes';
 
   const desk = getDesk();
   const { trainer } = desk;
-  const { exercise, step, tried, node, state, rush } = $derived(trainer);
+  const { exercise, step, tried, node, state, sprint } = $derived(trainer);
   const { values } = $derived(settings);
 
   const san = (text = '') => showSan(text, values.notation === 'symbols');
@@ -42,21 +42,21 @@
 <div class="page">
   <header>
     <h1>{trainer.title}</h1>
-    {#if exercise && !rush}
+    {#if exercise && !sprint}
       <span class="muted numbers">
         {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
       </span>
     {/if}
     <button
       type="button"
-      onclick={() => (rush && !rush.isOver ? rush.finish() : desk.go(desk.trainedFrom))}
+      onclick={() => (sprint && !sprint.isOver ? sprint.finish() : desk.go(desk.trainedFrom))}
     >
       {state === 'done' ? 'Back' : 'Stop'}
     </button>
   </header>
 
-  {#if state === 'done' && rush}
-    <div class="end"><RushPanel {rush} /></div>
+  {#if state === 'done' && sprint}
+    <div class="end"><SprintPanel {sprint} /></div>
   {:else if state === 'done'}
     <section class="panel end">
       <h2>
@@ -112,8 +112,8 @@
         </div>
       </div>
 
-      {#if rush}
-        <RushPanel {rush} />
+      {#if sprint}
+        <SprintPanel {sprint} />
       {:else}<section class="panel parts" aria-label="Exercise">
           <div
             class={[

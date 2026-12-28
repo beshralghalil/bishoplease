@@ -4,7 +4,7 @@ import { notices } from '../ui/notices.svelte';
 import type { Values } from './definitions';
 
 const BOARDS: Record<string, [light: string, dark: string]> = {
-  green: ['#eceed8', '#6f9b5c'],
+  green: ['#e7ebdf', '#7a9b82'],
   wood: ['#f0dcbc', '#b28560'],
   blue: ['#e6ecf1', '#7296b5'],
   grey: ['#dcdddf', '#868b93'],

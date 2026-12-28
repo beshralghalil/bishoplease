@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 import * as api from './api';
-import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, RushMode } from './api';
+import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, SprintMode } from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
@@ -15,7 +15,7 @@ import { Review } from './review/review.svelte';
 import { settings } from './settings/settings.svelte';
 import { Study } from './study.svelte';
 import { planFor, puzzleRating } from './train/plan';
-import { ratingAt, Rush, RUSHES } from './train/rush.svelte';
+import { ratingAt, Sprint, SPRINTS } from './train/sprint.svelte';
 import { Trainer, type Training } from './train/trainer.svelte';
 import { notices } from './ui/notices.svelte';
 import { tasks } from './ui/tasks.svelte';
@@ -23,7 +23,7 @@ import { tasks } from './ui/tasks.svelte';
 /** Things to solve, fetched at a time. */
 const BATCH = 20;
 /** Small, because each batch is harder than the last. */
-const RUSH_BATCH = 5;
+const SPRINT_BATCH = 5;
 
 export type Page =
   'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'downloads';
@@ -223,16 +223,17 @@ export class Desk {
   }
 
   /** As many puzzles as you can, each harder than the last. */
-  async rush(mode: RushMode) {
+  async sprint(mode: SprintMode) {
     const seen = new Set<string>();
     const more = async () => {
-      const found = await api.themePuzzles([], ratingAt(seen.size), RUSH_BATCH);
+      const found = await api.themePuzzles([], ratingAt(seen.size), SPRINT_BATCH);
       const fresh = found.filter(({ key }) => !seen.has(key));
       for (const { key } of fresh) seen.add(key);
       return fresh.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
     };
     const exercises = await notices.attempt(more);
-    if (exercises) this.solve({ title: RUSHES[mode].name, exercises, more, rush: new Rush(mode) });
+    if (exercises)
+      this.solve({ title: SPRINTS[mode].name, exercises, more, sprint: new Sprint(mode) });
   }
 
   async guessMaster() {

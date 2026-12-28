@@ -245,7 +245,7 @@ export interface Source {
   ratings: { speed: string; rating: number }[];
 }
 
-export type RushMode = 'three' | 'five' | 'survival' | 'streak';
+export type SprintMode = 'three' | 'five' | 'survival' | 'streak';
 
 /** What to take from an account. `null` and empty follow the general settings. */
 export interface Rules {
@@ -691,10 +691,10 @@ export const themePuzzles = (themes: string[], rating: number, count: number) =>
   invoke<Exercise[]>('theme_puzzles', { themes, rating, count });
 /** A random game to guess the winner’s moves of. Empty if no database has one. */
 export const masterGame = () => invoke<Exercise[]>('master_game');
-/** The best score in each kind of puzzle rush. */
-export const rushBests = () => invoke<{ mode: RushMode; score: number }[]>('rush_bests');
-export const keepRush = (mode: RushMode, score: number) =>
-  invoke<void>('keep_rush', { mode, score });
+/** The best score in each kind of puzzle sprint. */
+export const sprintBests = () => invoke<{ mode: SprintMode; score: number }[]>('sprint_bests');
+export const keepSprint = (mode: SprintMode, score: number) =>
+  invoke<void>('keep_sprint', { mode, score });
 export const listOpenings = () => invoke<Opening[]>('list_openings');
 /** Whether the plans and main lines are downloaded. */
 export const hasBook = () => invoke<boolean>('has_book');

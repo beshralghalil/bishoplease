@@ -4,7 +4,7 @@ import { playSound } from '../board/sound';
 import { judge, knownDrop, LIMITS } from '../review/judge';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
-import type { Rush } from './rush.svelte';
+import type { Sprint } from './sprint.svelte';
 import { isYourTurn, looseNode } from './slips';
 
 /**
@@ -14,8 +14,8 @@ import { isYourTurn, looseNode } from './slips';
 type State = 'watch' | 'try' | 'checking' | 'wrong' | 'shown' | 'solved' | 'done';
 
 const PAUSE = 500;
-/** In a rush, between a puzzle and the next. Long enough to see what was wrong. */
-const RUSH_PAUSE = { right: 250, wrong: 900 };
+/** In a sprint, between a puzzle and the next. Long enough to see what was wrong. */
+const SPRINT_PAUSE = { right: 250, wrong: 900 };
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 
@@ -25,14 +25,14 @@ export interface Training {
   /** Gets more when they run out. Without it, failed ones come again at the end. */
   more?: () => Promise<Exercise[]>;
   /** Counts the answers. Each puzzle is asked once, and nothing is graded. */
-  rush?: Rush;
+  sprint?: Sprint;
 }
 
 /** Asks one exercise after the other: openings, puzzles and mistakes alike. */
 export class Trainer {
   #more = $state.raw<Training['more']>();
   title = $state('');
-  rush = $state.raw<Rush>();
+  sprint = $state.raw<Sprint>();
   exercises = $state.raw<Exercise[]>([]);
   at = $state(0);
   state = $state<State>('done');
@@ -70,42 +70,42 @@ export class Trainer {
   readonly total = $derived(this.#more ? undefined : this.exercises.length);
   readonly isLast = $derived(this.at + 1 === this.total);
 
-  async start({ title, exercises, more, rush }: Training) {
-    this.rush?.stop();
-    this.rush = rush;
+  async start({ title, exercises, more, sprint }: Training) {
+    this.sprint?.stop();
+    this.sprint = sprint;
     this.title = title;
     this.exercises = exercises;
     this.#more = more;
     this.#again.clear();
     this.solved = 0;
     this.failed = 0;
-    rush?.start(() => this.#end());
+    sprint?.start(() => this.#end());
     await this.#begin(0);
   }
 
   stop() {
     if (!this.exercises.length) return;
-    this.rush?.stop();
+    this.sprint?.stop();
     this.#run += 1;
     this.exercises = [];
     this.state = 'done';
     void notices.attempt(api.stopJudge);
   }
 
-  /** A rush is over. */
+  /** A sprint is over. */
   #end() {
     this.#run += 1;
     this.state = 'done';
   }
 
-  /** In a rush the next puzzle comes by itself. */
-  async #rushOn(rush: Rush, exercise: Exercise, isRight: boolean) {
+  /** In a sprint the next puzzle comes by itself. */
+  async #sprintOn(sprint: Sprint, exercise: Exercise, isRight: boolean) {
     const run = this.#run;
-    const goesOn = rush.count(exercise, isRight);
-    await wait(isRight ? RUSH_PAUSE.right : RUSH_PAUSE.wrong);
+    const goesOn = sprint.count(exercise, isRight);
+    await wait(isRight ? SPRINT_PAUSE.right : SPRINT_PAUSE.wrong);
     if (run !== this.#run) return;
     if (goesOn) await this.next();
-    else rush.finish();
+    else sprint.finish();
   }
 
   next = async () => {
@@ -157,8 +157,8 @@ export class Trainer {
     if (isRight) return this.#finish();
     this.state = 'wrong';
     this.#hasMissed = true;
-    if (this.rush) {
-      void this.#rushOn(this.rush, exercise, false);
+    if (this.sprint) {
+      void this.#sprintOn(this.sprint, exercise, false);
       return;
     }
     this.#fail(step);
@@ -212,7 +212,7 @@ export class Trainer {
     const { exercise } = this;
     if (!exercise) {
       this.state = 'done';
-      this.rush?.finish();
+      this.sprint?.finish();
       return;
     }
     this.state = 'watch';
@@ -244,9 +244,9 @@ export class Trainer {
 
   #finish() {
     const { exercise } = this;
-    if (this.rush && exercise) {
+    if (this.sprint && exercise) {
       this.state = 'solved';
-      void this.#rushOn(this.rush, exercise, true);
+      void this.#sprintOn(this.sprint, exercise, true);
       return;
     }
     if (exercise?.key && !this.hasFailed) this.#grade(exercise.key, true);

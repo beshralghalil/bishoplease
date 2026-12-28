@@ -3,16 +3,16 @@
 mod exercise;
 mod puzzles;
 mod repertoire;
-mod rush;
 mod session;
+mod sprint;
 mod store;
 mod sync;
 
 pub use exercise::{Exercise, Kind, Mistake, Side, Step};
 pub use puzzles::THEMES;
 pub use repertoire::{Departure, Gap, Repertoire, Reply, departures, from_habits, gaps, lines};
-pub use rush::{Best, Mode};
 pub use session::{Plan, Session};
+pub use sprint::{Best, Mode};
 pub use store::{Answer, Day, Totals, Training};
 pub use sync::Shared;
 

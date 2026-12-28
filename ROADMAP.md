@@ -44,7 +44,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Your own clock settings for bot games
 - [x] Explanations in plain language
 - [x] Whether your mistakes come from rushing, long thinks or a low clock
-- [x] More kinds of puzzles, such as puzzle rush
+- [x] More kinds of puzzles, such as a sprint against the clock
 - [x] Analysis on another computer, or with two engines at once
 - [x] Known evaluations from Lichess
 - [x] Pictures and animations to share

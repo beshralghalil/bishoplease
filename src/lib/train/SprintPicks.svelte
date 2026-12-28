@@ -1,25 +1,25 @@
 <script lang="ts">
   import * as api from '../api';
-  import type { RushMode } from '../api';
+  import type { SprintMode } from '../api';
   import { getDesk } from '../desk.svelte';
   import { Lookup } from '../ui/lookup.svelte';
-  import { RUSHES } from './rush.svelte';
+  import { SPRINTS } from './sprint.svelte';
 
   const desk = getDesk();
-  const MODES = Object.keys(RUSHES) as RushMode[];
-  const bests = new Lookup(() => true, api.rushBests);
-  const bestOf = (mode: RushMode) => bests.answer?.find((best) => best.mode === mode)?.score;
+  const MODES = Object.keys(SPRINTS) as SprintMode[];
+  const bests = new Lookup(() => true, api.sprintBests);
+  const bestOf = (mode: SprintMode) => bests.answer?.find((best) => best.mode === mode)?.score;
 </script>
 
-<section aria-labelledby="rush">
-  <h2 id="rush">Puzzle rush</h2>
+<section aria-labelledby="sprint">
+  <h2 id="sprint">Puzzle sprint</h2>
   <p>Solve as many as you can. They start easy and get harder.</p>
   <ul>
     {#each MODES as mode (mode)}
       <li>
-        <button type="button" onclick={() => desk.rush(mode)}>
-          <b>{RUSHES[mode].name}</b>
-          <small class="muted">{RUSHES[mode].about}</small>
+        <button type="button" onclick={() => desk.sprint(mode)}>
+          <b>{SPRINTS[mode].name}</b>
+          <small class="muted">{SPRINTS[mode].about}</small>
           <small class="numbers">{bestOf(mode) ? `Best: ${bestOf(mode)}` : 'No score yet'}</small>
         </button>
       </li>

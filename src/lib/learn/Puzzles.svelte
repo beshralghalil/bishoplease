@@ -6,7 +6,7 @@
   import SettingField from '../settings/SettingField.svelte';
   import MasterPick from './MasterPick.svelte';
   import { puzzles } from '../train/puzzles.svelte';
-  import RushPicks from '../train/RushPicks.svelte';
+  import SprintPicks from '../train/SprintPicks.svelte';
   import { THEMES } from '../train/themes';
   import { Lookup } from '../ui/lookup.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
@@ -38,7 +38,7 @@
     </div>
   </section>
 {:else if totals.answer}
-  <RushPicks />
+  <SprintPicks />
   <section>
     <h2>Puzzles by theme</h2>
     <p>Pick any number of themes, or none for a mix.</p>

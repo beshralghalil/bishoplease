@@ -14,21 +14,21 @@ const WON = 90;
 /** From the best to the worst. */
 export const LABELS = {
   brilliant: { name: 'Brilliant', symbol: '!!' },
-  great: { name: 'Great', symbol: '!' },
+  great: { name: 'Only move', symbol: '!' },
   best: { name: 'Best', symbol: '' },
   excellent: { name: 'Excellent', symbol: '' },
   good: { name: 'Good', symbol: '' },
   book: { name: 'Book', symbol: '' },
   inaccuracy: { name: 'Inaccuracy', symbol: '?!' },
   mistake: { name: 'Mistake', symbol: '?' },
-  miss: { name: 'Miss', symbol: '?' },
+  miss: { name: 'Missed chance', symbol: '?' },
   blunder: { name: 'Blunder', symbol: '??' },
 };
 export type Label = keyof typeof LABELS;
 /** Goes on after the move. */
 export const SENTENCES: Record<Label, string> = {
   brilliant: 'is brilliant, a sacrifice that works',
-  great: 'is great, the only good move here',
+  great: 'is the only good move here',
   best: 'is the best move',
   excellent: 'is excellent',
   good: 'is good',

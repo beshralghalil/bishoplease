@@ -151,7 +151,7 @@ mod tests {
         answer(&computer, Kind::Opening, "one", NOW);
         answer(&phone, Kind::Opening, "one", NOW + 900_000);
         answer(&phone, Kind::Opening, "two", NOW);
-        computer.training.keep_rush(Mode::Five, 12).unwrap();
+        computer.training.keep_sprint(Mode::Five, 12).unwrap();
         for _ in 0..2 {
             copy(&computer, &phone);
             copy(&phone, &computer);
