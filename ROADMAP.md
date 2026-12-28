@@ -67,7 +67,19 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Sync over the internet, without an account or a server to pay for
 - [ ] Sync through a folder or file you already share between your devices
 
+## Next: study and train
+
+- [ ] Board editor to set up any position
+- [ ] Find the first new move of a game
+- [ ] Prepare against an opponent
+- [ ] Endgame drills
+- [ ] Coordinate and visualisation training
+
 ## Later
 
+- [ ] Search your games by pieces or pattern
+- [ ] Open and update Lichess studies
+- [ ] Turn a picture or screenshot into a position
+- [ ] Turn a photo of a scoresheet into a game
 - [ ] First public release for Linux, Windows and macOS
 - [ ] More languages
