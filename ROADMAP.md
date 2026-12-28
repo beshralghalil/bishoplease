@@ -22,7 +22,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Link Lichess and Chess.com accounts to a person, with one profile for all of them
 - [x] Game reviews with a label for every move, the moments that mattered, and why a move fails
 - [x] Reviews made in the background, before you open a game
-- [x] One page for engines, databases, puzzles and other downloads
+- [x] One page for databases, puzzles and other downloads
 - [x] Panels you can move and resize
 - [x] Replay your mistakes
 - [x] Opening explorer, endgame tablebase and game databases
@@ -46,7 +46,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Whether your mistakes come from rushing, long thinks or a low clock
 - [x] More kinds of puzzles, such as a sprint against the clock
 - [x] Analysis on another computer, or with two engines at once
-- [x] Known evaluations from Lichess
+- [x] One page for all engines and their settings, with Lichess Cloud and ChessDB to use without installing anything
 - [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games
 - [x] Sounds of real pieces, and for how a game ends
@@ -58,6 +58,14 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] The same games, accounts, reviews and training on phone and computer, inside your own network
 - [x] Use the engine of your computer from your phone
 - [ ] iPhone app
+
+## Next: better syncing
+
+- [ ] Connect a phone by scanning a QR code
+- [ ] Nothing listens for a phone until you press Start, and you can stop it any time
+- [ ] See the address and the port, and choose the port yourself
+- [ ] Sync over the internet, without an account or a server to pay for
+- [ ] Sync through a folder or file you already share between your devices
 
 ## Later
 
