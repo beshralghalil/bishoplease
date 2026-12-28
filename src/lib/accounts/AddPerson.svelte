@@ -48,7 +48,7 @@
     spellcheck="false"
     bind:value={chessCom}
   />
-  <p class="muted">One of the two is enough. No password, because games are public.</p>
+
   <div>
     <button type="submit" class="primary" disabled={isBusy || !accounts.length}>
       {isBusy ? 'Linking…' : 'Link accounts'}
@@ -67,11 +67,6 @@
 
   input {
     margin: 2px 0 10px;
-  }
-
-  p {
-    margin-bottom: 12px;
-    font-size: 0.875rem;
   }
 
   div {

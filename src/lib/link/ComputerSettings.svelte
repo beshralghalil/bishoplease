@@ -63,8 +63,8 @@
   </button>
 {:else if link.state}
   <p>
-    Have the same saved games, accounts, reviews and training as on your computer, and use its
-    engine. On your computer, open Settings, then Phone, to get a code.
+    The same games, accounts, reviews and training on both. Encrypted, and only in your network. On
+    your computer, open Settings, then Phone, to get a code.
   </p>
   <form onsubmit={connect}>
     <label for="{id}-code">Code</label>

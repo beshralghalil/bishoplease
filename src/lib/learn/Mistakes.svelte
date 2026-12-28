@@ -90,8 +90,7 @@
     {:else if waiting}
       <p>
         {games ? `${games.toLocaleString()} reviewed, ` : ''}{waiting.toLocaleString()}
-        {waiting === 1 ? 'game waits' : 'games wait'}. The engine goes through them while you do
-        something else, the newest first.
+        to go. Runs in the background.
       </p>
     {:else}
       <p>
@@ -160,10 +159,7 @@
             {/each}
           </select>
         </header>
-        <p class="muted">
-          Without the first ten moves, which are often known by heart. Hard positions take longer
-          and also bring more mistakes.
-        </p>
+        <p class="muted">Without the first ten moves.</p>
         <div class="tables">
           {@render rates(
             'Time for the move',

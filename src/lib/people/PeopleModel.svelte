@@ -5,10 +5,7 @@
 
 {#if !people.isInstalled}
   <div>
-    <p>
-      The model of people is a small network that learned from millions of games. It plays like
-      people of any rating, and knows what they would find.
-    </p>
+    <p>Plays like people of any rating, and knows what they would find.</p>
     {#if people.task}
       <TaskBar task={people.task} />
     {:else}

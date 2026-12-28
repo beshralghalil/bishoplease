@@ -251,9 +251,7 @@
     onclickcapture={hidePreview}
   >
     {#if isEmpty}
-      <p class="muted">
-        Play a move on the board. Go back and try another, and it appears here as a branch.
-      </p>
+      <p class="muted">Play a move, go back and try another.</p>
     {:else}
       <div
         class="graph"

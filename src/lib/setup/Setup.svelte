@@ -25,11 +25,6 @@
         Install an engine to analyse games and play against. It runs on your computer, so it also
         works offline.
       </p>
-    {:else}
-      <p>
-        Link your accounts, and your games come here by themselves. The engine finds your mistakes
-        and brilliant moves in them.
-      </p>
     {/if}
   </div>
   {#if step === 'engine'}

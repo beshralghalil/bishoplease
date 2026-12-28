@@ -14,10 +14,7 @@
   void link.refresh();
 </script>
 
-<p>
-  Have the same saved games, accounts, reviews and training on your phone, and let it use the engine
-  of this computer. Everything stays in your own network and is encrypted.
-</p>
+<p>The same games, accounts, reviews and training on both. Encrypted, and only in your network.</p>
 {#if code}
   <p>On your phone, open Settings, then Computer, and type this code.</p>
   <p class="code"><b>{code}</b></p>

@@ -7,10 +7,7 @@
 
 <section aria-labelledby="master">
   <h2 id="master">Guess the master’s move</h2>
-  <p>
-    Play the winner’s side of a real game and find each move. The engine tells you when another move
-    was just as good.
-  </p>
+  <p>Find the winner’s moves in a real game.</p>
   <div class="row">
     {#if collection.databases.length}
       <button type="button" onclick={() => desk.guessMaster()}>Start a random game</button>

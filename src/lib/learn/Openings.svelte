@@ -69,10 +69,7 @@
       {/each}
     </ul>
   {:else if found.answer}
-    <p>
-      A repertoire is the moves you want to play. Build it on the board, and the daily training asks
-      you for each one just before you forget it.
-    </p>
+    <p>The moves you want to play, asked again before you forget them.</p>
   {/if}
   <div class="row">
     <button type="button" onclick={() => create('white')}>New for White</button>

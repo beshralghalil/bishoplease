@@ -99,10 +99,7 @@
       {#if duplicates === 0}<span class="muted" role="status">No duplicates.</span>{/if}
     {/if}
   </div>
-  <p class="muted">
-    Any collection in PGN works, such as Lumbra's Gigabase or the ones on ajedrezdata.com. Download
-    and unpack it, then add the file. A million games need about 3 GB on your disk.
-  </p>
+  <p class="muted">Any PGN file works. A million games need about 3 GB.</p>
 </section>
 
 {#if found.problem}

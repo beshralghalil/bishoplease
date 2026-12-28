@@ -69,11 +69,7 @@
 </script>
 
 {#if engine.id !== analysis.active?.id}
-  <Field
-    id="{id}-second"
-    label="Second engine"
-    help="Shows its best lines below the ones of the engine in use. The two share the threads."
-  >
+  <Field id="{id}-second" label="Second engine" help="Shows its lines too. Both share the threads.">
     <input
       id="{id}-second"
       type="checkbox"

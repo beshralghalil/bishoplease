@@ -121,10 +121,6 @@
           <p class="muted">No games yet.</p>
         {/if}
       {:else if collection.isLoaded}
-        <p>
-          Link your account to see your games here. Only your username is needed, because games are
-          public.
-        </p>
         <NoAccount />
       {/if}
     </section>

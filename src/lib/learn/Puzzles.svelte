@@ -23,10 +23,7 @@
 {:else if totals.answer && !totals.answer.puzzles}
   <section>
     <h2>Get puzzles</h2>
-    <p>
-      300,000 puzzles from real games, made by Lichess and free for everyone (CC0). They work
-      offline.
-    </p>
+    <p>300,000 puzzles from Lichess (CC0), for offline use.</p>
     <div class="row">
       {#if puzzles.task}
         <TaskBar task={puzzles.task} />
@@ -74,7 +71,7 @@
     {#if totals.answer.failed}
       <p>
         {totals.answer.failed === 1 ? '1 puzzle comes' : `${totals.answer.failed} puzzles come`}
-        back in the daily training. You can also try the shakiest now.
+        back in the daily training.
       </p>
       <div class="row">
         <button type="button" onclick={() => desk.practise('puzzle')}>Try them again</button>

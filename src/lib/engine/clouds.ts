@@ -6,14 +6,12 @@ export const CLOUDS = [
     id: 'lichess',
     setting: 'cloudEval',
     name: 'Lichess Cloud',
-    about:
-      'Deep analyses that people on Lichess already made. Best for openings and famous games. Every position you stay at is sent to lichess.org, without your name.',
+    about: 'Deep analyses from Lichess. Sees each position you stay at.',
   },
   {
     id: 'chessdb',
     setting: 'chessdb',
     name: 'ChessDB',
-    about:
-      'A huge collection of openings and endgames, with a score for each move. Every position you stay at is sent to chessdb.cn, without your name.',
+    about: 'Scores for openings and endgames. Sees each position you stay at.',
   },
 ] as const satisfies { id: CloudId; setting: string; name: string; about: string }[];

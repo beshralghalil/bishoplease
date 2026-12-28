@@ -63,10 +63,7 @@
             {/if}
           {/each}
           {#if people.isInstalled}
-            <Row
-              title={MAIA}
-              about="Plays like people of any rating, and knows how many of them find a move. It does not analyse."
-            >
+            <Row title={MAIA} about="Plays like people of any rating.">
               <button type="button" onclick={playMaia}>
                 Play <span class="visually-hidden">against {MAIA}</span>
               </button>
@@ -78,7 +75,7 @@
 
     <section aria-labelledby="cloud-engines">
       <h2 id="cloud-engines">Cloud engines</h2>
-      <p class="muted">Nothing to install. Their lines are shown in the engine panel.</p>
+      <p class="muted">Nothing to install.</p>
       <ul>
         {#each CLOUDS as { id, setting, name, about } (id)}
           {const isAdded = $derived(settings.values[setting])}
@@ -98,7 +95,7 @@
         <ul>
           <Row
             title={MAIA}
-            about="Learned from millions of games what people of each rating play. For bots that play like people, and to see how many would find a move. By the University of Toronto. Licence: AGPL-3.0. 21 MB."
+            about="Plays like people of any rating. University of Toronto, AGPL-3.0, 21 MB."
             task={people.task}
           >
             <button type="button" onclick={() => people.install()}>

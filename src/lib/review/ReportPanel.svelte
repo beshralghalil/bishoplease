@@ -115,7 +115,6 @@
     <p class="muted">Play some moves or open a game to review it.</p>
   {:else}
     <p>
-      Rates every move, finds the ones that decided the game, and lets you replay your mistakes.
       Takes about {seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`}.
     </p>
     <button type="button" class="primary" onclick={() => desk.report()}>Review the game</button>

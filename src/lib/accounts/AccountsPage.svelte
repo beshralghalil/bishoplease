@@ -25,12 +25,6 @@
 
   <div class={{ columns: !isEmpty }}>
     <div class="people">
-      {#if isEmpty}
-        <p>
-          Link your accounts to see your games, statistics and mistakes. You can add other people
-          too, such as a friend or a student.
-        </p>
-      {/if}
       {#each collection.people as person (person.id)}<PersonCard {person} />{/each}
       {#if isAdding || isEmpty}
         <section class="panel" aria-label="Add a person">
