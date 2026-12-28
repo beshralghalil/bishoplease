@@ -204,6 +204,14 @@ export const DEFINITIONS = [
     value: false,
   },
   {
+    key: 'plan',
+    area: 'Analysis',
+    label: 'Arrows for the plan',
+    help: 'The next moves of the best line, with a colour for each piece.',
+    kind: 'toggle',
+    value: false,
+  },
+  {
     key: 'threat',
     area: 'Analysis',
     label: 'Show the threat',
@@ -238,7 +246,7 @@ export const DEFINITIONS = [
   {
     key: 'people',
     area: 'Analysis',
-    label: 'Say how many people find the best move',
+    label: 'Say what people find, and how often they win',
     help: 'At your rating. Needs the model of people, which you can get in Downloads.',
     kind: 'toggle',
     value: true,

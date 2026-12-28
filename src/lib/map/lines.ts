@@ -27,6 +27,13 @@ export function branchOf(nodes: Nodes, id: number): MoveNode | undefined {
   }
 }
 
+/** The closest position with several moves to choose from, here or up the line. */
+export function splitOf(nodes: Nodes, id: number): MoveNode | undefined {
+  let node = nodes.get(id);
+  while (node && node.children.length < 2) node = nodes.get(node.parent ?? -1);
+  return node;
+}
+
 /** How many moves this one and everything after it hold. */
 export function countMoves(nodes: Nodes, id: number): number {
   let count = 0;

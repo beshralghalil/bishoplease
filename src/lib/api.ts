@@ -619,6 +619,10 @@ export const installPeople = (onProgress: (done: number) => void) =>
 export const guessMoves = (fen: string, rating: number) =>
   invoke<Guess[]>('guess_moves', { fen, rating });
 
+/** How games end from here between two players of this rating: White wins, draw, Black wins. */
+export const peopleChances = (fen: string, rating: number) =>
+  invoke<[number, number, number]>('people_chances', { fen, rating });
+
 export const trainingTotals = () => invoke<TrainingTotals>('training_totals');
 /** The oldest day first. `day` is when today began, in seconds since 1970. */
 export const trainingProgress = (day: number, days: number) =>

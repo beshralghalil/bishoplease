@@ -91,6 +91,7 @@ pub fn run() {
             people::has_people,
             people::install_people,
             people::guess_moves,
+            people::people_chances,
             review::evaluate,
             review::judge_position,
             review::stop_judge,

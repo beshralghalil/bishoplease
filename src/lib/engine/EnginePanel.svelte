@@ -20,6 +20,7 @@
 
   const isOn = $derived(settings.values.engineOn);
   const isThreat = $derived(settings.values.threat);
+  const hasPlan = $derived(settings.values.plan);
   const hasArrow = $derived(settings.values.engineArrows);
   const thinking = $derived(analysis.thinking);
   const lines = $derived(thinking?.lines.slice(0, isSimple ? 1 : undefined) ?? []);
@@ -67,6 +68,15 @@
       >
         Arrow
       </button>
+      {#if !isSimple}<button
+          type="button"
+          class="quiet"
+          aria-pressed={hasPlan}
+          title="Show where the pieces want to go"
+          onclick={() => settings.set('plan', !hasPlan)}
+        >
+          Plan
+        </button>{/if}
       <label>
         <input
           type="checkbox"

@@ -6,6 +6,7 @@
   import PlayerStrip from './board/PlayerStrip.svelte';
   import TypedMove from './board/TypedMove.svelte';
   import { getDesk } from './desk.svelte';
+  import { planOf } from './engine/plan';
   import EnginePanel from './engine/EnginePanel.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
@@ -80,6 +81,7 @@
     if (!move || game.isPlaying || demo.isOn) return [];
     // In check there is no threat to show, so Rust analyses the position itself.
     const isOfThreat = isThreat && analysis.target !== node?.fen;
+    if (values.plan && !isSimple) return planOf(best.moves);
     if (!isOfThreat && !values.engineArrows) return [];
     return [{ color: isOfThreat ? 'red' : 'blue', from: move.slice(0, 2), to: move.slice(2, 4) }];
   });

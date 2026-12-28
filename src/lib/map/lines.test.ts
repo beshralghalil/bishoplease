@@ -47,3 +47,8 @@ it('moves between the alternatives of the closest choice', () => {
   expect(lines.nextAlternative(nodes, 1, -1)).toBe(8);
   expect(lines.nextAlternative(nodes, 0, 1)).toBeUndefined();
 });
+
+it('finds where lines split', () => {
+  expect([6, 5, 3, 4, 0].map((id) => lines.splitOf(nodes, id)?.id)).toEqual([5, 5, 1, 1, 0]);
+  expect(lines.splitOf(tree([1, 0]), 1)).toBeUndefined();
+});

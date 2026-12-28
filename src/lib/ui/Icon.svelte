@@ -3,6 +3,7 @@
     add: 'M12 5v14M5 12h14',
     back: 'm14 6-6 6 6 6',
     close: 'm6 6 12 12M18 6 6 18',
+    compare: 'M4 5h6v14H4zM14 5h6v14h-6z',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     down: 'm6 9 6 6 6-6',
     chart: 'M4 20h16M7 16v-4m5 4V5m5 11V9',

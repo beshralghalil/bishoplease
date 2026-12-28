@@ -41,6 +41,18 @@ pub fn install_people(app: AppHandle, on_progress: Channel<f64>) -> Result<(), E
     Ok(human::install(&folder(&app)?, progress(&app, "people", on_progress))?)
 }
 
+/// How games between people with this rating end from here: White wins, draw, Black wins.
+#[tauri::command(async)]
+pub fn people_chances(
+    app: AppHandle,
+    people: State<'_, People>,
+    fen: &str,
+    rating: u16,
+) -> Result<[f32; 3], Error> {
+    let position = Position::from_fen(fen)?;
+    Ok(people.model(&app)?.chances(&position, rating)?)
+}
+
 /// What people with this rating would play, the likeliest first.
 #[tauri::command(async)]
 pub fn guess_moves(

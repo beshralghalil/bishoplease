@@ -14,6 +14,10 @@ const FILE: &str = "maia3-5m.onnx";
 /// The ratings it learned from.
 pub const RATINGS: RangeInclusive<u16> = 600..=2600;
 
+/// What the network answers with.
+const MOVES: usize = 0;
+const RESULT: usize = 1;
+
 pub struct Human(Arc<TypedRunnableModel>);
 
 /// A legal move and the share of people who would play it, from 0 to 1.
@@ -68,7 +72,7 @@ impl Human {
         if replies.is_empty() {
             return Ok(Vec::new());
         }
-        let scores = self.scores(position, rating).map_err(broken)?;
+        let scores = self.ask(position, rating, MOVES).map_err(broken)?;
         let is_white = position.is_white_to_move();
         let score = |played: &Played| {
             let index = encoding::index(&played.uci, is_white);
@@ -86,13 +90,25 @@ impl Human {
         Ok(guesses)
     }
 
-    fn scores(&self, position: &Position, rating: u16) -> TractResult<Vec<f32>> {
+    /// How games between two people of this rating end from here: White wins, draw, Black wins.
+    pub fn chances(&self, position: &Position, rating: u16) -> Result<[f32; 3], Error> {
+        let scores = self.ask(position, rating, RESULT).map_err(broken)?;
+        // For the side to move: it loses, draws or wins.
+        let &[loss, draw, win] = scores.as_slice() else {
+            return Err(broken("an unknown answer"));
+        };
+        let total = loss.exp() + draw.exp() + win.exp();
+        let [loss, draw, win] = [loss, draw, win].map(|score| score.exp() / total);
+        Ok(if position.is_white_to_move() { [win, draw, loss] } else { [loss, draw, win] })
+    }
+
+    fn ask(&self, position: &Position, rating: u16, answer: usize) -> TractResult<Vec<f32>> {
         let rating = rating.clamp(*RATINGS.start(), *RATINGS.end());
         let rating = tensor1(&[f32::from(rating)]);
         let shape = [1, encoding::SQUARES, encoding::PIECES];
         let board = Tensor::from_shape(&shape, &encoding::board(position))?;
-        let answer = self.0.run(tvec!(board.into(), rating.clone().into(), rating.into()))?;
-        Ok(answer[0].to_plain_array_view::<f32>()?.iter().copied().collect())
+        let answers = self.0.run(tvec!(board.into(), rating.clone().into(), rating.into()))?;
+        Ok(answers[answer].to_plain_array_view::<f32>()?.iter().copied().collect())
     }
 }
 
@@ -150,5 +166,14 @@ mod tests {
         let black = "rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/2N5/PPPP1PPP/R1BQKBNR b KQkq - 5 4";
         let black = human.guess(&Position::from_fen(black).unwrap(), 1500).unwrap();
         assert_eq!(black[0].san, "Qxf2#");
+
+        let chances = |fen: &str| human.chances(&Position::from_fen(fen).unwrap(), 1500).unwrap();
+        for turn in ["w", "b"] {
+            let up_a_queen =
+                format!("rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR {turn} KQkq - 0 1");
+            let [white, _, black] = chances(&up_a_queen);
+            assert!(white > 0.7 && black < 0.25, "{turn} {white} {black}");
+        }
+        assert!(chances("4k3/4b3/8/8/8/8/4B3/4K3 w - - 0 1")[1] > 0.8);
     }
 }

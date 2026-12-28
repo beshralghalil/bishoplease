@@ -15,7 +15,8 @@
   import TaskBar from '../ui/TaskBar.svelte';
   import { tasks } from '../ui/tasks.svelte';
   import type { Dot } from './graph';
-  import { lineScore } from './lines';
+  import CompareDialog from './CompareDialog.svelte';
+  import { lineScore, splitOf } from './lines';
   import ScoreChip from './ScoreChip.svelte';
   import { MapView } from './view.svelte';
 
@@ -44,6 +45,7 @@
   const SPARE_WIDTH = 90;
 
   let naming = $state(false);
+  let comparing = $state(false);
   let preview = $state.raw<{ node: MoveNode; x: number; y: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scrolled = $state(0);
@@ -183,6 +185,12 @@
     >
       Explore
     </button>
+    <IconButton
+      icon="compare"
+      label="Compare two lines"
+      disabled={!splitOf(study.nodes, study.currentId)}
+      onclick={() => (comparing = true)}
+    />
     <IconButton
       icon="name"
       label={study.branch ? 'Name this side line' : 'Name this move'}
@@ -365,6 +373,10 @@
     {/if}
   </div>
 </section>
+
+{#if comparing}
+  <CompareDialog {study} {review} {orientation} onclose={() => (comparing = false)} />
+{/if}
 
 {#if preview}
   <div

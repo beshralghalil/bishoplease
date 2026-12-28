@@ -4,6 +4,7 @@
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber } from '../moves/notation';
   import San from '../moves/San.svelte';
+  import Chances from '../people/Chances.svelte';
   import Finds from '../people/Finds.svelte';
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
@@ -48,6 +49,7 @@
         {/if}
       </p>
       {#if from && best}<Finds fen={from.fen} {best} played={node.san} />{/if}
+      <Chances fen={node.fen} />
       <div class="actions">
         {#if isBlunt(label)}
           <button type="button" title={showKey(values.keyWhy)} onclick={() => desk.showWhy()}>
