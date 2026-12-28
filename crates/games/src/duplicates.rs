@@ -1,4 +1,4 @@
-use crate::{Error, Games};
+use crate::{Error, Games, store::shrink};
 
 /// Games of databases that are there more than once: same day, moves, result and last names. Names
 /// are written in many ways, such as `Carlsen,M` and `Carlsen, Magnus`. The one that knows more
@@ -30,7 +30,7 @@ impl Games {
             change.execute("DELETE FROM games WHERE id IN (SELECT id FROM doomed)", [])?;
         change.execute_batch("DROP TABLE doomed")?;
         change.commit()?;
-        connection.execute_batch("VACUUM")?;
+        shrink(&connection)?;
         Ok(removed)
     }
 }

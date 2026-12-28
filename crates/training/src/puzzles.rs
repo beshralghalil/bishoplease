@@ -2,7 +2,7 @@ use std::{
     collections::HashSet,
     fs,
     io::{BufRead, BufReader, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use chess::Position;
@@ -152,46 +152,16 @@ impl Training {
         &self,
         csv: impl Read,
         wanted: usize,
-        mut on_progress: impl FnMut(f64) -> Result<(), net::Error>,
+        on_progress: impl FnMut(f64) -> Result<(), net::Error>,
     ) -> Result<usize, Error> {
         fs::create_dir_all(self.folder())?;
         let new = self.folder().join("puzzles.new");
         if new.exists() {
             fs::remove_file(&new)?;
         }
-        let mut connection = Connection::open(&new)?;
-        // It is thrown away if anything goes wrong.
-        connection.pragma_update(None, "journal_mode", "OFF")?;
-        connection.pragma_update(None, "synchronous", "OFF")?;
-        connection.execute_batch(
-            "CREATE TABLE puzzles (id TEXT PRIMARY KEY, fen TEXT NOT NULL, moves TEXT NOT NULL,
-             rating INTEGER NOT NULL, themes INTEGER NOT NULL) WITHOUT ROWID",
-        )?;
-        let change = connection.transaction()?;
-        let mut count = 0;
-        {
-            let mut insert = change.prepare("INSERT INTO puzzles VALUES (?, ?, ?, ?, ?)")?;
-            for line in BufReader::new(csv).lines() {
-                let Some(Puzzle { id, fen, moves, rating, themes }) = parse(&line?) else {
-                    continue;
-                };
-                insert.execute(params![id, fen, moves, rating, themes])?;
-                count += 1;
-                if count % 1000 == 0 {
-                    on_progress(count as f64 / wanted as f64)?;
-                }
-                if count == wanted {
-                    break;
-                }
-            }
-        }
-        change.commit()?;
-        connection.execute_batch("CREATE INDEX puzzles_rating ON puzzles (rating, themes)")?;
-        connection.close().map_err(|(_, error)| error)?;
-        if count == 0 {
-            fs::remove_file(new)?;
-            return Err(net::Error::NotFound.into());
-        }
+        let count = write_puzzles(&new, csv, wanted, on_progress).inspect_err(|_| {
+            let _ = fs::remove_file(&new);
+        })?;
         fs::rename(new, self.puzzle_file())?;
         Ok(count)
     }
@@ -232,6 +202,44 @@ impl Training {
         }
         Ok(found)
     }
+}
+
+fn write_puzzles(
+    new: &Path,
+    csv: impl Read,
+    wanted: usize,
+    mut on_progress: impl FnMut(f64) -> Result<(), net::Error>,
+) -> Result<usize, Error> {
+    let mut connection = Connection::open(new)?;
+    // It is thrown away if anything goes wrong.
+    connection.pragma_update(None, "journal_mode", "OFF")?;
+    connection.pragma_update(None, "synchronous", "OFF")?;
+    connection.execute_batch(
+        "CREATE TABLE puzzles (id TEXT PRIMARY KEY, fen TEXT NOT NULL, moves TEXT NOT NULL,
+         rating INTEGER NOT NULL, themes INTEGER NOT NULL) WITHOUT ROWID",
+    )?;
+    let change = connection.transaction()?;
+    let mut count = 0;
+    {
+        let mut insert = change.prepare("INSERT INTO puzzles VALUES (?, ?, ?, ?, ?)")?;
+        for line in BufReader::new(csv).lines() {
+            let Some(Puzzle { id, fen, moves, rating, themes }) = parse(&line?) else {
+                continue;
+            };
+            insert.execute(params![id, fen, moves, rating, themes])?;
+            count += 1;
+            if count % 1000 == 0 {
+                on_progress(count as f64 / wanted as f64)?;
+            }
+            if count == wanted {
+                break;
+            }
+        }
+    }
+    change.commit()?;
+    connection.execute_batch("CREATE INDEX puzzles_rating ON puzzles (rating, themes)")?;
+    connection.close().map_err(|(_, error)| error)?;
+    if count == 0 { Err(net::Error::NotFound.into()) } else { Ok(count) }
 }
 
 fn read(row: &Row<'_>) -> rusqlite::Result<Puzzle> {
@@ -322,6 +330,7 @@ PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,Open
     fn a_bad_download_keeps_the_old_puzzles() {
         let (_folder, training) = with_puzzles();
         assert!(training.read_puzzles(&b"<html>"[..], 10, |_| Ok(())).is_err());
+        assert!(!training.folder().join("puzzles.new").exists());
         assert_eq!(training.totals().unwrap().puzzles, 2);
     }
 

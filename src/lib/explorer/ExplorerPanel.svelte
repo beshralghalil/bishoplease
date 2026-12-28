@@ -18,9 +18,19 @@
   const PAUSE = 120;
 
   const scope = $derived<Scope>(settings.values.explorerScope);
+  /** Counting can take a while, so going back and forth counts nothing twice. */
+  const known = $derived.by(() => {
+    void collection.version;
+    return new Map<string, ExplorerMove[]>();
+  });
   const found = new Lookup(
-    () => (collection.sources.length ? { fen: node.fen, scope } : undefined),
-    ({ fen, scope }) => api.explore(fen, scope),
+    () => (collection.sources.length ? { fen: node.fen, scope, known } : undefined),
+    async ({ fen, scope, known }) => {
+      const key = `${scope} ${fen}`;
+      const moves = known.get(key) ?? (await api.explore(fen, scope));
+      known.set(key, moves);
+      return moves;
+    },
     PAUSE,
   );
   const isEndgame = $derived(settings.values.tablebase && readPieces(node.fen).length <= 7);

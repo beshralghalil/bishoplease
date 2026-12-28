@@ -1,0 +1,89 @@
+<script lang="ts">
+  import { isPhone } from '../ui/device';
+
+  /** What comes with the app. What you download says it on its own page. */
+  const PARTS = [
+    ...(isPhone
+      ? [
+          {
+            name: 'Stockfish',
+            about: 'The engine, by the Stockfish developers. GPL-3.0.',
+            url: 'https://github.com/official-stockfish/Stockfish',
+          },
+        ]
+      : []),
+    {
+      name: 'chessground',
+      about: 'The board, by Lichess. GPL-3.0 or later.',
+      url: 'https://github.com/lichess-org/chessground',
+    },
+    {
+      name: 'Pieces',
+      about:
+        'Cburnett by Colin M.L. Burnett and Merida by Armando Hernandez Marroquin, GPL-2.0 or later. Chessnut by Alexis Luengas, Apache-2.0. Fantasy, Celtic and Spatial by Maurizio Monge, MIT. RhosGFX, CC0.',
+      url: 'https://github.com/lichess-org/lila/tree/master/public/piece',
+    },
+    {
+      name: 'Names of openings',
+      about: 'Collected by Lichess. CC0.',
+      url: 'https://github.com/lichess-org/chess-openings',
+    },
+    {
+      name: 'Sounds',
+      about: 'By JJTaynos. CC0.',
+      url: 'https://freesound.org/people/JJTaynos/sounds/733927/',
+    },
+    {
+      name: 'Atkinson Hyperlegible Next',
+      about: 'The font, by the Braille Institute. SIL Open Font License 1.1.',
+      url: 'https://github.com/googlefonts/atkinson-hyperlegible-next',
+    },
+  ];
+</script>
+
+<p>
+  Bishop, Please is free software. You may use, share and change it under the GPL-3.0 or any later
+  version. It comes without any warranty.
+</p>
+<p class="muted url">https://github.com/beshralghalil/bishoplease</p>
+<h3>Made with</h3>
+<dl>
+  {#each PARTS as { name, about, url } (name)}
+    <dt>{name}</dt>
+    <dd>{about} <span class="muted url">{url}</span></dd>
+  {/each}
+</dl>
+<p class="muted">
+  The libraries behind it, and their licences, are listed in Cargo.lock and pnpm-lock.yaml in the
+  source code.
+</p>
+
+<style>
+  h3 {
+    margin-block: 16px 4px;
+    font-size: 1rem;
+  }
+
+  p + p {
+    margin-top: 6px;
+  }
+
+  dl {
+    margin: 0 0 12px;
+  }
+
+  dt {
+    margin-top: 10px;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .url {
+    display: block;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+</style>

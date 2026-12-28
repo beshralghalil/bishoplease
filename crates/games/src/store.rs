@@ -22,7 +22,7 @@ const BATCH: usize = 5_000;
 const TOLD: usize = 20;
 
 /// Each one brings the file from one version to the next. Only ever add to the end.
-const STEPS: [&str; 6] = [
+const STEPS: [&str; 7] = [
     "
     CREATE TABLE sources (
         id INTEGER PRIMARY KEY,
@@ -120,6 +120,12 @@ const STEPS: [&str; 6] = [
     CREATE VIEW own AS SELECT * FROM games WHERE you IS NOT NULL AND NOT hidden AND source IN (
         SELECT sources.id FROM sources JOIN people ON people.id = person WHERE active
     );
+    ",
+    // To count the games of a source without reading them.
+    "
+    CREATE INDEX games_shown ON games (source, hidden);
+    -- An update that was stopped could leave a gap. The next round fills it.
+    UPDATE sources SET synced = NULL WHERE kind <> 'database';
     ",
 ];
 
@@ -297,8 +303,7 @@ impl Games {
         )?;
         change.execute("DELETE FROM sources WHERE id = ?", [id])?;
         change.commit()?;
-        connection.execute_batch("VACUUM")?;
-        Ok(())
+        Ok(shrink(&connection)?)
     }
 
     pub(crate) fn mark_synced(&self, id: i64) -> Result<(), Error> {
@@ -319,11 +324,6 @@ impl Games {
     }
 
     /// When the newest game of an account was played, in seconds since 1970.
-    pub(crate) fn newest(&self, id: i64) -> Result<Option<i64>, Error> {
-        let newest = "SELECT unixepoch(max(played)) FROM games WHERE source = ?";
-        Ok(self.connect()?.query_row(newest, [id], |row| row.get(0))?)
-    }
-
     /// Adds games to a source and leaves out the ones it has. `on_progress` gets the number
     /// of games so far and can stop the import. What was read until then stays.
     pub fn import(
@@ -426,6 +426,17 @@ pub(crate) fn open(path: &Path) -> Result<Connection, rusqlite::Error> {
     connection.busy_timeout(Duration::from_secs(30))?;
     connection.pragma_update(None, "journal_mode", "WAL")?;
     Ok(connection)
+}
+
+/// Gives space back to the disk once a quarter of the file is empty. That copies the whole file, so
+/// it is not worth it for less. New games fill what is left.
+pub(crate) fn shrink(connection: &Connection) -> rusqlite::Result<()> {
+    let is_worth_it = connection.query_row(
+        "SELECT freelist_count * 4 > page_count FROM pragma_freelist_count, pragma_page_count",
+        [],
+        |row| row.get(0),
+    )?;
+    if is_worth_it { connection.execute_batch("VACUUM") } else { Ok(()) }
 }
 
 fn add(
@@ -679,14 +690,13 @@ pub(crate) mod tests {
         let go_on = |_| ControlFlow::Continue(());
         let again = games.import(bob, TWO_GAMES.as_bytes(), go_on).unwrap();
         assert_eq!(again, Imported { added: 0, read: 2 });
-        assert_eq!(games.newest(bob).unwrap(), Some(1_798_185_600));
         assert!(matches!(games.add_source(Kind::Lichess, "BOB", None), Err(Error::Known)));
     }
 
     #[test]
     fn an_older_file_is_brought_up_to_date() {
         let (_folder, games, _) = games();
-        let old = "DROP VIEW own; ALTER TABLE sources DROP COLUMN person; DROP TABLE people;
+        let old = "DROP INDEX games_shown; DROP VIEW own; ALTER TABLE sources DROP COLUMN person; DROP TABLE people;
                    ALTER TABLE games DROP COLUMN control; ALTER TABLE games DROP COLUMN clocks;
                    DROP TABLE slips; DROP TABLE reviews;
                    ALTER TABLE games DROP COLUMN white_title; ALTER TABLE games DROP COLUMN black_title;

@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use chess::{Eval, Gain, Played, Position, Score, explain};
-use engine::{Analyst, Limit, Search};
+use engine::{Analyst, EngineConfig, Limit, Search};
 use games::{Cache, Limits};
 use tauri::{AppHandle, Manager, State};
 
@@ -15,8 +15,9 @@ use crate::{collection, engines, error::Error, workspace::Workspace};
 
 const TIME: std::ops::RangeInclusive<u32> = 50..=60_000;
 
+/// The engine that runs, and what it was started with.
 #[derive(Default)]
-pub struct Judge(Mutex<Option<Analyst>>);
+pub struct Judge(Mutex<Option<(EngineConfig, Analyst)>>);
 
 /// Whether answers are kept for the next time.
 pub struct Keeping(AtomicBool);
@@ -91,7 +92,7 @@ impl Judges {
 }
 
 impl Judge {
-    fn analyst(&self) -> MutexGuard<'_, Option<Analyst>> {
+    fn analyst(&self) -> MutexGuard<'_, Option<(EngineConfig, Analyst)>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -119,21 +120,23 @@ impl Judge {
         {
             return Ok(Some(eval));
         }
-        let mut analyst = self.analyst();
-        if analyst.is_none() {
-            let mut config = engines::launch(&engine);
-            let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
-            config.options.retain(|(name, _)| !is_extra(name));
-            // The second line tells whether there was only one good move.
-            config.options.push(("MultiPV".into(), "2".into()));
-            *analyst = Some(Analyst::start(config)?);
+        let mut config = engines::launch(&engine);
+        let is_extra = |name: &str| name == "MultiPV" || background && name == "Threads";
+        config.options.retain(|(name, _)| !is_extra(name));
+        // The second line tells whether there was only one good move.
+        config.options.push(("MultiPV".into(), "2".into()));
+        let mut running = self.analyst();
+        // The person may have chosen another engine since the last question.
+        if running.as_ref().is_none_or(|(old, _)| *old != config) {
+            *running = None;
+            *running = Some((config.clone(), Analyst::start(config)?));
         }
         let limit = Limit::Milliseconds(milliseconds);
         let search = Search { fen: position.fen(), limit };
-        let answer = analyst.as_mut().ok_or(Error::NoEngine)?.ask(search);
+        let answer = running.as_mut().ok_or(Error::NoEngine)?.1.ask(search);
         if answer.is_err() {
             // It stopped. The next question starts a new one.
-            *analyst = None;
+            *running = None;
         }
         let (lines, _) = answer?;
         let mut lines = lines.into_iter();

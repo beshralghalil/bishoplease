@@ -258,7 +258,13 @@ pub fn connect_computer(
 #[tauri::command(async)]
 pub fn forget_computer(app: AppHandle, config: State<'_, Configuration>) -> Result<(), Error> {
     if engines::find(&app, Some(engines::COMPUTER)).is_ok() {
-        engines::remove_engine(app.clone(), app.state(), app.state(), engines::COMPUTER)?;
+        engines::remove_engine(
+            app.clone(),
+            app.state(),
+            app.state(),
+            app.state(),
+            engines::COMPUTER,
+        )?;
     }
     config.update(&app, |config| {
         config.computer = None;

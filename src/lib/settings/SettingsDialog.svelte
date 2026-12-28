@@ -8,6 +8,7 @@
   import { isPhone } from '../ui/device';
   import Dialog from '../ui/Dialog.svelte';
   import { notices } from '../ui/notices.svelte';
+  import About from './About.svelte';
   import { DEFINITIONS, matches, relevant } from './definitions';
   import Field from './Field.svelte';
   import SettingField from './SettingField.svelte';
@@ -26,6 +27,7 @@
   let { analysis, study, query: first = '', onengines, onclose }: Props = $props();
 
   const ENGINES = 'Engines';
+  const ABOUT = 'About';
   const LINK = isPhone ? 'Computer' : 'Phone';
   const AREAS = [
     'General',
@@ -39,6 +41,7 @@
     'Your games',
     LINK,
     'Shortcuts',
+    ABOUT,
   ];
 
   const isArea = $derived(AREAS.includes(first));
@@ -111,6 +114,9 @@
         {:else if name === LINK && isLinkShown}
           {#if query}<h3>{name}</h3>{/if}
           {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
+        {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
+          {#if query}<h3>{name}</h3>{/if}
+          <About />
         {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
           {#if query}<h3>{name}</h3>{/if}
           {#each definitions as definition (definition.key)}

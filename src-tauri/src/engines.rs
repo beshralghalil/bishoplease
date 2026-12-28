@@ -16,6 +16,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::{
     config::{Configuration, EngineEntry},
     error::Error,
+    review::Judges,
     tasks::progress,
     workspace::Workspace,
 };
@@ -342,11 +343,13 @@ pub fn remove_engine(
     app: AppHandle,
     config: State<'_, Configuration>,
     engines: State<'_, Engines>,
+    judges: State<'_, Judges>,
     id: &str,
 ) -> Result<(), Error> {
     let entry = find(&app, Some(id))?;
     // Windows cannot delete a program that is running.
     engines.shut_down();
+    judges.leave();
     config.update(&app, |config| {
         config.engines.retain(|engine| engine.id != id);
         if config.active_engine.as_deref() == Some(id) {

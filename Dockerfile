@@ -75,13 +75,15 @@ COPY scripts/android-stockfish.sh scripts/
 RUN scripts/android-stockfish.sh
 COPY --from=modules /app/node_modules node_modules
 COPY . .
-# Android only updates an app that has the same key as before. Without yours, one is made and
-# kept in the cache.
+# Android only updates an app that has the same key as before. Without yours, a test key is made and
+# kept in the cache. The files of your key exist only while this step runs.
 RUN --mount=type=cache,id=cargo,target=/usr/local/cargo/registry \
   --mount=type=cache,id=bishoplease-android,target=target \
   --mount=type=cache,id=gradle,target=/root/.gradle \
   --mount=type=cache,id=bishoplease-key,target=/root/.android \
   --mount=type=secret,id=key \
+  --mount=type=secret,id=release-key,target=/run/secrets/release.jks \
+  --mount=type=secret,id=release-properties,target=/app/src-tauri/gen/android/keystore.properties \
   if [ -f /run/secrets/key ]; then cp /run/secrets/key /root/.android/debug.keystore; fi \
   && pnpm tauri android build --target aarch64 --apk \
   && mkdir /out \

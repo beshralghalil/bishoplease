@@ -21,7 +21,7 @@ const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 const UPDATE_INTERVAL: Duration = Duration::from_millis(50);
 
 /// All it takes to add a UCI engine.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EngineConfig {
     pub program: PathBuf,
     pub args: Vec<String>,

@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::{Error, Games, Keep, Kind, Rules, Source, store::go_on};
 
 const PGN: &str = "application/x-chess-pgn";
+/// Games of long time controls may arrive late.
+const OVERLAP: i64 = 86_400;
 /// A website with public games. Reading them needs only the name of the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Site {
@@ -74,8 +76,7 @@ impl Site {
         first: usize,
         on_progress: impl FnMut(Reading) -> Result<(), net::Error>,
     ) -> Result<usize, Error> {
-        // Without a finished first time, start over. Known games are left out anyway.
-        let since = if source.synced.is_some() { games.newest(source.id)? } else { None };
+        let since = since(source.synced);
         let first = match source.rules.keep {
             None => Some(first),
             Some(Keep::Newest(count)) => Some(count),
@@ -92,6 +93,12 @@ impl Site {
         games.mark_synced(source.id)?;
         games.added_since(source.id, last)
     }
+}
+
+/// From the last update that finished, not from the newest game: the sites send the newest first,
+/// so one that stopped half way has a gap behind it. Known games are left out anyway.
+fn since(synced: Option<i64>) -> Option<i64> {
+    synced.map(|at| at - OVERLAP)
 }
 
 fn lichess(
@@ -256,8 +263,11 @@ fn month(seconds: i64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::ControlFlow;
+
     use super::*;
     use crate::Query;
+    use crate::store::tests::games;
 
     #[test]
     fn knows_the_month() {
@@ -270,6 +280,20 @@ mod tests {
         ] {
             assert_eq!(month(seconds), name);
         }
+    }
+
+    #[test]
+    fn an_update_that_stopped_leaves_no_gap() {
+        let (_folder, games, bob) = games();
+        let synced = || games.sources().unwrap()[0].synced;
+        assert_eq!(since(synced()), None);
+        games.mark_synced(bob).unwrap();
+        let finished = synced().unwrap();
+        // Only the newest of many new games arrives.
+        let newest = "[Site \"https://lichess.org/bbbbbbbb\"]\n[White \"bob\"]\n[Black \"Cy\"]\n\
+                      [UTCDate \"2099.01.01\"]\n\n1. e4 e5 *\n";
+        games.import(bob, newest.as_bytes(), |_| ControlFlow::Break(())).unwrap();
+        assert_eq!(since(synced()), Some(finished - OVERLAP));
     }
 
     #[test]

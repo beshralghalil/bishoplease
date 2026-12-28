@@ -5,6 +5,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     hash::{DefaultHasher, Hash, Hasher},
+    path::Path,
     time::{Duration, UNIX_EPOCH},
 };
 
@@ -26,7 +27,7 @@ pub struct Copy {
     pub modified: u64,
 }
 
-/// By name. `None` is a file that is too large.
+/// By name. `None` is a file that is too large or cannot be read now. It stays as it is.
 pub type Copies = BTreeMap<String, Option<Copy>>;
 /// By name. `None` deletes it.
 pub type Changes = BTreeMap<String, Option<Copy>>;
@@ -104,16 +105,14 @@ pub fn remember(here: &Copies, there: &Copies, seen: &Seen) -> Seen {
 
 impl Library {
     pub fn copies(&self) -> Result<Copies, Error> {
-        let names = self.list()?.into_iter().map(|entry| (entry.name, entry.modified));
-        let read = |(name, modified): (String, u64)| {
-            let path = self.path(&name)?;
-            if fs::metadata(&path)?.len() > LARGEST {
-                return Ok((name, None));
-            }
-            let text = String::from_utf8_lossy(&fs::read(path)?).into_owned();
-            Ok((name, Some(Copy { text, modified })))
+        let read = |path: &Path| {
+            let about = fs::metadata(path).ok().filter(|about| about.len() <= LARGEST)?;
+            let modified = about.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+            let text = String::from_utf8_lossy(&fs::read(path).ok()?).into_owned();
+            Some(Copy { text, modified })
         };
-        names.map(read).collect()
+        // A game that is missing here counts as deleted, so every file has to be in it.
+        Ok(self.games()?.into_iter().map(|(name, path)| (name, read(&path))).collect())
     }
 
     /// Changes one game, unless it is no longer what the plan was made for.
@@ -139,7 +138,14 @@ impl Library {
         } else if now.is_some() {
             let bin = self.folder().join(DELETED);
             fs::create_dir_all(&bin)?;
-            fs::rename(path, bin.join(format!("{}.pgn", files::split(name).1)))?;
+            let title = files::split(name).1;
+            let names = (1..).map(|number| match number {
+                1 => bin.join(format!("{title}.pgn")),
+                _ => bin.join(format!("{title} {number}.pgn")),
+            });
+            // Another game with this title may be there already.
+            let free = names.into_iter().find(|name| !name.exists()).unwrap_or_default();
+            fs::rename(path, free)?;
         }
         Ok(true)
     }
@@ -249,5 +255,26 @@ mod tests {
         assert!(library.copies().unwrap().is_empty());
         assert!(folder.path().join(".deleted/A.pgn").exists());
         assert!(library.change("../A", None, a).is_err());
+        // The next one with this title does not replace it.
+        assert!(library.change("A", None, b).unwrap());
+        assert!(library.change("A", b, None).unwrap());
+        assert!(folder.path().join(".deleted/A 2.pgn").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_deleted() {
+        use std::os::unix::fs::symlink;
+
+        let folder = tempfile::tempdir().unwrap();
+        let library = Library::new(folder.path().to_owned());
+        let both = copies(&[("A", "1. e4"), ("B", "1. d4")]);
+        library.change("B", None, both["B"].as_ref()).unwrap();
+        // Nothing can be read through a link to nowhere, whoever runs this.
+        symlink("nowhere", folder.path().join("A.pgn")).unwrap();
+        let here = library.copies().unwrap();
+        assert_eq!(here["A"], None);
+        let seen = remember(&both, &both, &Seen::new());
+        assert_eq!(plan(&here, &both, &seen), Plan::default());
     }
 }

@@ -2,8 +2,8 @@ use chess::{Document, Game, Position};
 
 use crate::{Error, Link};
 
-/// Larger collections need the database planned for phase 2.
-pub const MAX_GAMES: usize = 200;
+/// Each game becomes a file. More of them belong in a database.
+const MAX_GAMES: usize = 200;
 
 /// Reads a link, a FEN or PGN, whichever the text is.
 pub fn read_text(text: &str) -> Result<Vec<Document>, Error> {
@@ -14,7 +14,8 @@ pub fn read_text(text: &str) -> Result<Vec<Document>, Error> {
     if let Ok(position) = Position::from_fen(text) {
         return Ok(vec![Document::new(Game::new(&position))]);
     }
-    Ok(chess::read_games(text, MAX_GAMES)?)
+    let games = chess::read_games(text, MAX_GAMES + 1)?;
+    if games.len() > MAX_GAMES { Err(Error::TooMany(MAX_GAMES)) } else { Ok(games) }
 }
 
 /// A name for a game, from who played it and when.
@@ -42,6 +43,13 @@ mod tests {
     fn names_games_after_the_players() {
         let games = read_text("[White \"Ann\"]\n[Black \"Bo\"]\n[Date \"2026.12.25\"]\n\n1. e4 *");
         assert_eq!(title(games.unwrap()[0].game()), "Ann vs Bo 2026");
+    }
+
+    #[test]
+    fn says_when_there_are_too_many_games() {
+        let games = |count| "[White \"Ann\"]\n\n1. e4 *\n\n".repeat(count);
+        assert_eq!(read_text(&games(MAX_GAMES)).unwrap().len(), MAX_GAMES);
+        assert!(matches!(read_text(&games(MAX_GAMES + 1)), Err(Error::TooMany(_))));
     }
 
     #[test]

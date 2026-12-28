@@ -14,6 +14,14 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Your own key, which stays out of git: storeFile, password and keyAlias.
+val keyProperties = Properties().apply {
+    val propFile = rootProject.file("keystore.properties")
+    if (propFile.exists()) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+
 android {
     compileSdk = 37
     namespace = "app.bishoplease"
@@ -30,6 +38,16 @@ android {
         // Unpacks libstockfish.so to disk, the only place Android lets us run it from.
         jniLibs.useLegacyPackaging = true
     }
+    signingConfigs {
+        if (!keyProperties.isEmpty) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("password")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("password")
+            }
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -44,8 +62,8 @@ android {
             }
         }
         getByName("release") {
-            // shortcut: test key, replace before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without your key, the test key of this computer. Never publish an app signed with it.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             optimization {
                enable = true
             }

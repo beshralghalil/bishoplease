@@ -6,7 +6,7 @@ mod links;
 mod sync;
 
 pub use files::{Entry, Library};
-pub use import::{MAX_GAMES, read_text, title};
+pub use import::{read_text, title};
 pub use links::Link;
 pub use sync::{Changes, Copies, Copy, Plan, Seen, fingerprint, plan, remember};
 
@@ -20,6 +20,10 @@ pub enum Error {
     Download(net::Error),
     #[error("No finished game was found at this link.")]
     NoGameAtLink,
+    #[error(
+        "There are more than {0} games in it. Add it in Downloads, Databases, to search them all."
+    )]
+    TooMany(usize),
     #[error("“{0}” cannot be used as a name.")]
     Name(String),
     #[error("Move or delete the games in this folder first.")]

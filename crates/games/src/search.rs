@@ -142,17 +142,26 @@ impl Games {
 
         let filter = conditions.join(" AND ");
         let connection = self.connect()?;
-        let count = format!("SELECT count(*) FROM games WHERE {filter}");
-        let total = connection.query_row(&count, params_from_iter(&values), |row| row.get(0))?;
-        let page = format!(
-            "SELECT *, (SELECT accuracy FROM reviews WHERE game = id) AS accuracy
-             FROM games WHERE {filter} ORDER BY played DESC, id DESC
-             LIMIT {PAGE} OFFSET {}",
+        // Text is slow to compare, so then one pass finds the page and the number of matches. Without
+        // it the index has the page at once.
+        let texts = [&query.text, &query.player, &query.event, &query.opening];
+        let once = if texts.iter().all(|text| text.trim().is_empty()) { "NOT" } else { "" };
+        let mut page = connection.prepare(&format!(
+            "WITH hits AS {once} MATERIALIZED (SELECT id, played FROM games WHERE {filter})
+             SELECT games.*, (SELECT count(*) FROM hits) AS total,
+                 (SELECT accuracy FROM reviews WHERE game = games.id) AS accuracy
+             FROM (SELECT id FROM hits ORDER BY played DESC, id DESC LIMIT {PAGE} OFFSET {}) AS page
+                 JOIN games ON games.id = page.id
+             ORDER BY games.played DESC, games.id DESC",
             query.skip
-        );
-        let mut page = connection.prepare(&page)?;
-        let games = page.query_map(params_from_iter(&values), found)?;
-        Ok(Page { total, games: games.collect::<Result<_, _>>()? })
+        ))?;
+        let mut total = 0;
+        let games = page.query_map(params_from_iter(&values), |row| {
+            total = row.get("total")?;
+            found(row)
+        })?;
+        let games = games.collect::<Result<_, _>>()?;
+        Ok(Page { total, games })
     }
 
     pub fn explore(&self, fen: &str, scope: Scope) -> Result<Vec<Next>, Error> {

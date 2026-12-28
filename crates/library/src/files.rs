@@ -46,14 +46,22 @@ impl Library {
 
     /// Newest first. Files that cannot be read are left out.
     pub fn list(&self) -> Result<Vec<Entry>, Error> {
-        let mut entries = Vec::new();
-        for folder in [String::new()].into_iter().chain(self.folders()?) {
-            for path in files(&self.folder.join(&folder))? {
-                entries.extend(read_entry(&path, &folder));
-            }
-        }
+        let games = self.games()?.into_iter();
+        let mut entries: Vec<_> =
+            games.filter_map(|(name, path)| read_entry(&path, name)).collect();
         entries.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.name.cmp(&b.name)));
         Ok(entries)
+    }
+
+    /// The name and the file of every game, also of those that cannot be read.
+    pub(crate) fn games(&self) -> Result<Vec<(String, PathBuf)>, Error> {
+        let mut games = Vec::new();
+        for folder in [String::new()].into_iter().chain(self.folders()?) {
+            for path in files(&self.folder.join(&folder))? {
+                games.extend(name_of(&path, &folder).map(|name| (name, path)));
+            }
+        }
+        Ok(games)
     }
 
     pub fn folders(&self) -> Result<Vec<String>, Error> {
@@ -210,15 +218,15 @@ fn clean(title: &str) -> String {
     name
 }
 
-fn read_entry(path: &Path, folder: &str) -> Option<Entry> {
+fn name_of(path: &Path, folder: &str) -> Option<String> {
     if path.extension()? != "pgn" {
         return None;
     }
-    let title = path.file_stem()?.to_str()?;
-    if title.starts_with('.') {
-        return None;
-    }
-    let name = if folder.is_empty() { title.to_owned() } else { format!("{folder}/{title}") };
+    let title = path.file_stem()?.to_str().filter(|title| !title.starts_with('.'))?;
+    Some(if folder.is_empty() { title.to_owned() } else { format!("{folder}/{title}") })
+}
+
+fn read_entry(path: &Path, name: String) -> Option<Entry> {
     let modified = fs::metadata(path).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     let text = String::from_utf8_lossy(&fs::read(path).ok()?).into_owned();
     let tags = text.lines().take_while(|line| line.starts_with('[') || line.trim().is_empty());
@@ -228,8 +236,8 @@ fn read_entry(path: &Path, folder: &str) -> Option<Entry> {
         value.filter(|value| !value.starts_with('?')).unwrap_or_default().to_owned()
     };
     Some(Entry {
+        folder: split(&name).0.to_owned(),
         name,
-        folder: folder.to_owned(),
         white: tag("White"),
         black: tag("Black"),
         result: tag("Result"),

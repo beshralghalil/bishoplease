@@ -42,6 +42,8 @@ fn get(url: &str, accept: &str) -> Result<ureq::Body, Error> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
+        // Or a lost connection would wait for ever, and nobody could cancel it.
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .user_agent("bishoplease")
         .build()
         .into();
