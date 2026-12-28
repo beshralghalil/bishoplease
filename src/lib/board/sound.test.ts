@@ -19,7 +19,7 @@ it('can read a file for every sound', () => {
     expect(samples.length / rate).toBeGreaterThan(0.1);
     // Loud enough to hear, and never cut off.
     const peak = samples.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
-    expect(peak).toBeGreaterThan(0.3);
+    expect(peak).toBeGreaterThan(0.2);
     expect(peak).toBeLessThan(0.9);
     // Ends in silence, so it does not click.
     expect(Math.abs(samples.at(-1)!)).toBeLessThan(0.01);

@@ -30,8 +30,8 @@
     },
     {
       name: 'Sounds',
-      about: 'By JJTaynos. CC0.',
-      url: 'https://freesound.org/people/JJTaynos/sounds/733927/',
+      about: 'Recorded by MattyCauldron, IENBA and JJTaynos. CC0.',
+      url: 'https://freesound.org/people/MattyCauldron/sounds/765866/',
     },
     {
       name: 'Atkinson Hyperlegible Next',
