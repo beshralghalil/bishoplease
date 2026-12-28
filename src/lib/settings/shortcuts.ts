@@ -15,6 +15,7 @@ export const SHORTCUTS = [
   shortcut('keyEngines', 'Engines', 'Ctrl+7'),
   shortcut('keySettings', 'Settings', 'Ctrl+,'),
   shortcut('keyNew', 'New analysis', 'Ctrl+N'),
+  shortcut('keySetUp', 'Set up a position', ''),
   shortcut('keyUndo', 'Undo', 'Ctrl+Z'),
   shortcut('keyRedo', 'Redo', 'Ctrl+Shift+Z'),
   shortcut('keyBack', 'Back', 'ArrowLeft'),

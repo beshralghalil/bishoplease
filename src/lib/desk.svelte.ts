@@ -26,7 +26,16 @@ const BATCH = 20;
 const SPRINT_BATCH = 5;
 
 export type Page =
-  'home' | 'board' | 'learn' | 'course' | 'train' | 'games' | 'accounts' | 'engines' | 'downloads';
+  | 'home'
+  | 'board'
+  | 'editor'
+  | 'learn'
+  | 'course'
+  | 'train'
+  | 'games'
+  | 'accounts'
+  | 'engines'
+  | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
 export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
@@ -53,6 +62,9 @@ export class Desk {
   /** The last page with a menu, to go back to from a board. */
   #from: Page = 'home';
   #isFromCourse = false;
+  #isFromBoard = false;
+  /** Where the next bot game starts, if not at the usual start. */
+  #start: string | undefined;
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
@@ -100,7 +112,7 @@ export class Desk {
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
-    if (!['board', 'course', 'train'].includes(page)) this.#from = page;
+    if (!['board', 'editor', 'course', 'train'].includes(page)) this.#from = page;
     this.gamesQuery = undefined;
     this.page = page;
   }
@@ -109,6 +121,7 @@ export class Desk {
   leave = () => {
     if (this.page === 'train' && this.#isFromCourse) this.go('course');
     else if (this.page === 'course') this.learn('openings');
+    else if (this.page === 'editor') this.go(this.#isFromBoard ? 'board' : this.#from);
     else this.go(['board', 'train'].includes(this.page) ? this.#from : 'home');
   };
 
@@ -134,7 +147,16 @@ export class Desk {
 
   openSaved = (name: string) => this.open(() => api.openGame(name));
 
-  openNew = () => this.open(api.newGame);
+  openNew = () => this.open(() => api.newGame());
+
+  /** Any position, with moves already played. */
+  openFrom = (fen?: string, line?: string[]) => this.open(() => api.newGame(fen, line));
+
+  /** Sets up a position, from the one you are looking at. */
+  setUp = () => {
+    if (this.page !== 'editor') this.#isFromBoard = this.page === 'board';
+    this.go('editor');
+  };
 
   /** From an account or a database. Your own games are reviewed at once. */
   async openFound(id: number): Promise<boolean> {
@@ -156,13 +178,18 @@ export class Desk {
     else this.analyseGame();
   }
 
-  play() {
-    if (this.game.isPlaying) this.go('board');
+  play(fen?: string) {
+    this.#start = fen;
+    if (this.game.isPlaying && !fen) this.go('board');
     else this.dialog = this.analysis.active || people.isInstalled ? 'play' : 'setup';
   }
 
   startGame = () =>
-    this.#startMatch({ engine: this.opponent, strength: chosenStrength(settings.values) });
+    this.#startMatch({
+      engine: this.opponent,
+      strength: chosenStrength(settings.values),
+      fen: this.#start,
+    });
 
   /** Goes on from the end of an opening. */
   playOn({ side, path }: Exercise) {

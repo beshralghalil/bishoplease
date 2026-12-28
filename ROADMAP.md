@@ -69,7 +69,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: study and train
 
-- [ ] Board editor to set up any position
+- [x] Board editor to set up any position
 - [ ] Find the first new move of a game
 - [ ] Prepare against an opponent
 - [ ] Endgame drills

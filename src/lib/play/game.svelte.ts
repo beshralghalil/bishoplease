@@ -32,6 +32,8 @@ export interface Match {
   engine: InstalledEngine | undefined;
   strength: Strength;
   you?: Color;
+  /** Where it starts. The usual start if missing. */
+  fen?: string;
   /** Moves that are already played, as UCI. */
   opening?: string[];
 }
@@ -75,7 +77,7 @@ export class BotGame {
   }
 
   /** Returns whether the game started. */
-  async start({ engine, strength, you, opening = [] }: Match): Promise<boolean> {
+  async start({ engine, strength, you, fen, opening = [] }: Match): Promise<boolean> {
     this.leave();
     const { values } = settings;
     const started = await notices.attempt(async () => {
@@ -83,7 +85,7 @@ export class BotGame {
       else await api.startBot(engine?.id ?? '', strength);
       return true;
     });
-    if (!started || !(await this.#study.open(api.newGame))) return false;
+    if (!started || !(await this.#study.open(() => api.newGame(fen)))) return false;
 
     const random = Math.random() < 0.5 ? 'white' : 'black';
     this.you = you ?? (values.botColor === 'random' ? random : values.botColor);

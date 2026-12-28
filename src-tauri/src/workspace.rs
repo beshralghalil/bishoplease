@@ -171,9 +171,23 @@ pub fn resume_game(
     open.view(ROOT, None)
 }
 
+/// Starts from any position, with moves already played. Nothing is saved until you change it.
 #[tauri::command(async)]
-pub fn new_game(app: AppHandle, workspace: State<'_, Workspace>) -> Result<Response, Error> {
-    workspace.open().replace(&app, Open::default())
+pub fn new_game(
+    app: AppHandle,
+    workspace: State<'_, Workspace>,
+    fen: Option<&str>,
+    line: Option<Vec<String>>,
+) -> Result<Response, Error> {
+    let start = fen.map(Position::from_fen).transpose()?.unwrap_or_default();
+    let mut game = Game::new(&start);
+    let mut last = ROOT;
+    for played in start.line(&line.unwrap_or_default()) {
+        last = game.add(last, played)?;
+    }
+    let mut open = workspace.open();
+    open.replace(&app, Open { document: Document::new(game), ..Open::default() })?;
+    open.view(last, None)
 }
 
 #[tauri::command(async)]

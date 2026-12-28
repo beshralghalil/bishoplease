@@ -10,6 +10,7 @@
   import { Desk, setDesk } from './lib/desk.svelte';
   import { collection } from './lib/games/collection.svelte';
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
+  import EditorPage from './lib/editor/EditorPage.svelte';
   import EnginesPage from './lib/engine/EnginesPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
@@ -105,7 +106,7 @@
   /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(
     (isPhone || small.current) &&
-      (desk.page === 'course' ||
+      (['course', 'editor'].includes(desk.page) ||
         (desk.page === 'board' && (small.current || desk.game.isOpen || desk.replay.isOn)) ||
         (desk.page === 'train' && desk.trainer.state !== 'done')),
   );
@@ -122,6 +123,8 @@
   {:else if isReady}
     {#if desk.page === 'home'}
       <HomePage />
+    {:else if desk.page === 'editor'}
+      <EditorPage />
     {:else if desk.page === 'learn'}
       <LearnPage />
     {:else if desk.page === 'course' && desk.course}

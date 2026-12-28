@@ -537,7 +537,9 @@ export interface Patterns {
 }
 
 export const resumeGame = () => invoke<GameView>('resume_game');
-export const newGame = () => invoke<GameView>('new_game');
+/** From any position, with moves already played as UCI. */
+export const newGame = (fen?: string, line?: string[]) =>
+  invoke<GameView>('new_game', { fen, line });
 export const openGame = (name: string) => invoke<GameView>('open_game', { name });
 /** Opens your copy, if you changed the game before. */
 export const openCollected = (id: number) => invoke<GameView>('open_collected', { id });

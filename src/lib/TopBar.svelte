@@ -91,6 +91,7 @@
       <button type="button" title={showKey(values.keyNew)} onclick={() => desk.openNew()}>
         <Icon name="add" /><span class="words">New</span>
       </button>
+      <IconButton icon="edit" label="Set up a position" onclick={desk.setUp} />
     </div>
   {/if}
 </header>
@@ -98,6 +99,9 @@
   {#if small.current}
     <button type="button" onclick={() => choose(desk.openNew)}>
       <Icon name="add" />New analysis
+    </button>
+    <button type="button" onclick={() => choose(desk.setUp)}>
+      <Icon name="edit" />Set up a position
     </button>
     <button
       type="button"

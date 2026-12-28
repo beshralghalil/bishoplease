@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shakmaty::{
-    CastlingMode, Chess, EnPassantMode, KnownOutcome, Move, Position as _, fen::Fen, san::SanPlus,
-    uci::UciMove, zobrist::Zobrist64,
+    CastlingMode, Chess, EnPassantMode, KnownOutcome, Move, Position as _, PositionErrorKinds,
+    fen::Fen, san::SanPlus, uci::UciMove, zobrist::Zobrist64,
 };
 
 use crate::{openings::opening, sacrifice::is_sacrifice};
@@ -12,6 +12,8 @@ use crate::{openings::opening, sacrifice::is_sacrifice};
 pub enum Error {
     #[error("This position is not valid.")]
     InvalidPosition,
+    #[error("{0}")]
+    Impossible(&'static str),
     #[error("“{0}” is not a legal move here.")]
     IllegalMove(String),
     #[error("This move no longer exists.")]
@@ -83,7 +85,7 @@ impl Position {
     pub fn from_fen(fen: &str) -> Result<Self, Error> {
         let fen: Fen = fen.trim().parse().map_err(|_| Error::InvalidPosition)?;
         let position = fen.into_position(CastlingMode::Standard);
-        position.map(Self).map_err(|_| Error::InvalidPosition)
+        position.map(Self).map_err(|error| Error::Impossible(why_impossible(error.kinds())))
     }
 
     pub fn fen(&self) -> String {
@@ -224,6 +226,27 @@ impl Position {
     }
 }
 
+/// Only the first reason, so there is one thing to fix at a time.
+fn why_impossible(kinds: PositionErrorKinds) -> &'static str {
+    use PositionErrorKinds as Kinds;
+    let reasons = [
+        (Kinds::EMPTY_BOARD, "The board is empty."),
+        (Kinds::MISSING_KING, "Each side needs a king."),
+        (Kinds::TOO_MANY_KINGS, "Each side can have only one king."),
+        (Kinds::PAWNS_ON_BACKRANK, "Pawns cannot stand on the first or the last rank."),
+        (Kinds::OPPOSITE_CHECK, "The side that just moved is in check."),
+        (
+            Kinds::INVALID_CASTLING_RIGHTS,
+            "To castle, king and rook must be on their first squares.",
+        ),
+        (Kinds::INVALID_EP_SQUARE, "No pawn can be taken en passant there."),
+        (Kinds::TOO_MUCH_MATERIAL, "One side has more pieces than possible."),
+        (Kinds::IMPOSSIBLE_CHECK, "No move can give check like this."),
+    ];
+    let first = reasons.into_iter().find(|&(kind, _)| kinds.contains(kind));
+    first.map_or("This position is not possible.", |(_, reason)| reason)
+}
+
 fn uci(legal: Move) -> String {
     legal.to_uci(CastlingMode::Standard).to_string()
 }
@@ -280,6 +303,20 @@ mod tests {
             assert!(start.play_text(text).is_err(), "{text}");
         }
         assert_eq!(Position::from_fen("8/8\nquit"), Err(Error::InvalidPosition));
+    }
+
+    #[test]
+    fn an_impossible_position_says_why() {
+        for (fen, reason) in [
+            ("8/8/8/8/8/8/8/8 w - - 0 1", "empty"),
+            ("4k3/8/8/8/8/8/8/8 w - - 0 1", "needs a king"),
+            ("4k3/8/8/8/8/8/8/P3K3 w - - 0 1", "Pawns"),
+            ("4k3/8/8/8/8/8/8/K3R3 w - - 0 1", "in check"),
+            ("4k3/8/8/8/8/8/8/4K3 w K - 0 1", "castle"),
+        ] {
+            let error = Position::from_fen(fen).unwrap_err().to_string();
+            assert!(error.contains(reason), "{fen}: {error}");
+        }
     }
 
     #[test]

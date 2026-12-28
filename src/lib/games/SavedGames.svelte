@@ -40,7 +40,7 @@
     await notices.attempt(() => api.deleteGame(name));
     if (isOpen) {
       desk.game.leave();
-      await study.open(api.newGame);
+      await study.open(() => api.newGame());
     }
     await onchange();
   }

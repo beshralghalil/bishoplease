@@ -22,6 +22,7 @@ const EVERYWHERE = new Set<Command>([
   'keyDownloads',
   'keySettings',
   'keyNew',
+  'keySetUp',
   'keySync',
 ]);
 /** These still work during a bot game. */
@@ -79,6 +80,7 @@ export function commandsFor(desk: Desk): Commands {
     keyDownloads: go('downloads'),
     keySettings: () => desk.openSettings(),
     keyNew: desk.openNew,
+    keySetUp: desk.setUp,
     keyUndo: () => study.undo(),
     keyRedo: () => study.redo(),
     keyBack: step(-1),
@@ -114,7 +116,7 @@ export function commandsFor(desk: Desk): Commands {
 }
 
 export function isAvailable(command: Command, { page, game, replay }: Desk): boolean {
-  if (command === 'keyNew') return !game.isPlaying;
+  if (command === 'keyNew' || command === 'keySetUp') return !game.isPlaying;
   if (EVERYWHERE.has(command)) return true;
   if (page === 'train') return WHILE_SOLVING.has(command);
   if (page === 'course') return WHILE_LEARNING.has(command);
