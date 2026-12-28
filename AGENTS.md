@@ -85,8 +85,11 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Adding an engine to the installer** needs one entry in `crates/engine/src/catalog.rs`, with a checksum for each system. An engine that does not speak UCI gets its own module in `crates/engine` that produces the same `Update`s.
 
+**Releases** are made by GitHub from the commit messages (`docs/releasing.md`). The version is only in `src-tauri/Cargo.toml`, and release-please changes it. Never change it by hand.
+
 ## Style
 
+- Commit messages start with a type, such as `feat: …` or `fix: …`. The text goes into the changelog, so write it for the people who use the app.
 - Text, names and comments are short and plain, in the app and in the code.
 - Comment only what the code cannot show: a reason, a limit, a trap. Never what the next line does.
 - One job per module. Share code on its second real use, not before.
