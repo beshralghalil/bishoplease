@@ -1,7 +1,10 @@
 import { settings } from '../settings/settings.svelte';
 
-export type Sound =
-  'move' | 'capture' | 'castle' | 'check' | 'mate' | 'win' | 'lose' | 'draw' | 'low';
+export const SOUNDS = [
+  ...(['move', 'capture', 'castle', 'check', 'mate'] as const),
+  ...(['win', 'lose', 'draw', 'low'] as const),
+];
+export type Sound = (typeof SOUNDS)[number];
 
 // Not inlined, because the app may only fetch its own files.
 const FILES = import.meta.glob<string>('../../assets/sounds/*.wav', {
@@ -37,19 +40,36 @@ async function load(audio: AudioContext, sound: Sound): Promise<AudioBuffer> {
   return buffer;
 }
 
-/** `delay` is in seconds. */
-export async function play(sound: Sound, delay = 0) {
-  if (!settings.values.sounds) return;
+function start(): AudioContext {
   audio ??= new AudioContext();
   // Phones stop it while the app is in the background.
   if (audio.state !== 'running') void audio.resume();
-  const start = audio.currentTime + delay;
-  if (!loaded.has(sound)) loaded.set(sound, load(audio, sound));
+  return audio;
+}
+
+function get(audio: AudioContext, sound: Sound): Promise<AudioBuffer> {
+  const known = loaded.get(sound) ?? load(audio, sound);
+  loaded.set(sound, known);
+  return known;
+}
+
+/** Without this, the first sound comes late. */
+export function prepareSounds() {
+  if (!settings.values.sounds) return;
+  const audio = start();
+  for (const sound of SOUNDS) get(audio, sound).catch(() => loaded.delete(sound));
+}
+
+/** `delay` is in seconds. */
+export async function play(sound: Sound, delay = 0) {
+  if (!settings.values.sounds) return;
+  const audio = start();
+  const at = audio.currentTime + delay;
   try {
     const source = audio.createBufferSource();
-    source.buffer = await loaded.get(sound)!;
+    source.buffer = await get(audio, sound);
     source.connect(audio.destination);
-    source.start(start);
+    source.start(at);
   } catch (problem) {
     // A move without a sound is still a move.
     loaded.delete(sound);

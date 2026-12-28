@@ -4,6 +4,7 @@
   import * as api from './lib/api';
   import AccountsPage from './lib/accounts/AccountsPage.svelte';
   import BoardPage from './lib/BoardPage.svelte';
+  import { prepareSounds } from './lib/board/sound';
   import CommandBox from './lib/commands/CommandBox.svelte';
   import { commandsFor, isAvailable, runKeys } from './lib/commands/commands';
   import { Desk, setDesk } from './lib/desk.svelte';
@@ -78,6 +79,7 @@
     }
     if (settings.values.startPage === 'board') desk.go('board');
     isReady = true;
+    prepareSounds();
     await Promise.all([
       study.open(api.resumeGame),
       analysis.start(),
