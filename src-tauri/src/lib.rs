@@ -142,6 +142,7 @@ pub fn run() {
             coach::theme_puzzles,
             coach::install_puzzles,
             coach::record_answer,
+            coach::solved_endgames,
             coach::master_game,
             coach::sprint_bests,
             coach::keep_sprint,

@@ -385,7 +385,7 @@ export interface Guess {
   share: number;
 }
 
-export type ExerciseKind = 'opening' | 'puzzle' | 'mistake' | 'master';
+export type ExerciseKind = 'opening' | 'puzzle' | 'mistake' | 'master' | 'endgame';
 
 export interface Step extends Played {
   /** Names the card to grade. Empty if there is none. */
@@ -547,7 +547,9 @@ export interface Patterns {
 export const resumeGame = () => invoke<GameView>('resume_game');
 /** From any position, with moves already played as UCI. */
 export const newGame = (fen?: string, line?: string[]) =>
-  invoke<GameView>('new_game', { fen, line });
+  invoke<GameView>('new_game', { fen, line, isDrill: false });
+/** Not saved until `keepGame`. */
+export const newDrill = (fen: string) => invoke<GameView>('new_game', { fen, isDrill: true });
 export const openGame = (name: string) => invoke<GameView>('open_game', { name });
 /** Opens your copy, if you changed the game before. */
 export const openCollected = (id: number) => invoke<GameView>('open_collected', { id });
@@ -739,6 +741,9 @@ export const recordAnswer = (answer: {
   /** From 0 to 1. */
   retention: number;
 }) => invoke<void>('record_answer', { answer });
+
+/** The endgame drills that went well at least once. */
+export const solvedEndgames = () => invoke<string[]>('solved_endgames');
 
 export const listRepertoires = () => invoke<Repertoire[]>('list_repertoires');
 export const repertoireLines = (name: string) => invoke<Exercise[]>('repertoire_lines', { name });

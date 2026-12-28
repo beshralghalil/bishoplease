@@ -2,6 +2,7 @@
   import { getDesk, type LearnTab } from '../desk.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Dashboard from './Dashboard.svelte';
+  import Drills from './Drills.svelte';
   import Mistakes from './Mistakes.svelte';
   import Openings from './Openings.svelte';
   import Puzzles from './Puzzles.svelte';
@@ -11,6 +12,7 @@
     { id: 'today', label: 'Overview' },
     { id: 'openings', label: 'Openings' },
     { id: 'puzzles', label: 'Puzzles' },
+    { id: 'endgames', label: 'Endgames' },
     { id: 'mistakes', label: 'My mistakes' },
   ];
 </script>
@@ -27,6 +29,8 @@
       <Openings />
     {:else if desk.learnTab === 'puzzles'}
       <Puzzles />
+    {:else if desk.learnTab === 'endgames'}
+      <Drills />
     {:else}
       <Mistakes />
     {/if}

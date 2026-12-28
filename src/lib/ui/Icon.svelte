@@ -5,6 +5,7 @@
     close: 'm6 6 12 12M18 6 6 18',
     compare: 'M4 5h6v14H4zM14 5h6v14h-6z',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    done: 'm5 12 5 5 9-10',
     down: 'm6 9 6 6 6-6',
     chart: 'M4 20h16M7 16v-4m5 4V5m5 11V9',
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',

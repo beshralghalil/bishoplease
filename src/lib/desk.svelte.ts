@@ -5,6 +5,7 @@ import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
 import { Course } from './learn/course.svelte';
+import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
@@ -24,6 +25,8 @@ import { tasks } from './ui/tasks.svelte';
 const BATCH = 20;
 /** Small, because each batch is harder than the last. */
 const SPRINT_BATCH = 5;
+/** Centipawns. Engines see some advantage in most drawn endgames. */
+const DRAWN = 150;
 
 export type Page =
   | 'home'
@@ -38,7 +41,7 @@ export type Page =
   | 'engines'
   | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
-export type LearnTab = 'today' | 'openings' | 'puzzles' | 'mistakes';
+export type LearnTab = 'today' | 'openings' | 'puzzles' | 'endgames' | 'mistakes';
 export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
 
 /** Everything that is open, and how to get from one thing to the next. */
@@ -60,6 +63,8 @@ export class Desk {
   isFlipped = $state(false);
   /** The opening you are learning. */
   course = $state.raw<Course>();
+  /** The endgame you play out now. */
+  drill = $state.raw<Drill>();
   /** The last page with a menu, to go back to from a board. */
   #from: Page = 'home';
   #isFromCourse = false;
@@ -203,6 +208,12 @@ export class Desk {
     else this.dialog = this.analysis.active || people.isInstalled ? 'play' : 'setup';
   }
 
+  /** Also during a game. */
+  playNew = () => {
+    this.#start = undefined;
+    this.dialog = 'play';
+  };
+
   startGame = () =>
     this.#startMatch({
       engine: this.opponent,
@@ -224,11 +235,44 @@ export class Desk {
     });
   }
 
-  async #startMatch(match: Match) {
+  async #startMatch(match: Match): Promise<boolean> {
     this.dialog = undefined;
     this.#clear();
     this.isFlipped = false;
-    if (await this.game.start(match)) this.page = 'board';
+    if (!(await this.game.start(match))) return false;
+    this.page = 'board';
+    return true;
+  }
+
+  /** An endgame against the engine at its best. */
+  async startDrill(drill: Drill) {
+    const engine = this.analysis.active;
+    if (!engine) return (this.dialog = 'setup');
+    const you = sideOf(drill);
+    const ondrill = (winner: Color | 'draw') => {
+      const answer = { kind: 'endgame' as const, key: drill.id, correct: isSolved(drill, winner) };
+      const retention = settings.values.retention / 100;
+      void notices.attempt(() => api.recordAnswer({ ...answer, retention }));
+    };
+    const { fen } = drill;
+    if (await this.#startMatch({ engine, strength: { kind: 'full' }, you, fen, ondrill }))
+      this.drill = drill;
+  }
+
+  /** An engine never offers a draw, so the score decides. */
+  async claimDraw() {
+    const { drill, game, study } = this;
+    const { current, session } = study;
+    if (!drill || !current) return;
+    const found = await notices.attempt(() =>
+      api.evaluate(current.fen, settings.values.reportTime),
+    );
+    if (session !== study.session || !game.isPlaying || study.current !== current) return;
+    const score = found?.score;
+    const isHeld =
+      score?.kind === 'centipawns' && (game.you === 'white' ? score.value : -score.value) > -DRAWN;
+    if (isHeld) await game.agreeDraw();
+    else notices.tell('The engine still sees a way to win. Play on.');
   }
 
   learn(tab: LearnTab) {
@@ -316,6 +360,10 @@ export class Desk {
   analyseGame() {
     this.game.leave();
     this.go('board');
+    if (!this.drill) return;
+    this.drill = undefined;
+    // From here on it is a game like any other.
+    void this.study.keep();
   }
 
   /** Returns whether the game is now reviewed. */
@@ -445,6 +493,7 @@ export class Desk {
     if (this.review.progress) this.review.stop();
     tasks.stop('grow');
     this.game.leave();
+    this.drill = undefined;
   }
 }
 

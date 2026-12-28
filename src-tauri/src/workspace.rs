@@ -31,6 +31,8 @@ struct Open {
     unsaved: bool,
     /// Benchmarks must not leave files behind.
     never_save: bool,
+    /// An endgame drill. Only saved when you ask for it.
+    is_drill: bool,
 }
 
 #[derive(Default)]
@@ -125,8 +127,11 @@ impl Open {
 
     fn changed(&mut self, app: &AppHandle, show: NodeId) -> Result<Response, Error> {
         self.unsaved = true;
-        let saved =
-            if self.name.is_none() && !self.never_save { self.create(app) } else { self.save(app) };
+        let saved = if self.name.is_none() && !self.never_save && !self.is_drill {
+            self.create(app)
+        } else {
+            self.save(app)
+        };
         self.view(show, saved.err().map(|error| error.to_string()))
     }
 
@@ -179,6 +184,7 @@ pub fn new_game(
     workspace: State<'_, Workspace>,
     fen: Option<&str>,
     line: Option<Vec<String>>,
+    is_drill: bool,
 ) -> Result<Response, Error> {
     let start = fen.map(Position::from_fen).transpose()?.unwrap_or_default();
     let mut game = Game::new(&start);
@@ -187,7 +193,7 @@ pub fn new_game(
         last = game.add(last, played)?;
     }
     let mut open = workspace.open();
-    open.replace(&app, Open { document: Document::new(game), ..Open::default() })?;
+    open.replace(&app, Open { document: Document::new(game), is_drill, ..Open::default() })?;
     open.view(last, None)
 }
 
@@ -273,6 +279,7 @@ pub fn keep_game(
     if open.name.is_none() && open.origin.is_some() {
         return open.view(at, None);
     }
+    open.is_drill = false;
     open.changed(&app, at)
 }
 

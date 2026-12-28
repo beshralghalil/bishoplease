@@ -10,6 +10,7 @@
   import EnginePanel from './engine/EnginePanel.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
+  import DrillPanel from './learn/DrillPanel.svelte';
   import Dock from './layout/Dock.svelte';
   import { LAYOUTS, PHONE, readLayout, writeLayout, type PanelId } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
@@ -253,14 +254,18 @@
         <aside class="wide parts"><ReplayPanel /></aside>
       {:else if game.isOpen}
         <aside class="wide parts">
-          <GamePanel
-            {game}
-            onnew={() => desk.play()}
-            onanalyse={() => {
-              desk.analyseGame();
-              void desk.report();
-            }}
-          />
+          {#if desk.drill}
+            <DrillPanel drill={desk.drill} />
+          {:else}
+            <GamePanel
+              {game}
+              onnew={() => desk.play()}
+              onanalyse={() => {
+                desk.analyseGame();
+                void desk.report();
+              }}
+            />
+          {/if}
           {#if small.current}<MoveStrip {study} />{:else}<MoveList {study} />{/if}
         </aside>
       {:else}

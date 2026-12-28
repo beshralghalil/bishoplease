@@ -43,14 +43,17 @@ pub enum Kind {
     Mistake,
     /// A game to follow, guessing the moves of the winner. Never graded.
     Master,
+    /// An endgame played out against an engine. It does not come back by itself.
+    Endgame,
 }
 
 impl Kind {
-    const ALL: [(Self, &str); 4] = [
+    const ALL: [(Self, &str); 5] = [
         (Self::Opening, "opening"),
         (Self::Puzzle, "puzzle"),
         (Self::Mistake, "mistake"),
         (Self::Master, "master"),
+        (Self::Endgame, "endgame"),
     ];
 }
 

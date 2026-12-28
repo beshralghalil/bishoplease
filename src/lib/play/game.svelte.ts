@@ -36,6 +36,8 @@ export interface Match {
   fen?: string;
   /** Moves that are already played, as UCI. */
   opening?: string[];
+  /** Has no clock, and is not saved. Hears who won. */
+  ondrill?: (winner: Winner) => void;
 }
 
 /** A game against a bot. The moves live in the study, like any other game. */
@@ -46,11 +48,13 @@ export class BotGame {
   opponent = $state('');
   isThinking = $state(false);
   outcome = $state<string>();
+  winner = $state<Winner>();
   time = $state.raw<Record<Color, number>>();
   readonly #study: Study;
   #clock: Clock | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #isWarned = false;
+  #ondrill: Match['ondrill'];
   /** Changes whenever an answer the bot is working on no longer matters. */
   #turn = 0;
   /** The last move. A bot game has no side lines. */
@@ -77,7 +81,7 @@ export class BotGame {
   }
 
   /** Returns whether the game started. */
-  async start({ engine, strength, you, fen, opening = [] }: Match): Promise<boolean> {
+  async start({ engine, strength, you, fen, opening = [], ondrill }: Match): Promise<boolean> {
     this.leave();
     const { values } = settings;
     const started = await notices.attempt(async () => {
@@ -85,7 +89,8 @@ export class BotGame {
       else await api.startBot(engine?.id ?? '', strength);
       return true;
     });
-    if (!started || !(await this.#study.open(() => api.newGame(fen)))) return false;
+    const load = () => (ondrill && fen ? api.newDrill(fen) : api.newGame(fen));
+    if (!started || !(await this.#study.open(load))) return false;
 
     const random = Math.random() < 0.5 ? 'white' : 'black';
     this.you = you ?? (values.botColor === 'random' ? random : values.botColor);
@@ -93,13 +98,15 @@ export class BotGame {
     const hasRating = strength.kind === 'person' || strength.kind === 'elo';
     this.opponent = hasRating ? `${name} (${strength.value})` : name;
     this.outcome = undefined;
+    this.winner = undefined;
+    this.#ondrill = ondrill;
     this.time = undefined;
     this.#clock = undefined;
     this.#isWarned = false;
     this.isOpen = true;
     if (opening.length) await this.#move({ kind: 'play', node: 0, moves: opening });
     const turn = turnOf(this.#study.nodes.get(this.#tip)?.fen ?? '');
-    const clock = chosenClock(values);
+    const clock = ondrill ? undefined : chosenClock(values);
     this.#clock = clock && new Clock(...clock);
     if (this.#clock) {
       this.#clock.start(turn, performance.now());
@@ -140,6 +147,8 @@ export class BotGame {
   }
 
   resign = () => this.#finish(other(this.you), 'You resigned', 'by resignation');
+
+  agreeDraw = () => this.#finish('draw', 'Draw');
 
   /** Ends the game if it is still going, and frees the board. */
   leave() {
@@ -198,6 +207,8 @@ export class BotGame {
     this.#turn += 1;
     this.isThinking = false;
     this.outcome = outcome;
+    this.winner = winner;
+    this.#ondrill?.(winner);
     // Checkmate has its own sound, and you know when you resign.
     if (winner === 'draw') void play('draw', AFTER_MOVE);
     this.#clock?.stop(performance.now());

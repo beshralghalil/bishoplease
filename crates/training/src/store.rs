@@ -212,6 +212,15 @@ impl Training {
         })
     }
 
+    /// The endgames that went well at least once.
+    pub fn solved_endgames(&self) -> Result<Vec<String>, Error> {
+        let connection = self.connect()?;
+        let mut keys = connection
+            .prepare("SELECT DISTINCT key FROM answers WHERE kind = ? AND correct ORDER BY key")?;
+        let keys = keys.query_map([Kind::Endgame], |row| row.get(0))?;
+        Ok(keys.collect::<Result<_, _>>()?)
+    }
+
     /// How many answers were right and wrong on each of the last days, the oldest first.
     /// `day` is when today began, in seconds since 1970.
     pub fn progress(&self, day: i64, days: usize) -> Result<Vec<Day>, Error> {
@@ -256,7 +265,7 @@ impl Training {
             exercises.extend(match kind {
                 Kind::Puzzle => serde_json::from_str::<Puzzle>(&content)?.exercise(),
                 Kind::Mistake => serde_json::from_str::<Mistake>(&content)?.exercise(),
-                Kind::Opening | Kind::Master => None,
+                Kind::Opening | Kind::Master | Kind::Endgame => None,
             });
         }
         Ok(exercises)
@@ -392,5 +401,15 @@ pub(crate) mod tests {
         // It may be on screen while it is removed.
         answer(&training, Kind::Mistake, &exercise.key, false, NOW);
         assert_eq!(training.totals().unwrap(), Totals::default());
+    }
+
+    #[test]
+    fn endgames_are_only_remembered_when_solved() {
+        let (_folder, training) = training();
+        for (key, correct) in [("rook", false), ("queen", true), ("queen", false)] {
+            answer(&training, Kind::Endgame, key, correct, NOW);
+        }
+        assert_eq!(training.solved_endgames().unwrap(), ["queen"]);
+        assert!(training.practise(Kind::Endgame, 9).unwrap().is_empty());
     }
 }

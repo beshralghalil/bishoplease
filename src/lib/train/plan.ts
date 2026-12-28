@@ -33,7 +33,7 @@ export function planFor(values: Values, now: Date): Plan {
 /** What the board shows when it is your turn for the first time. */
 export const firstFen = ({ fen, steps, from }: Exercise) => steps[from - 1]?.fen ?? fen;
 
-const NAMES: Record<Exclude<ExerciseKind, 'master'>, [string, string]> = {
+const NAMES: Record<Exclude<ExerciseKind, 'master' | 'endgame'>, [string, string]> = {
   opening: ['opening', 'openings'],
   mistake: ['mistake of yours', 'mistakes of yours'],
   puzzle: ['puzzle', 'puzzles'],

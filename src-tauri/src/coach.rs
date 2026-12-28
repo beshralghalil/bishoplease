@@ -118,6 +118,11 @@ pub fn record_answer(app: AppHandle, answer: Answer) -> Result<(), Error> {
     Ok(store(&app)?.answer(&answer, now.as_secs().cast_signed())?)
 }
 
+#[tauri::command(async)]
+pub fn solved_endgames(app: AppHandle) -> Result<Vec<String>, Error> {
+    Ok(store(&app)?.solved_endgames()?)
+}
+
 /// The best score in each kind of puzzle sprint.
 #[tauri::command(async)]
 pub fn sprint_bests(app: AppHandle) -> Result<Vec<Best>, Error> {
