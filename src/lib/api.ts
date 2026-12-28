@@ -761,6 +761,12 @@ export const keepReview = (
 ) => invoke<void>('keep_review', { game: id, source, review, mistakes });
 export const mistakePatterns = () => invoke<Patterns>('mistake_patterns');
 
+export const dataFolders = () => invoke<string[]>('data_folders');
+/** Closes the app, and on a computer starts it again. */
+export const clearData = (withGames: boolean) => invoke<void>('clear_data', { withGames });
+/** Only the first call says yes. */
+export const isFirstStart = () => invoke<boolean>('is_first_start');
+
 export const loadSettings = () => invoke<unknown>('load_settings');
 export const saveSettings = (settings: unknown) => invoke<void>('save_settings', { settings });
 

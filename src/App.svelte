@@ -92,18 +92,11 @@
       book.refresh(),
       link.refresh(),
     ]);
-    if (isNew()) desk.dialog = 'welcome';
+    if (await api.isFirstStart()) desk.dialog = 'welcome';
     else if (analysis.list?.engines.length === 0) desk.dialog = 'setup';
     if (isPhone && link.state?.computer) await link.sync(study, undefined, true);
     await collection.syncDue(true);
   });
-
-  /** Once, on the first start. */
-  function isNew(): boolean {
-    const isFirst = !localStorage.getItem('welcomed');
-    localStorage.setItem('welcomed', 'yes');
-    return isFirst;
-  }
 
   /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(

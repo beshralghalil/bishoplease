@@ -91,6 +91,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Endgame drills** are listed in `src/lib/learn/drills.ts` and played as a game against the engine. Check a new one with a tablebase. The game is not saved (`is_drill` in `workspace.rs`), only the result, as an exercise of `Kind::Endgame`.
 
+**Clearing the app data** (`src-tauri/src/reset.rs`) happens at the next start and deletes only the names in `OURS`. A new file or folder of the app needs its name there.
+
 **The first start** (`src/lib/setup/Setup.svelte`) asks only for what is still missing.
 
 **Adding an engine to the installer** needs one entry in `crates/engine/src/catalog.rs`, with a checksum for each system. An engine that does not speak UCI gets its own module in `crates/engine` that produces the same `Update`s.

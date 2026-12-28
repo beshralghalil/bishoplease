@@ -10,6 +10,7 @@
   import { notices } from '../ui/notices.svelte';
   import About from './About.svelte';
   import { DEFINITIONS, matches, relevant } from './definitions';
+  import ClearData from './ClearData.svelte';
   import Field from './Field.svelte';
   import SettingField from './SettingField.svelte';
   import { settings } from './settings.svelte';
@@ -52,6 +53,10 @@
   let folder = $state<string>();
   void notices.attempt(api.gamesFolder).then((path) => (folder = path));
 
+  let folders = $state.raw<string[]>([]);
+  void notices.attempt(api.dataFolders).then((paths) => (folders = paths ?? []));
+  let isClearing = $state(false);
+
   const areas = $derived(query ? AREAS : [shown]);
   const inArea = (area: string) =>
     relevant(settings.values).filter(
@@ -65,6 +70,7 @@
   const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
   const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer'));
   const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
+  const isDataShown = $derived(matches(query, 'general', 'app data folder storage clear delete'));
 
   const megabytes = (bytes = 0) =>
     `${(bytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`;
@@ -116,7 +122,7 @@
           {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
             {#if query}<h3>{name}</h3>{/if}
             <About />
-          {:else if definitions.length || (name === 'General' && isFolderShown) || (name === 'Your games' && isCacheShown)}
+          {:else if definitions.length || (name === 'General' && (isFolderShown || isDataShown)) || (name === 'Your games' && isCacheShown)}
             {#if query}<h3>{name}</h3>{/if}
             {#each definitions as definition (definition.key)}
               <SettingField {definition} />
@@ -146,6 +152,17 @@
                 <button type="button" id="games-folder" onclick={chooseFolder}>Change</button>
               </Field>
             {/if}
+            {#if name === 'General' && isDataShown}
+              <Field
+                id="clear-data"
+                label="App data"
+                help={isPhone ? undefined : folders.join(' and ')}
+              >
+                <button type="button" id="clear-data" onclick={() => (isClearing = true)}>
+                  Clear…
+                </button>
+              </Field>
+            {/if}
             {#if !query}
               <button
                 type="button"
@@ -166,6 +183,9 @@
       </div>{/if}
   </div>
 </Dialog>
+{#if isClearing}
+  <ClearData folder={folder ?? ''} onclose={() => (isClearing = false)} />
+{/if}
 
 <style>
   .layout {

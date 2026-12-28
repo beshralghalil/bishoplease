@@ -54,6 +54,7 @@
   }
 
   p {
+    overflow-wrap: anywhere;
     font-size: 0.8125rem;
   }
 

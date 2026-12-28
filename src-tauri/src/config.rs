@@ -24,6 +24,8 @@ pub struct Config {
     pub second_engine: Option<String>,
     pub games_folder: Option<PathBuf>,
     pub last_game: Option<String>,
+    /// The first start is over.
+    pub welcomed: bool,
     /// Phones that know it may connect. `None` lets nobody in.
     pub phone_code: Option<Code>,
     /// On a phone: the computer to sync with.

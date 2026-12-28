@@ -148,6 +148,20 @@ impl Library {
         Ok(fs::remove_file(self.path(name)?)?)
     }
 
+    /// Deletes every game, and the folders that are empty then. Other files stay.
+    pub fn clear(&self) -> Result<(), Error> {
+        for (_, path) in self.games()? {
+            fs::remove_file(path)?;
+        }
+        for folder in self.folders()? {
+            match self.delete_folder(&folder) {
+                Err(Error::FolderInUse) | Ok(()) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
     fn free_name(&self, folder: &str, title: &str) -> Result<String, Error> {
         let mut title = clean(title);
         if title.is_empty() {
@@ -315,6 +329,19 @@ mod tests {
         assert_eq!(library.folders().unwrap(), Vec::<String>::new());
         assert!(library.delete_folder("..").is_err());
         assert!(library.move_to("Best", "../out").is_err());
+    }
+
+    #[test]
+    fn clears_games_and_leaves_other_files() {
+        let (_folder, library) = library();
+        library.save("One", &Document::default()).unwrap();
+        library.save("Club/Two", &Document::default()).unwrap();
+        library.save("Mixed/Three", &Document::default()).unwrap();
+        fs::write(library.folder().join("Mixed/notes.txt"), "mine").unwrap();
+        library.clear().unwrap();
+        assert!(library.games().unwrap().is_empty());
+        assert_eq!(library.folders().unwrap(), ["Mixed"]);
+        assert!(library.folder().join("Mixed/notes.txt").exists());
     }
 
     #[test]

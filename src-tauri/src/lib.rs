@@ -10,6 +10,7 @@ mod error;
 mod openings;
 mod people;
 mod phone;
+mod reset;
 mod review;
 mod tasks;
 mod workspace;
@@ -46,6 +47,10 @@ pub fn run() {
         .manage(Syncing::default())
         .manage(Stopping::default())
         .setup(|app| {
+            app.state::<Configuration>().load(app.handle())?;
+            if let Err(error) = reset::finish(app.handle()) {
+                eprintln!("some data is still there: {error}");
+            }
             app.state::<Configuration>().load(app.handle())?;
             if let Err(error) = phone::listen(app.handle()) {
                 eprintln!("phones cannot connect: {error}");
@@ -169,6 +174,9 @@ pub fn run() {
             config::load_settings,
             config::save_settings,
             config::games_folder,
+            reset::data_folders,
+            reset::clear_data,
+            reset::is_first_start,
             bench::bench_enabled,
             bench::finish_bench,
         ])
