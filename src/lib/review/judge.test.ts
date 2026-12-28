@@ -43,7 +43,7 @@ it('gives the best move and checkmate no blame', () => {
   expect(judge(move(1, 'Qh7#', 'h5h7'), says(900))).toMatchObject({ label: 'best', after: 100 });
 });
 
-it('tells the only good move', () => {
+it('calls the only good move great', () => {
   const only = move(1, 'e4', 'e2e4');
   const label = (second: number, earlier?: Earlier) =>
     judge(only, says(100, 'e2e4', 20, second), says(100), earlier)?.label;

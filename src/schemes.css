@@ -7,14 +7,14 @@
 [data-scheme] {
   --hue: 75;
   --tint: 0.006;
-  --accent-light: #2c6a47;
-  --accent-dark: #86c79a;
+  --accent-light: #346a27;
+  --accent-dark: #8fc866;
   --side-line: light-dark(#c2570c, #f59e4b);
   --danger: light-dark(#b3261e, #f2938a);
-  --board-light: #e7ebdf;
-  --board-dark: #7a9b82;
-  --last-move: rgb(238 178 74 / 52%);
-  --selected: rgb(238 178 74 / 66%);
+  --board-light: #eceed8;
+  --board-dark: #6f9b5c;
+  --last-move: rgb(240 214 60 / 50%);
+  --selected: rgb(240 214 60 / 60%);
   --check: rgb(225 40 25);
   --arrow-green: #15781b;
   --arrow-red: #a3211d;
