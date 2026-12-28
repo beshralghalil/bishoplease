@@ -1,4 +1,4 @@
-//! Puzzle sprint: as many puzzles as you can. Only the scores are kept.
+//! Games against the clock, such as the puzzle sprint. Only the scores are kept.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -20,14 +20,20 @@ pub enum Mode {
     Survival,
     /// Until the first mistake.
     Streak,
+    /// Finding squares by their name.
+    Coordinates,
+    /// Questions about squares and moves, without a board.
+    Vision,
 }
 
 impl Mode {
-    const ALL: [(Self, &str); 4] = [
+    const ALL: [(Self, &str); 6] = [
         (Self::Three, "three"),
         (Self::Five, "five"),
         (Self::Survival, "survival"),
         (Self::Streak, "streak"),
+        (Self::Coordinates, "coordinates"),
+        (Self::Vision, "vision"),
     ];
 }
 

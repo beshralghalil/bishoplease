@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::{Error, Line};
 
 /// Goes up when the devices would no longer understand each other.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// What a phone wants from the computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

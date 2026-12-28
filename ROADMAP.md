@@ -73,7 +73,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Find the first new move of a game
 - [x] Prepare against an opponent
 - [x] Endgame drills
-- [ ] Coordinate and visualisation training
+- [x] Coordinate and visualisation training
 
 ## Later
 

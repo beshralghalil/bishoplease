@@ -30,6 +30,7 @@
   import { isPhone, small } from './lib/ui/device';
   import { reviewer } from './lib/train/reviewer.svelte';
   import TrainPage from './lib/train/TrainPage.svelte';
+  import VisionPage from './lib/vision/VisionPage.svelte';
   import NoticeBar from './lib/ui/NoticeBar.svelte';
   import { notices } from './lib/ui/notices.svelte';
 
@@ -107,7 +108,7 @@
   /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(
     (isPhone || small.current) &&
-      (['course', 'editor'].includes(desk.page) ||
+      (['course', 'editor', 'vision'].includes(desk.page) ||
         (desk.page === 'board' && (small.current || desk.game.isOpen || desk.replay.isOn)) ||
         (desk.page === 'train' && desk.trainer.state !== 'done')),
   );
@@ -132,6 +133,8 @@
       <CoursePage course={desk.course} />
     {:else if desk.page === 'train'}
       <TrainPage />
+    {:else if desk.page === 'vision'}
+      <VisionPage mode={desk.vision} />
     {:else if desk.page === 'games'}
       <GamesPage />
     {:else if desk.page === 'accounts'}

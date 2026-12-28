@@ -101,7 +101,7 @@ export class Trainer {
   /** In a sprint the next puzzle comes by itself. */
   async #sprintOn(sprint: Sprint, exercise: Exercise, isRight: boolean) {
     const run = this.#run;
-    const goesOn = sprint.count(exercise, isRight);
+    const goesOn = sprint.count(isRight, exercise);
     await wait(isRight ? SPRINT_PAUSE.right : SPRINT_PAUSE.wrong);
     if (run !== this.#run) return;
     if (goesOn) await this.next();

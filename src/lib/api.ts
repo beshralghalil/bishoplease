@@ -247,7 +247,7 @@ export interface Source {
   ratings: { speed: string; rating: number }[];
 }
 
-export type SprintMode = 'three' | 'five' | 'survival' | 'streak';
+export type SprintMode = 'three' | 'five' | 'survival' | 'streak' | 'coordinates' | 'vision';
 
 /** What to take from an account. `null` and empty follow the general settings. */
 export interface Rules {

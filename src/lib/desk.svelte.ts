@@ -35,6 +35,7 @@ export type Page =
   | 'learn'
   | 'course'
   | 'train'
+  | 'vision'
   | 'games'
   | 'accounts'
   | 'prepare'
@@ -65,6 +66,7 @@ export class Desk {
   course = $state.raw<Course>();
   /** The endgame you play out now. */
   drill = $state.raw<Drill>();
+  vision = $state<'coordinates' | 'vision'>('coordinates');
   /** The last page with a menu, to go back to from a board. */
   #from: Page = 'home';
   #isFromCourse = false;
@@ -122,7 +124,7 @@ export class Desk {
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
-    if (!['board', 'editor', 'course', 'train'].includes(page)) this.#from = page;
+    if (!['board', 'editor', 'course', 'train', 'vision'].includes(page)) this.#from = page;
     this.gamesQuery = undefined;
     this.page = page;
   }
@@ -132,7 +134,7 @@ export class Desk {
     if (this.page === 'train' && this.#isFromCourse) this.go('course');
     else if (this.page === 'course') this.learn('openings');
     else if (this.page === 'editor') this.go(this.#isFromBoard ? 'board' : this.#from);
-    else this.go(['board', 'train'].includes(this.page) ? this.#from : 'home');
+    else this.go(['board', 'train', 'vision'].includes(this.page) ? this.#from : 'home');
   };
 
   openSettings = (query = '') => {
@@ -333,6 +335,11 @@ export class Desk {
     const exercises = await notices.attempt(more);
     if (exercises)
       this.solve({ title: SPRINTS[mode].name, exercises, more, sprint: new Sprint(mode) });
+  }
+
+  see(mode: 'coordinates' | 'vision') {
+    this.vision = mode;
+    this.go('vision');
   }
 
   async guessMaster() {

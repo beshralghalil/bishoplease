@@ -9,6 +9,7 @@
   import SprintPicks from '../train/SprintPicks.svelte';
   import { THEMES } from '../train/themes';
   import { Lookup } from '../ui/lookup.svelte';
+  import VisionPicks from '../vision/VisionPicks.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
 
   const desk = getDesk();
@@ -82,6 +83,7 @@
   </section>
 {/if}
 <MasterPick />
+<VisionPicks />
 
 <style>
   .group {
