@@ -63,6 +63,10 @@ pub fn bot_move(
     milliseconds: u32,
 ) -> Result<Option<String>, Error> {
     let position = Position::from_fen(fen)?;
+    // Some engines crash when there is no legal move.
+    if position.ending().is_some() {
+        return Ok(None);
+    }
     match opponent.player().as_mut().ok_or(Error::NoEngine)? {
         Player::Engine(bot) => Ok(bot.choose(position.fen(), milliseconds)?),
         Player::Person(rating) => {
