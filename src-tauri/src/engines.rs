@@ -299,7 +299,7 @@ pub fn add_remote_engine(app: AppHandle, address: &str, program: &str) -> Result
 /// Uses the engine of the computer that this phone belongs to.
 #[tauri::command(async)]
 pub fn use_computer_engine(app: AppHandle) -> Result<(), Error> {
-    let computer = app.state::<Configuration>().get().computer.ok_or(Error::NoComputer)?;
+    let computer = app.state::<Configuration>().get().secrets.computer.ok_or(Error::NoComputer)?;
     let (options, _) = engine::borrow(&computer)?;
     let setup = EngineConfig { options, computer: Some(computer), ..EngineConfig::default() };
     add(&app, COMPUTER.into(), setup, Some("your computer"))?;

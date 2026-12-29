@@ -92,6 +92,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Endgame drills** are listed in `src/lib/learn/drills.ts` and played as a game against the engine. Check a new one with a tablebase. The game is not saved (`is_drill` in `workspace.rs`), only the result, as an exercise of `Kind::Endgame`.
 
+**Files of the app** go where the system wants them: choices in `app_config_dir`, data in `app_data_dir`, what can be made again in `app_cache_dir`. Codes and keys go into `Secrets` (`src-tauri/src/config.rs`), never into the configuration, because people share it.
+
 **Clearing the app data** (`src-tauri/src/reset.rs`) happens at the next start and deletes only the names in `OURS`. A new file or folder of the app needs its name there.
 
 **The first start** (`src/lib/setup/Setup.svelte`) asks only for what is still missing.
