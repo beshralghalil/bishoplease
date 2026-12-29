@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/beshralghalil/bishoplease/compare/v1.1.0...v1.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* a line on the board ends by itself when you choose a move, no need to press Done first ([#12](https://github.com/beshralghalil/bishoplease/issues/12)) ([ec230ed](https://github.com/beshralghalil/bishoplease/commit/ec230ed7a2a02a3ba4c720da2c16fa9d5686280b))
+
 ## [1.1.0](https://github.com/beshralghalil/bishoplease/compare/v1.0.0...v1.1.0) (2026-12-29)
 
 
