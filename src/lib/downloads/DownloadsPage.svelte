@@ -61,7 +61,7 @@
         <ModelRow model={photos} />
         <ModelRow model={sheets} />
       </ul>
-      <button type="button" onclick={() => desk.go('picture')}>{t('Read a picture')}</button>
+      <button type="button" onclick={() => desk.readPicture()}>{t('Read a picture')}</button>
     {:else}
       <ul>
         <Row
