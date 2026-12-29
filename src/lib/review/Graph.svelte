@@ -27,13 +27,26 @@
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const index = Math.round(((event.clientX - left) / width) * total) - 1;
     const move = moves[Math.min(moves.length - 1, Math.max(0, index))];
-    if (move) onselect(move.node.id);
+    if (move && move.node.id !== currentId) onselect(move.node.id);
+  }
+
+  /** Goes through the game while the button is held, also past the ends of the graph. */
+  function drag(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(event);
   }
 </script>
 
 <!-- Every move is also in the move list, which works by keyboard. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="graph" role="img" aria-label="White's winning chances through the game" onclick={pick}>
+<div
+  class="graph"
+  role="img"
+  aria-label="White's winning chances through the game"
+  onclick={pick}
+  onpointerdown={(event) =>
+    event.button === 0 && event.currentTarget.setPointerCapture(event.pointerId)}
+  onpointermove={drag}
+>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">
     <path d={area} />
     <line x1="0" x2="100" y1="50" y2="50" />
@@ -50,6 +63,9 @@
     height: 96px;
     overflow: hidden;
     cursor: pointer;
+    user-select: none;
+    /* Up and down still scrolls on a phone. */
+    touch-action: pan-y;
     background: var(--black-side);
     border: 1px solid var(--border);
     border-radius: 6px;
