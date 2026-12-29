@@ -24,6 +24,7 @@
   import ReplayPanel from './review/ReplayPanel.svelte';
   import ReportPanel from './review/ReportPanel.svelte';
   import VerdictStrip from './review/VerdictStrip.svelte';
+  import QuickSettings, { QUICK_SETTINGS } from './settings/QuickSettings.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
@@ -235,6 +236,9 @@
                 onclick={() => (desk.isFlipped = !desk.isFlipped)}
               />
             {/if}
+            {#if game.isOpen && !compact.current}
+              <IconButton icon="settings" label="Settings" popovertarget={QUICK_SETTINGS} />
+            {/if}
             {#if back != null}
               <button type="button" class="return" onclick={() => study.select(back)}>
                 <span class="on-phone"><Icon name="undo" /></span>
@@ -307,6 +311,7 @@
         </Dock>
       {/if}
     </main>
+    {#if !replay.isOn}<QuickSettings />{/if}
   {/if}
 </div>
 

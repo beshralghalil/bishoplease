@@ -86,6 +86,10 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **The map** is a graph: one lane per line, one row per half-move, and long quiet stretches folded. `src/lib/map/graph.ts` decides what goes where, `view.svelte.ts` what is open, `hints.ts` adds the better moves. A line has the colour of its move's label. `grow.ts` is the Explore button: the best moves for the side at the bottom, and the replies people play. All of it is one undo step.
 
+**The settings button at the board** opens `src/lib/settings/QuickSettings.svelte`. It only lists keys from `definitions.ts`, so a setting is still described once.
+
+**Hidden labels** (`label-…` settings) are left out in `review.svelte.ts`. Reports and explanations still name them.
+
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
 **A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.

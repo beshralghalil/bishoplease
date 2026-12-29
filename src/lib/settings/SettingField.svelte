@@ -21,6 +21,7 @@
   {id}
   label={definition.label}
   help={definition.help}
+  badge={definition.badge}
   stacked={definition.kind === 'choice' && !!definition.preview}
   onreset={settings.isChanged(key) ? () => settings.reset([key]) : undefined}
 >

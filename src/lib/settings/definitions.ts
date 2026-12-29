@@ -1,6 +1,7 @@
 /** Every setting the app has. The settings screen is built from this list. */
 
 import type { LayoutKey } from '../layout/layout';
+import { ALL_LABELS, LABELS, type Label } from '../review/judge';
 import { isPhone } from '../ui/device';
 import { SHORTCUTS } from './shortcuts';
 
@@ -11,6 +12,8 @@ interface Base {
   area: string;
   label: string;
   help?: string;
+  /** Drawn before the name. */
+  badge?: Label;
   /** Hidden unless another setting is shown and has this value, or another one. */
   onlyIf?: { key: string; value: string } | { key: string; not: string };
 }
@@ -42,6 +45,19 @@ export type Definition = Base &
   );
 
 const option = <const T extends string>(value: T, label: string) => ({ value, label });
+
+/** One switch for each label. */
+type LabelSwitch = {
+  [L in Label]: Base & { key: `label-${L}`; kind: 'toggle'; value: true; badge: L };
+}[Label];
+const LABEL_SWITCHES = ALL_LABELS.map((badge) => ({
+  key: `label-${badge}`,
+  area: 'Move labels',
+  label: LABELS[badge].name,
+  kind: 'toggle',
+  value: true,
+  badge,
+})) as LabelSwitch[];
 
 export const DEFINITIONS = [
   {
@@ -739,6 +755,7 @@ export const DEFINITIONS = [
     ],
   },
 
+  ...LABEL_SWITCHES,
   ...SHORTCUTS,
 ] as const satisfies readonly Definition[];
 

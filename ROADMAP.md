@@ -46,6 +46,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Whether your mistakes come from rushing, long thinks or a low clock
 - [x] More kinds of puzzles, such as a sprint against the clock
 - [x] Analysis on another computer, or with two engines at once
+- [x] The most used settings right at the board, with a switch for each move label
 - [x] One page for all engines and their settings, with Lichess Cloud and ChessDB to use without installing anything
 - [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games

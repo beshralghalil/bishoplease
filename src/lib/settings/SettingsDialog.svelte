@@ -35,6 +35,7 @@
     'Board',
     'Pieces',
     'Analysis',
+    'Move labels',
     'Analysis map',
     'Bot games',
     'Training',
