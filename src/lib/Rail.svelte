@@ -2,6 +2,7 @@
   import logo from '../assets/logo.svg';
   import { getDesk } from './desk.svelte';
   import { t } from './language/language.svelte';
+  import { link } from './link/link.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey, type Command } from './settings/shortcuts';
   import { small } from './ui/device';
@@ -13,7 +14,7 @@
   interface Place {
     icon: IconName;
     label: string;
-    command: Command;
+    command?: Command;
     isHere: boolean;
     /** Shown as a small bar. */
     task?: Task;
@@ -87,7 +88,17 @@
       go: () => desk.go('downloads'),
     },
   ]);
-  const tools: Place[] = [
+  const tools = $derived<Place[]>([
+    ...(link.state?.isListening
+      ? [
+          {
+            icon: 'phone' as const,
+            label: t('Phone on'),
+            isHere: false,
+            go: () => desk.openSettings('Phone'),
+          },
+        ]
+      : []),
     {
       icon: 'search',
       label: t('Search'),
@@ -102,7 +113,7 @@
       isHere: false,
       go: () => desk.openSettings(),
     },
-  ];
+  ]);
 </script>
 
 {#snippet item({ icon, label, command, isHere, task, go }: Place)}
@@ -110,7 +121,7 @@
     type="button"
     class="quiet"
     aria-current={isHere ? 'page' : undefined}
-    title={showKey(settings.values[command])}
+    title={command && showKey(settings.values[command])}
     onclick={go}
   >
     <Icon name={icon} />{label}

@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-1XKhUtzoR4TMdVrUZCDy3F7zZQ1JiQva/Y9GLZJdcVI=
+
 importers:
 
   .:
@@ -11,12 +13,18 @@ importers:
       '@lichess-org/chessground':
         specifier: ^10.5.0
         version: 10.5.0
+      '@scoriiu/fenshot':
+        specifier: 0.1.6
+        version: 0.1.6
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
       gifenc:
         specifier: ^1.0.3
         version: 1.0.3
+      qr:
+        specifier: 0.7.2
+        version: 0.7.2
     devDependencies:
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: ^5.3.1
@@ -192,6 +200,14 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@scoriiu/fenshot@0.1.6':
+    resolution: {integrity: sha512-utFfd7Yal9UpKfe84sjxIaQwkwZkHFtGRhUxdoq3DyHLpKZXvnlavPtnBPo94AAcXa9ZdTXAF3L9iAuz+Pirjg==}
+    peerDependencies:
+      onnxruntime-web: '>=1.17.0'
+    peerDependenciesMeta:
+      onnxruntime-web:
+        optional: true
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -645,6 +661,10 @@ packages:
     engines: {node: '>=14'}
     hasBin: true
 
+  qr@0.7.2:
+    resolution: {integrity: sha512-yovYRuacJBJkG9fWSwcB2bKZhr58c04DpOXguDU+rAAoJZdi6/J3DtlomkKqdd1MutIptIK+kigWmT7LKz8y7A==}
+    engines: {node: '>= 20.19.0'}
+
   readdirp@4.1.2:
     resolution: {integrity: sha512-GDhwkLfywWL2s6vEjyhri+eXmfH6j1L7JE27WhqLeYzoh/A3DBaYGEj2H/HFZCn/kMfim73FXxEJTw06WtxQwg==}
     engines: {node: '>= 14.18.0'}
@@ -890,6 +910,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@scoriiu/fenshot@0.1.6': {}
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.2)':
     dependencies:
@@ -1180,6 +1202,8 @@ snapshots:
       svelte: 5.63.0
 
   prettier@3.10.3: {}
+
+  qr@0.7.2: {}
 
   readdirp@4.1.2: {}
 

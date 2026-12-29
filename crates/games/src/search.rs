@@ -1,5 +1,7 @@
-use chess::Position;
-use rusqlite::{Row, ToSql, named_params, params_from_iter};
+use std::{collections::HashMap, thread};
+
+use chess::{By, Pattern, Position};
+use rusqlite::{Row, named_params, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Games};
@@ -42,6 +44,14 @@ pub enum Outcome {
     Lost,
 }
 
+/// Pieces to look for in every position of a game.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Shown {
+    /// The first part of a FEN.
+    pub placement: String,
+    pub by: By,
+}
+
 /// Everything that is set must match.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -59,6 +69,7 @@ pub struct Query {
     pub outcome: Option<Outcome>,
     /// Games that reached this position, in any move order.
     pub fen: Option<String>,
+    pub shown: Option<Shown>,
     pub skip: usize,
 }
 
@@ -82,6 +93,16 @@ pub struct Found {
     pub you: Option<String>,
     /// Of you, if the game was reviewed.
     pub accuracy: Option<f64>,
+    /// After how many moves it shows the pieces to look for.
+    pub at: Option<usize>,
+}
+
+/// A game with the pieces to look for. In the order of the results, the last one first.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Hit {
+    played: String,
+    id: i64,
+    at: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -165,15 +186,15 @@ impl Games {
     pub fn search(&self, query: &Query) -> Result<Page, Error> {
         let scope = if query.source.is_some() { Scope::All } else { query.scope }.condition();
         let mut conditions = vec!["NOT hidden", &scope];
-        let mut values: Vec<Box<dyn ToSql>> = Vec::new();
-        let mut add = |condition, value: Box<dyn ToSql>| {
+        let mut values: Vec<Value> = Vec::new();
+        let mut add = |condition, value: Value| {
             conditions.push(condition);
             values.push(value);
         };
         if let Some(source) = query.source {
-            add("source = ?", Box::new(source));
+            add("source = ?", source.into());
         }
-        let contains = |text: &str| Box::new(text.trim().to_lowercase());
+        let contains = |text: &str| Value::from(text.trim().to_lowercase());
         for word in query.text.split_whitespace() {
             add(ANYWHERE, contains(word));
         }
@@ -187,11 +208,11 @@ impl Games {
             add("instr(lower(opening), ?) > 0", contains(&query.opening));
         }
         if let Some(rating) = query.min_rating {
-            add("min(white_elo, black_elo) >= ?", Box::new(rating));
+            add("min(white_elo, black_elo) >= ?", rating.into());
         }
         if let Some(fen) = &query.fen {
             let key = Position::from_fen(fen)?.key();
-            add("id IN (SELECT game FROM positions WHERE key = ?)", Box::new(key));
+            add("id IN (SELECT game FROM positions WHERE key = ?)", key.into());
         }
         conditions.extend(query.outcome.map(|outcome| match outcome {
             Outcome::White => "result = '1-0'",
@@ -202,6 +223,10 @@ impl Games {
         }));
 
         let filter = conditions.join(" AND ");
+        if let Some(Shown { placement, by }) = &query.shown {
+            let hits = self.look_through(&filter, &values, &Pattern::new(placement, *by)?)?;
+            return self.page_of(&hits, query.skip);
+        }
         let connection = self.connect()?;
         // Text is slow to compare, so then one pass finds the page and the number of matches. Without
         // it the index has the page at once.
@@ -223,6 +248,65 @@ impl Games {
         })?;
         let games = games.collect::<Result<_, _>>()?;
         Ok(Page { total, games })
+    }
+
+    /// Plays through all games that match, on every core. An index of the pieces in every position
+    /// would be many times bigger than the games.
+    fn look_through(
+        &self,
+        filter: &str,
+        values: &[Value],
+        pattern: &Pattern,
+    ) -> Result<Vec<Hit>, Error> {
+        let last = self.last_id()?;
+        let threads = thread::available_parallelism().map_or(1, |count| count.get() as i64);
+        let share = last / threads + 1;
+        let sql = format!(
+            "SELECT id, played, fen, moves FROM games NOT INDEXED
+             WHERE ({filter}) AND id > ? AND id <= ?"
+        );
+        let look = |part: i64| -> Result<Vec<Hit>, Error> {
+            let range = [part * share, (part + 1) * share].map(Value::from);
+            let connection = self.connect()?;
+            let mut games = connection.prepare(&sql)?;
+            let mut rows = games.query(params_from_iter(values.iter().chain(&range)))?;
+            let mut hits = Vec::new();
+            while let Some(row) = rows.next()? {
+                let fen = row.get_ref(2)?.as_str_or_null().map_err(rusqlite::Error::from)?;
+                let moves = row.get_ref(3)?.as_str().map_err(rusqlite::Error::from)?;
+                if let Some(at) = pattern.find(fen, moves) {
+                    hits.push(Hit { played: row.get(1)?, id: row.get(0)?, at });
+                }
+            }
+            Ok(hits)
+        };
+        let mut hits = Vec::new();
+        thread::scope(|scope| {
+            let parts: Vec<_> = (0..threads).map(|part| scope.spawn(move || look(part))).collect();
+            for part in parts {
+                hits.extend(part.join().map_err(|_| Error::Stopped)??);
+            }
+            Ok::<_, Error>(())
+        })?;
+        hits.sort_unstable_by(|a, b| b.cmp(a));
+        Ok(hits)
+    }
+
+    fn page_of(&self, hits: &[Hit], skip: usize) -> Result<Page, Error> {
+        let page = hits.iter().skip(skip).take(PAGE);
+        let places: HashMap<_, _> = page.clone().map(|hit| (hit.id, hit.at)).collect();
+        let ids: Vec<_> = page.map(|hit| hit.id.to_string()).collect();
+        let connection = self.connect()?;
+        let mut games = connection.prepare(&format!(
+            "SELECT *, (SELECT accuracy FROM reviews WHERE game = games.id) AS accuracy
+             FROM games WHERE id IN ({}) ORDER BY played DESC, id DESC",
+            ids.join(",")
+        ))?;
+        let games = games.query_map([], |row| {
+            let game = found(row)?;
+            Ok(Found { at: places.get(&game.id).copied(), ..game })
+        })?;
+        Ok(Page { total: hits.len(), games: games.collect::<Result<_, _>>()? })
     }
 
     pub fn explore(&self, fen: &str, scope: Scope) -> Result<Vec<Next>, Error> {
@@ -270,6 +354,7 @@ fn found(row: &Row<'_>) -> rusqlite::Result<Found> {
         opening: row.get("opening")?,
         you: row.get("you")?,
         accuracy: row.get("accuracy")?,
+        at: None,
     })
 }
 
@@ -299,6 +384,25 @@ mod tests {
         assert_eq!(count(Query { scope: Scope::Person(person + 1), ..any() }), 0);
         assert_eq!(count(Query { player: "' OR 1=1 --".into(), ..any() }), 0);
         assert_eq!(games.search(&any()).unwrap().games[0].played, "2026-12-25 08:00:00");
+    }
+
+    #[test]
+    fn finds_games_by_their_pieces() {
+        let (_folder, games, _) = games();
+        let find = |placement: &str, by, player: &str| {
+            let shown = Some(Shown { placement: placement.into(), by });
+            let query = Query { shown, player: player.into(), ..Query::default() };
+            games.search(&query).unwrap()
+        };
+        let sicilian = "8/8/2n5/2p5/4P3/5N2/8/8";
+        let page = find(sicilian, By::Squares, "");
+        assert_eq!((page.total, page.games.len()), (2, 2));
+        assert_eq!(page.games[0].played, "2026-12-25 08:00:00");
+        assert_eq!(page.games[0].at, Some(4));
+        assert_eq!(find(sicilian, By::Squares, "ann").total, 1);
+        assert_eq!(find("8/8/8/8/8/8/8/R7", By::Material, "").total, 0);
+        let nothing = Shown { placement: "8/8/8/8/8/8/8/8".into(), by: By::Squares };
+        assert!(games.search(&Query { shown: Some(nothing), ..Query::default() }).is_err());
     }
 
     #[test]

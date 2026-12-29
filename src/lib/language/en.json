@@ -124,6 +124,10 @@
     "one": "{n} month",
     "other": "{n} months"
   },
+  "{n} moves": {
+    "one": "{n} move",
+    "other": "{n} moves"
+  },
   "{n} openings": {
     "one": "{n} opening",
     "other": "{n} openings"

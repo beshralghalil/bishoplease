@@ -96,9 +96,9 @@ impl Line {
         Ok(serde_json::from_slice(&text)?)
     }
 
-    /// For text in both directions at once, with pauses of any length.
-    pub fn split(self) -> Result<(BufReader<Input>, Output), Error> {
-        self.output.stream.set_read_timeout(None)?;
+    /// For text in both directions at once. Gives up after silence of this length, if there is one.
+    pub fn split(self, patience: Option<Duration>) -> Result<(BufReader<Input>, Output), Error> {
+        self.output.stream.set_read_timeout(patience)?;
         Ok((self.input, self.output))
     }
 }

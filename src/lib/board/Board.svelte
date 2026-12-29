@@ -12,7 +12,8 @@
   import type { Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import './board.css';
-  import { bendArrows } from './knight';
+  import { drawArrows } from './arrow';
+  import { wheelSteps } from './wheel';
 
   interface Props {
     node: MoveNode;
@@ -29,8 +30,12 @@
     label?: Label;
     /** Marks the last move in red. */
     isWrong?: boolean;
+    /** The pieces of the side at the top face a player who sits there. */
+    isReversed?: boolean;
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
+    /** Scrolling goes through the moves. Without it, the page scrolls. */
+    onstep?: (by: 1 | -1) => void;
   }
 
   let {
@@ -42,9 +47,21 @@
     arrows,
     label,
     isWrong = false,
+    isReversed = false,
     onmove,
     ondraw,
+    onstep,
   }: Props = $props();
+
+  const wheel = wheelSteps();
+
+  function scroll(event: WheelEvent) {
+    // With Ctrl it zooms, and a held button moves a piece or draws.
+    if (!onstep || !settings.values.scrollSteps || event.ctrlKey || event.buttons) return;
+    event.preventDefault();
+    const by = wheel(event);
+    if (by && !promotion) onstep(by);
+  }
 
   /** From the left and the top, in squares. */
   const target = $derived.by(() => {
@@ -61,22 +78,39 @@
     { letter: 'b', name: t('Bishop') },
   ];
 
+  /**
+   * What the board library calls green is drawn without holding a key. Here that is a yellow
+   * arrow or a red square, so those names change places.
+   */
+  function swap(color: string, isArrow: boolean): string {
+    const usual = isArrow ? 'yellow' : 'red';
+    if (color === 'green') return usual;
+    return color === usual ? 'green' : color;
+  }
+
   const BRUSHES = Object.fromEntries(
     ['green', 'red', 'blue', 'yellow'].map((name) => {
-      return [name, { key: name, color: `var(--arrow-${name})`, opacity: 0.85, lineWidth: 10 }];
+      const color = `var(--mark-${swap(name, true)})`;
+      return [name, { key: name, color, opacity: 0.8, lineWidth: 10 }];
     }),
   ) as DrawBrushes;
 
   const toDrawn = ({ color, from, to }: Shape): DrawShape => ({
     orig: from as Key,
     dest: (to ?? undefined) as Key | undefined,
-    brush: color,
+    brush: swap(color, Boolean(to)),
   });
   const fromDrawn = ({ orig, dest, brush }: DrawShape): Shape => ({
-    color: brush ?? 'green',
+    color: swap(brush ?? 'green', Boolean(dest)),
     from: orig,
     to: dest ?? null,
   });
+
+  /** Squares are coloured under the pieces. The library would draw a circle over them. */
+  const marked = (shapes: Shape[]) =>
+    new Map(
+      shapes.filter(({ to }) => !to).map(({ from, color }) => [from as Key, `mark-${color}`]),
+    );
 
   let putBack = () => {};
 
@@ -88,7 +122,7 @@
 
   function chessground(element: HTMLElement) {
     const drawn = new MutationObserver(
-      ([change]) => change && bendArrows(change.target as Element),
+      ([change]) => change && drawArrows(change.target as Element),
     );
     const ground = Chessground(element, {
       // So nothing flies in from the usual start.
@@ -108,7 +142,14 @@
           },
         },
       },
-      drawable: { brushes: BRUSHES, onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
+      drawable: {
+        brushes: BRUSHES,
+        onChange: (drawn) => {
+          const shapes = drawn.map(fromDrawn);
+          ground.set({ highlight: { custom: marked(shapes) } });
+          ondraw(shapes);
+        },
+      },
       events: {
         // Called again whenever the whole board is drawn again.
         insert: ({ shapes }) => {
@@ -116,7 +157,7 @@
           if (!group) return;
           drawn.disconnect();
           drawn.observe(group, { childList: true });
-          bendArrows(group);
+          drawArrows(group);
         },
       },
     });
@@ -143,6 +184,7 @@
         },
         // Setting a position also clears the drawing, so both go together.
         drawable: { shapes: node.shapes.map(toDrawn) },
+        highlight: { custom: marked(node.shapes) },
       });
       if (premoves && position?.turn === movable) ground.playPremove();
     };
@@ -176,7 +218,7 @@
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
 
-<div class={['frame', { wrong: isWrong }]} dir="ltr">
+<div class={['frame', { wrong: isWrong, reversed: isReversed }]} dir="ltr" onwheel={scroll}>
   <div class="board" {@attach chessground}></div>
   {#if isWrong && node.uci}
     <div
@@ -277,6 +319,10 @@
     top: auto;
     bottom: 0;
     flex-direction: column-reverse;
+  }
+
+  .reversed .promotion.bottom button {
+    rotate: 180deg;
   }
 
   .promotion button {

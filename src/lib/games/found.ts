@@ -9,7 +9,9 @@ export function outcomeOf(result: string, you: Color | null): string {
 }
 
 /** Saved games call you `You` in every language, so they can be moved to another computer. */
-export const showName = (name: string) => (name === 'You' ? t('You') : name);
+/** Saved games have English names for those who have none. */
+export const showName = (name: string) =>
+  name === 'You' || name === 'Your opponent' ? t(name) : name;
 
 /** Old games often know only the year. */
 export function showDay(played: string): string {

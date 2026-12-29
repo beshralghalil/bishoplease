@@ -1,6 +1,6 @@
 # Roadmap
 
-Bishop, Please is a free, open-source chess app for analysing, learning and playing against bots. No online play, no account, no ads.
+Bishop, Please is a free, open-source chess app for analysing, learning and playing, against bots or a friend beside you. No online play, no account, no ads.
 
 Plans can change. Ideas and bug reports are welcome in the issues.
 
@@ -46,6 +46,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Whether your mistakes come from rushing, long thinks or a low clock
 - [x] More kinds of puzzles, such as a sprint against the clock
 - [x] Analysis on another computer, or with two engines at once
+- [x] The most used settings right at the board, with a switch for each move label
 - [x] One page for all engines and their settings, with Lichess Cloud and ChessDB to use without installing anything
 - [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games
@@ -61,9 +62,9 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: better syncing
 
-- [ ] Connect a phone by scanning a QR code
-- [ ] Nothing listens for a phone until you press Start, and you can stop it any time
-- [ ] See the address and the port, and choose the port yourself
+- [x] Connect a phone by scanning a QR code
+- [x] Nothing listens for a phone until you press Start, and you can stop it any time
+- [x] See the address and the port, and choose the port yourself
 - [ ] Sync over the internet, without an account or a server to pay for
 - [ ] Sync through a folder or file you already share between your devices
 
@@ -75,12 +76,19 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Endgame drills
 - [x] Coordinate and visualisation training
 
+## Next: play together
+
+- [x] Two players on one device
+- [x] A chess clock for a real board, on your phone or computer
+- [x] Play with someone near you, each on their own device, without the internet
+
 ## Later
 
-- [ ] Search your games by pieces or pattern
+- [x] Search your games by pieces or pattern
 - [ ] Open and update Lichess studies
-- [ ] Turn a picture or screenshot into a position
-- [ ] Turn a photo of a scoresheet into a game
+- [x] Turn a screenshot or a drawn board into a position
+- [x] Turn a photo of a real board into a position
+- [x] Turn a photo of a scoresheet into a game
 - [ ] First public release for Linux, Windows and macOS
 - [x] Arabic, and a setting for the language
 - [ ] More languages

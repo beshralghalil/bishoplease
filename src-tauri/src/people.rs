@@ -21,24 +21,25 @@ impl People {
         if let Some(model) = model.as_ref() {
             return Ok(model.clone());
         }
-        let new = Arc::new(Human::load(&folder(app)?)?);
+        let new = Arc::new(Human::load(&models(app)?)?);
         *model = Some(new.clone());
         Ok(new)
     }
 }
 
-fn folder(app: &AppHandle) -> Result<PathBuf, Error> {
+/// Where every downloaded model is.
+pub fn models(app: &AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_data_dir()?.join("models"))
 }
 
 #[tauri::command(async)]
 pub fn has_people(app: AppHandle) -> Result<bool, Error> {
-    Ok(human::is_installed(&folder(&app)?))
+    Ok(human::is_installed(&models(&app)?))
 }
 
 #[tauri::command(async)]
 pub fn install_people(app: AppHandle, on_progress: Channel<f64>) -> Result<(), Error> {
-    Ok(human::install(&folder(&app)?, progress(&app, "people", on_progress))?)
+    Ok(human::install(&models(&app)?, progress(&app, "people", on_progress))?)
 }
 
 /// How games between people with this rating end from here: White wins, draw, Black wins.

@@ -24,7 +24,7 @@
   const ROLES: Role[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
   const LETTERS = { king: 'K', queen: 'Q', rook: 'R', bishop: 'B', knight: 'N', pawn: 'P' };
 
-  let setup = $state.raw<Setup>(fromFen(desk.study.current?.fen ?? '') ?? START);
+  let setup = $state.raw<Setup>(fromFen(desk.drawn ?? desk.study.current?.fen ?? '') ?? START);
   let orientation = $state<Color>(desk.orientation);
   /** What a press on a square puts there. Without one, pieces are moved. */
   let tool = $state.raw<Piece | 'eraser'>();
@@ -210,6 +210,13 @@
         </button>
       </div>
       <div class="actions">
+        <button
+          type="button"
+          disabled={setup.placement === EMPTY}
+          onclick={() => desk.findGames({ shown: { placement: setup.placement, by: 'squares' } })}
+        >
+          <span class="on-phone"><Icon name="search" /></span>{t('Find games')}
+        </button>
         <button type="button" disabled={!isReady || isOver} onclick={() => desk.play(fen)}>
           <span class="on-phone"><Icon name="play" /></span><Words
             long={t('Play from here')}

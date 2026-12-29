@@ -6,13 +6,14 @@
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber } from '../moves/notation';
   import San from '../moves/San.svelte';
+  import { describeEnding } from '../play/endings';
   import Chances from '../people/Chances.svelte';
   import Finds from '../people/Finds.svelte';
   import { settings } from '../settings/settings.svelte';
   import { showKey } from '../settings/shortcuts';
   import Badge from './Badge.svelte';
   import Reasons from './Reasons.svelte';
-  import { isBlunt, SENTENCES } from './judge';
+  import { isBad, isBlunt, SENTENCES } from './judge';
 
   let { node }: { node: MoveNode } = $props();
 
@@ -25,6 +26,7 @@
   const had = $derived(from && study.evalOf(from));
   const has = $derived(study.evalOf(node));
   const { number, color } = $derived(moveNumber(node.fen));
+  const ending = $derived(study.position?.ending);
   const reviewed = $derived(review.report.moves.find((move) => move.node.id === node.id));
 </script>
 
@@ -59,13 +61,16 @@
           {t('The engine would play this too.')}
         {/if}
       </p>
+      {#if ending && isBad(label)}
+        <p>{describeEnding(ending)}.</p>
+      {/if}
       {#if from && had && has && label !== 'book'}
         <Reasons {from} {node} {label} before={had} after={has} />
       {/if}
       {#if from && best}<Finds fen={from.fen} {best} played={node.san} />{/if}
       <Chances fen={node.fen} />
       <div class="actions">
-        {#if isBlunt(label)}
+        {#if isBlunt(label) && has?.moves.length}
           <button type="button" title={showKey(values.keyWhy)} onclick={() => desk.showWhy()}>
             {t('Show why')}
           </button>

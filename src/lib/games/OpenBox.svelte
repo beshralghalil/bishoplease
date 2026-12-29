@@ -50,6 +50,7 @@
   <button type="button" disabled={isBusy} onclick={() => add(api.importFile)}>
     {t('Choose a PGN file')}
   </button>
+  <button type="button" onclick={() => desk.go('picture')}>{t('Read a picture')}</button>
   <button type="button" onclick={desk.setUp}>{t('Set up a position')}</button>
 </form>
 

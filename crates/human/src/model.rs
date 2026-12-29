@@ -1,4 +1,4 @@
-use std::{fmt::Display, fs, ops::RangeInclusive, path::Path, sync::Arc};
+use std::{fmt::Display, ops::RangeInclusive, path::Path, sync::Arc};
 
 use chess::{Played, Position};
 use serde::Serialize;
@@ -37,14 +37,7 @@ pub fn install(
     folder: &Path,
     on_progress: impl FnMut(f64) -> Result<(), net::Error>,
 ) -> Result<(), Error> {
-    fs::create_dir_all(folder)?;
-    let new = folder.join(format!("{FILE}.new"));
-    let done = net::download(URL, Some(SHA256), &new, on_progress);
-    if done.is_err() {
-        let _ = fs::remove_file(&new);
-    }
-    done?;
-    Ok(fs::rename(new, folder.join(FILE))?)
+    Ok(net::install(URL, SHA256, &folder.join(FILE), on_progress)?)
 }
 
 impl Human {

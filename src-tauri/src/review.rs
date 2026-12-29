@@ -35,7 +35,7 @@ pub fn cache(app: &AppHandle) -> Result<Option<Cache>, Error> {
 }
 
 fn cache_file(app: &AppHandle) -> Result<Cache, Error> {
-    Ok(Cache::new(app.path().app_data_dir()?.join("evals.db")))
+    Ok(Cache::new(app.path().app_cache_dir()?.join("evals.db")))
 }
 
 /// What needs no engine: `Some(None)` after checkmate, and a draw.

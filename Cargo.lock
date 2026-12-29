@@ -295,7 +295,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bishoplease"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "book",
  "chess",
@@ -305,6 +305,7 @@ dependencies = [
  "library",
  "link",
  "net",
+ "picture",
  "serde",
  "serde_json",
  "tauri",
@@ -2244,6 +2245,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2561,6 +2572,7 @@ name = "link"
 version = "0.0.0"
 dependencies = [
  "getrandom 0.4.4",
+ "if-addrs",
  "serde",
  "serde_json",
  "snow",
@@ -3342,6 +3354,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "picture"
+version = "0.0.0"
+dependencies = [
+ "chess",
+ "net",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tract-onnx",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
   import GamePicker from './games/GamePicker.svelte';
   import { t } from './language/language.svelte';
   import { copyLink, saveAnimation, savePicture } from './share/share';
+  import { QUICK_SETTINGS } from './settings/QuickSettings.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import { small } from './ui/device';
@@ -93,6 +94,7 @@
         <Icon name="add" /><span class="words">{t('New')}</span>
       </button>
       <IconButton icon="edit" label={t('Set up a position')} onclick={desk.setUp} />
+      <IconButton icon="settings" label={t('Settings')} popovertarget={QUICK_SETTINGS} />
     </div>
   {/if}
 </header>
@@ -120,6 +122,12 @@
     </button>
     <button type="button" onclick={() => choose(() => (desk.isFlipped = !desk.isFlipped))}>
       <Icon name="flip" />{t('Turn the board')}
+    </button>
+    <button
+      type="button"
+      onclick={() => choose(() => document.getElementById(QUICK_SETTINGS)?.showPopover())}
+    >
+      <Icon name="settings" />{t('Settings')}
     </button>
     <hr />
   {/if}

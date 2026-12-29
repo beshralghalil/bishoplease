@@ -31,6 +31,11 @@
       url: 'https://github.com/lichess-org/chess-openings',
     },
     {
+      name: 'Fenshot',
+      about: t('Finds and reads boards in pictures, by Danubian Research. MIT.'),
+      url: 'https://github.com/scoriiu/fenshot',
+    },
+    {
       name: t('Sounds'),
       about: t('Recorded by MattyCauldron, IENBA and JJTaynos. CC0.'),
       url: 'https://freesound.org/people/MattyCauldron/sounds/765866/',

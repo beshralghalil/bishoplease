@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/beshralghalil/bishoplease/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* tell when a new version is out ([3c1cd50](https://github.com/beshralghalil/bishoplease/commit/3c1cd5014a24cc34fae360003ed9a31c1583bcbb))
+
 ## 0.1.0 (2026-12-28)
 
 

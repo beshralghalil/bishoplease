@@ -175,15 +175,23 @@ pub fn analyse(
     second: bool,
 ) -> Result<String, Error> {
     // Parsed first, so a crafted string cannot reach the engine as a command.
-    let mut position = Position::from_fen(fen)?;
-    if threat && let Some(passed) = position.pass() {
-        position = passed;
-    }
+    let position = to_analyse(Position::from_fen(fen)?, threat);
     let fen = position.fen();
     let running = engines.pick(second).get();
     let (engine, limit) = running.as_ref().ok_or(Error::NoEngine)?;
-    engine.search(Search { fen: fen.clone(), limit: *limit });
+    // Some engines crash when there is no legal move.
+    if position.ending().is_some() {
+        engine.stop();
+    } else {
+        engine.search(Search { fen: fen.clone(), limit: *limit });
+    }
     Ok(fen)
+}
+
+/// The position with the opponent to move, for a threat, if they have a move there.
+fn to_analyse(position: Position, threat: bool) -> Position {
+    let passed = if threat { position.pass() } else { None };
+    passed.filter(|passed| passed.ending().is_none()).unwrap_or(position)
 }
 
 #[tauri::command]
@@ -299,7 +307,7 @@ pub fn add_remote_engine(app: AppHandle, address: &str, program: &str) -> Result
 /// Uses the engine of the computer that this phone belongs to.
 #[tauri::command(async)]
 pub fn use_computer_engine(app: AppHandle) -> Result<(), Error> {
-    let computer = app.state::<Configuration>().get().computer.ok_or(Error::NoComputer)?;
+    let computer = app.state::<Configuration>().get().secrets.computer.ok_or(Error::NoComputer)?;
     let (options, _) = engine::borrow(&computer)?;
     let setup = EngineConfig { options, computer: Some(computer), ..EngineConfig::default() };
     add(&app, COMPUTER.into(), setup, Some("your computer"))?;
@@ -470,5 +478,15 @@ mod tests {
         assert_eq!(shown.chances, Some([200, 700, 100]));
         assert_eq!(shown.san, ["e5", "Nf3"]);
         assert_eq!(shown.moves.len(), 2);
+    }
+
+    #[test]
+    fn shows_a_threat_only_if_the_opponent_can_move() {
+        let after = |fen: &str| to_analyse(Position::from_fen(fen).unwrap(), true).fen();
+        assert_eq!(after("k7/8/8/8/8/8/8/7K b - - 0 1"), "k7/8/8/8/8/8/8/7K b - - 0 1");
+        assert_eq!(after("k7/8/8/8/8/8/p7/7K b - - 0 1"), "k7/8/8/8/8/8/p7/7K w - - 0 1");
+        // White would be stalemated.
+        let stalemate = "k7/8/8/8/8/8/5q2/7K b - - 0 1";
+        assert_eq!(after(stalemate), stalemate);
     }
 }

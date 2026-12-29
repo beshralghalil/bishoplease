@@ -24,13 +24,13 @@
   const FORM = 12;
 
   const LEARN = [
-    { piece: 'wN', title: t('Play a bot'), go: () => desk.play() },
+    { piece: 'wN', title: t('Play'), go: () => desk.play() },
     { piece: 'bQ', title: t('Puzzles'), go: () => desk.learn('puzzles') },
     { piece: 'wB', title: t('Openings'), go: () => desk.learn('openings') },
     { piece: 'bR', title: t('Mistakes'), go: () => desk.learn('mistakes') },
   ];
   const ACTIONS = [
-    { piece: 'wN', title: t('Play'), about: t('A bot at your level'), go: () => desk.play() },
+    { piece: 'wN', title: t('Play'), about: t('A bot, or a friend'), go: () => desk.play() },
     {
       piece: 'bQ',
       title: t('Analyse'),

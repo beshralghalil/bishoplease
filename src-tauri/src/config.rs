@@ -3,6 +3,7 @@
 use std::{
     collections::BTreeMap,
     fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
 };
@@ -13,7 +14,7 @@ use link::{Code, Computer};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tauri::{AppHandle, Manager, State};
 
-use crate::error::Error;
+use crate::{engines::COMPUTER, error::Error};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -26,6 +27,16 @@ pub struct Config {
     pub last_game: Option<String>,
     /// The first start is over.
     pub welcomed: bool,
+    /// Where phones connect, if not at the usual port.
+    pub phone_port: Option<u16>,
+    /// In a file of its own with the data, because people share their configuration.
+    #[serde(skip)]
+    pub secrets: Secrets,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Secrets {
     /// Phones that know it may connect. `None` lets nobody in.
     pub phone_code: Option<Code>,
     /// On a phone: the computer to sync with.
@@ -40,8 +51,8 @@ pub struct EngineEntry {
     /// Empty for engines on this computer.
     #[serde(default)]
     pub args: Vec<String>,
-    /// Lends its engine. Then there is no program here.
-    #[serde(default)]
+    /// Lends its engine. Then there is no program here. Comes from the secrets.
+    #[serde(skip)]
     pub computer: Option<Computer>,
     /// What the engine offers, as it said when it was added.
     pub available: Vec<EngineOption>,
@@ -50,12 +61,36 @@ pub struct EngineEntry {
     pub limit: Limit,
 }
 
+struct Files {
+    config: PathBuf,
+    secrets: PathBuf,
+}
+
+impl Files {
+    fn of(app: &AppHandle) -> Result<Self, Error> {
+        let paths = app.path();
+        Ok(Self {
+            config: paths.app_config_dir()?.join("config.json"),
+            secrets: paths.app_data_dir()?.join("secrets.json"),
+        })
+    }
+}
+
+fn load(files: &Files) -> Config {
+    let mut config: Config = read(&files.config);
+    config.secrets = read(&files.secrets);
+    for engine in config.engines.iter_mut().filter(|engine| engine.id == COMPUTER) {
+        engine.computer = config.secrets.computer.clone();
+    }
+    config
+}
+
 #[derive(Default)]
 pub struct Configuration(Mutex<Config>);
 
 impl Configuration {
     pub fn load(&self, app: &AppHandle) -> Result<(), Error> {
-        let config = read(&app.path().app_config_dir()?.join("config.json"));
+        let config = load(&Files::of(app)?);
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = config;
         Ok(())
     }
@@ -73,7 +108,11 @@ impl Configuration {
         let mut config = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let mut new = config.clone();
         let result = change(&mut new)?;
-        write(&app.path().app_config_dir()?.join("config.json"), &new)?;
+        let files = Files::of(app)?;
+        if new.secrets != config.secrets {
+            write(&files.secrets, &new.secrets)?;
+        }
+        write(&files.config, &new)?;
         *config = new;
         Ok(result)
     }
@@ -113,12 +152,17 @@ pub fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
     })
 }
 
+/// Other people on this computer cannot read the file.
 pub fn write(path: &Path, value: &impl Serialize) -> Result<(), Error> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let new = path.with_extension("new.json");
-    fs::write(&new, serde_json::to_vec_pretty(value)?)?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(&new)?.write_all(&serde_json::to_vec_pretty(value)?)?;
     Ok(fs::rename(new, path)?)
 }
 
@@ -138,6 +182,41 @@ mod tests {
         fs::write(&path, "{ broken").unwrap();
         assert!(read::<Config>(&path).last_game.is_none());
         assert_eq!(fs::read_to_string(folder.join("config.damaged.json")).unwrap(), "{ broken");
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn keeps_secrets_out_of_the_configuration() {
+        let folder =
+            std::env::temp_dir().join(format!("bishoplease-secrets-{}", std::process::id()));
+        let files =
+            Files { config: folder.join("config.json"), secrets: folder.join("secrets.json") };
+        let computer = Computer { code: Code::random().unwrap(), address: "10.0.0.7".into() };
+        let engine = EngineEntry {
+            id: COMPUTER.into(),
+            name: "Stockfish".into(),
+            program: PathBuf::new(),
+            args: Vec::new(),
+            computer: Some(computer.clone()),
+            available: Vec::new(),
+            options: BTreeMap::new(),
+            limit: Limit::default(),
+        };
+        let secrets = Secrets { computer: Some(computer.clone()), ..Secrets::default() };
+        let config = Config { engines: vec![engine], secrets, ..Config::default() };
+        write(&files.config, &config).unwrap();
+        write(&files.secrets, &config.secrets).unwrap();
+
+        assert!(!fs::read_to_string(&files.config).unwrap().contains("10.0.0.7"));
+        let loaded = load(&files);
+        assert_eq!(loaded.engines[0].computer, Some(computer));
+        assert_eq!(loaded.secrets, config.secrets);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&files.secrets).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         fs::remove_dir_all(folder).unwrap();
     }
 }

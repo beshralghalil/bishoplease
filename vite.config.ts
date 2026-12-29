@@ -14,6 +14,14 @@ export default defineConfig({
     host: host ?? '127.0.0.1',
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },
   },
-  // Without `css`, imported styles are empty in tests.
-  test: { include: ['src/**/*.test.ts'], css: true },
+  resolve: {
+    alias: { 'onnxruntime-web/wasm': `${import.meta.dirname}/src/lib/picture/unused.ts` },
+  },
+  test: {
+    include: ['src/**/*.test.ts'],
+    // Without this, imported styles are empty.
+    css: true,
+    // Its files import each other without endings, which only Vite understands.
+    server: { deps: { inline: ['@scoriiu/fenshot'] } },
+  },
 });

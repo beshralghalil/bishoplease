@@ -6,6 +6,7 @@
   import { notices } from '../ui/notices.svelte';
   import { tasks } from '../ui/tasks.svelte';
   import { link } from './link.svelte';
+  import Scanner from './Scanner.svelte';
 
   let { analysis, study }: { analysis: Analysis; study: Study } = $props();
 
@@ -14,13 +15,13 @@
   let code = $state('');
   let address = $state('');
   let isBorrowing = $state(false);
+  let isScanning = $state(false);
   const isBusy = $derived(tasks.of('sync') !== undefined);
   const isBorrowed = $derived(analysis.active?.id === 'computer');
 
   void link.refresh();
 
-  async function connect(event: SubmitEvent) {
-    event.preventDefault();
+  async function connect() {
     if (await link.sync(study, () => api.connectComputer(code, address.trim()))) {
       notices.tell(t('Your computer is connected.'));
     }
@@ -43,7 +44,7 @@
 {#if link.state?.computer}
   <p>
     {t(
-      'Your phone syncs with your computer when you open the app and both are in the same network.',
+      'Your phone syncs with your computer when both are in the same network and phones can connect there.',
     )}
     {#if link.state.synced}
       {t('Last time: {time}.', { time: WHEN.format(link.state.synced * 1000) })}
@@ -67,10 +68,30 @@
 {:else if link.state}
   <p>
     {t(
-      'The same games, accounts, reviews and training on both. Encrypted, and only in your network. On your computer, open Settings, then Phone, to get a code.',
+      'The same games, accounts, reviews and training on both. Encrypted, and only in your network. On your computer, open Settings, then Phone, and press Start.',
     )}
   </p>
-  <form onsubmit={connect}>
+  {#if isScanning}
+    <Scanner
+      onfound={(foundCode, foundAddress) => {
+        isScanning = false;
+        code = foundCode;
+        address = foundAddress;
+        void connect();
+      }}
+      onclose={() => (isScanning = false)}
+    />
+  {:else}
+    <button type="button" class="primary" disabled={isBusy} onclick={() => (isScanning = true)}>
+      {isBusy ? t('Connecting…') : t('Scan QR code')}
+    </button>
+  {/if}
+  <form
+    onsubmit={(event) => {
+      event.preventDefault();
+      void connect();
+    }}
+  >
     <label for="{id}-code">{t('Code')}</label>
     <input
       id="{id}-code"
@@ -89,10 +110,10 @@
       autocapitalize="off"
       autocomplete="off"
       spellcheck="false"
-      placeholder="192.168.1.20"
+      placeholder="192.168.1.20:17877"
       bind:value={address}
     />
-    <button class="primary" disabled={isBusy}>{isBusy ? t('Connecting…') : t('Connect')}</button>
+    <button disabled={isBusy}>{isBusy ? t('Connecting…') : t('Connect')}</button>
   </form>
 {/if}
 
@@ -106,6 +127,7 @@
     display: grid;
     justify-items: start;
     max-width: 22rem;
+    margin-block: 16px;
   }
 
   input {

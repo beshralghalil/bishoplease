@@ -9,6 +9,8 @@ import { buildReport, judge, type Label, type Verdict } from './judge';
 /** Before this, what the engine likes changes many times a second. */
 const TRUSTED_DEPTH = 12;
 
+const isShown = (label: Label) => settings.values[`label-${label}`];
+
 /** What the engine thinks of the whole game, and the work to find out. */
 export class Review {
   /** Set while a game is being reviewed. */
@@ -36,9 +38,12 @@ export class Review {
       this.isComplete ? this.report.moves.map(({ node, verdict }) => [node.id, verdict]) : [],
     ),
   );
+  /** Without those the settings hide. */
   readonly labels = $derived.by(() => {
     const labels = new Map<number, Label>();
-    for (const [id, verdict] of this.#verdicts) if (verdict) labels.set(id, verdict.label);
+    for (const [id, verdict] of this.#verdicts) {
+      if (verdict && isShown(verdict.label)) labels.set(id, verdict.label);
+    }
     return labels;
   });
 
@@ -58,10 +63,11 @@ export class Review {
 
   /** Also for side lines, once the engine has looked long enough to be trusted. */
   labelOf(node: MoveNode): Label | undefined {
-    const known = this.labels.get(node.id);
-    if (known) return known;
     const verdict = this.verdictOf(node);
-    return verdict && verdict.depth >= TRUSTED_DEPTH ? verdict.label : undefined;
+    if (!verdict || !isShown(verdict.label)) return undefined;
+    return this.#verdicts.has(node.id) || verdict.depth >= TRUSTED_DEPTH
+      ? verdict.label
+      : undefined;
   }
 
   /** Judges every move of the game. Returns whether it got to the end. */

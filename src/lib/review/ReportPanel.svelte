@@ -31,7 +31,7 @@
     moves={report.moves}
     {total}
     currentId={study.currentId}
-    onselect={(id) => study.select(id)}
+    onselect={(id) => study.select(id, false)}
   />
 {/snippet}
 

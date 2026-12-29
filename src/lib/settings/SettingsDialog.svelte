@@ -37,8 +37,10 @@
     'Board',
     'Pieces',
     'Analysis',
+    'Move labels',
     'Analysis map',
     'Bot games',
+    'Chess clock',
     'Training',
     'Your games',
     LINK,
@@ -73,7 +75,9 @@
   const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
   void measure();
   const isCacheShown = $derived(matches(query, t('Your games'), t('Space used by reviews')));
-  const isLinkShown = $derived(matches(query, t(LINK), t('sync connect phone computer')));
+  const isLinkShown = $derived(
+    matches(query, t(LINK), t('sync connect phone computer port qr code')),
+  );
   const isFolderShown = $derived(
     matches(query, t('General'), t('Where games are saved'), t('folder')),
   );
@@ -134,6 +138,9 @@
           {#if name === LINK && isLinkShown}
             {#if query}<h3>{t(name)}</h3>{/if}
             {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
+            {#each definitions as definition (definition.key)}
+              <SettingField {definition} />
+            {/each}
           {:else if name === ABOUT && matches(query, t(ABOUT), t('licence license source code'))}
             {#if query}<h3>{t(name)}</h3>{/if}
             <About />

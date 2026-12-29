@@ -12,16 +12,17 @@ use crate::{
 
 /// Everything the app writes, without endings. The web view, and on a phone the system, keep
 /// their own files in the same folders.
-const OURS: [&str; 11] = [
-    "config", "settings", "sync", "reset", "games", "evals", "openings", "training", "puzzles",
-    "engines", "models",
+const OURS: [&str; 12] = [
+    "config", "settings", "secrets", "sync", "reset", "games", "evals", "openings", "training",
+    "puzzles", "engines", "models",
 ];
 const MARK: &str = "reset.json";
 
 /// Where the app keeps its data, without the saved games.
 #[tauri::command]
 pub fn data_folders(app: AppHandle) -> Result<Vec<String>, Error> {
-    let mut folders = vec![app.path().app_data_dir()?, app.path().app_config_dir()?];
+    let paths = app.path();
+    let mut folders = vec![paths.app_data_dir()?, paths.app_config_dir()?, paths.app_cache_dir()?];
     folders.dedup();
     Ok(folders.iter().map(|folder| folder.display().to_string()).collect())
 }
@@ -58,6 +59,7 @@ pub fn finish(app: &AppHandle) -> Result<(), Error> {
     };
     clear(&data)?;
     clear(&app.path().app_config_dir()?)?;
+    clear(&app.path().app_cache_dir()?)?;
     games
 }
 

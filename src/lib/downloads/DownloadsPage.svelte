@@ -3,6 +3,8 @@
   import { getDesk, type DownloadsTab } from '../desk.svelte';
   import { t } from '../language/language.svelte';
   import { book, BOOK_ABOUT } from '../learn/book.svelte';
+  import ModelRow from '../picture/ModelRow.svelte';
+  import { photos, sheets } from '../picture/models.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import Row from '../ui/Row.svelte';
@@ -16,6 +18,7 @@
     { id: 'databases', label: t('Databases') },
     { id: 'openings', label: t('Openings') },
     { id: 'puzzles', label: t('Puzzles') },
+    { id: 'pictures', label: t('Pictures') },
   ];
   const totals = new Lookup(() => puzzles.version, api.trainingTotals);
   const count = $derived(totals.answer?.puzzles ?? 0);
@@ -51,6 +54,12 @@
             <button type="button" class="primary" onclick={() => book.install()}>{t('Get')}</button>
           {/if}
         </Row>
+      </ul>
+    {:else if desk.downloadsTab === 'pictures'}
+      <p>{t('Screenshots need no download.')}</p>
+      <ul>
+        <ModelRow model={photos} />
+        <ModelRow model={sheets} />
       </ul>
     {:else}
       <ul>

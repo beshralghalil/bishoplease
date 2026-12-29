@@ -1,5 +1,6 @@
 import { MediaQuery } from 'svelte/reactivity';
-import { drawIcons } from '../board/icons';
+import { standOut, type Rgb } from '../board/contrast';
+import { drawIcons, resolveColor } from '../board/icons';
 import { notices } from '../ui/notices.svelte';
 import type { Values } from './definitions';
 
@@ -27,6 +28,23 @@ export const boardColors = (theme: string, values: Values) =>
 export const pieceUrl = (set: string, piece: string) =>
   PIECES[`../../assets/pieces/${set}/${piece}.svg`];
 
+/** The first ones change the least. */
+const MARKS = ['yellow', 'red', 'blue', 'green'];
+
+const rgbOf = (variable: string) =>
+  resolveColor(variable)
+    .match(/[\d.]+/g)!
+    .map(Number) as Rgb;
+
+/** Arrows and marked squares have to stand out on any board, also one with your own colours. */
+function markColors(style: CSSStyleDeclaration, isColourblind: boolean) {
+  const squares = ['--board-light', '--board-dark'].map(rgbOf);
+  const colors = MARKS.map((name) => rgbOf(`--arrow-${name}`));
+  for (const [index, color] of standOut(colors, squares, !isColourblind).entries()) {
+    style.setProperty(`--mark-${MARKS[index]}`, `rgb(${color.join(' ')})`);
+  }
+}
+
 /** Turns settings into CSS variables. Boards, small boards and icons all read them. */
 export function applyTheme(values: Values) {
   const { style, dataset } = document.documentElement;
@@ -38,6 +56,7 @@ export function applyTheme(values: Values) {
   // Without a value, the board of the colour scheme shows.
   style.setProperty('--board-light', light ?? '');
   style.setProperty('--board-dark', dark ?? '');
+  markColors(style, values.scheme === 'colourblind');
   const pieces: Record<string, string> = {};
   for (const [path, url] of Object.entries(PIECES)) {
     const [set, file] = path.split('/').slice(-2);

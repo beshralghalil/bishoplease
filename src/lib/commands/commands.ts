@@ -15,6 +15,7 @@ const EVERYWHERE = new Set<Command>([
   'keyHome',
   'keyPlay',
   'keyAnalyse',
+  'keyClock',
   'keyLearn',
   'keyTrain',
   'keyGames',
@@ -24,6 +25,7 @@ const EVERYWHERE = new Set<Command>([
   'keySettings',
   'keyNew',
   'keySetUp',
+  'keyRead',
   'keyPrepare',
   'keySync',
 ]);
@@ -57,14 +59,8 @@ const WHILE_SOLVING = new Set<Command>(['keyFlip', 'keyType']);
 const OTHER_KEYS: Record<string, Command> = { 'Ctrl+Y': 'keyRedo' };
 
 export function commandsFor(desk: Desk): Commands {
-  const { study, analysis, demo } = desk;
+  const { study, analysis } = desk;
   const go = (page: Page) => () => desk.go(page);
-  const step = (by: 1 | -1) => () => {
-    if (desk.page === 'course') desk.course?.step(by);
-    else if (demo.isOn) demo.step(by);
-    else if (by > 0) study.forward();
-    else study.back();
-  };
   const copy = (text: string, action: () => Promise<unknown>) => () =>
     notices.attempt(async () => {
       if ((await action()) !== false) notices.tell(t(text));
@@ -74,6 +70,7 @@ export function commandsFor(desk: Desk): Commands {
     keyHome: go('home'),
     keyPlay: () => desk.play(),
     keyAnalyse: () => desk.analyse(),
+    keyClock: go('clock'),
     keyLearn: go('learn'),
     keyTrain: () => desk.train(),
     keyGames: go('games'),
@@ -83,11 +80,12 @@ export function commandsFor(desk: Desk): Commands {
     keySettings: () => desk.openSettings(),
     keyNew: desk.openNew,
     keySetUp: desk.setUp,
+    keyRead: go('picture'),
     keyPrepare: () => desk.prepare(),
     keyUndo: () => study.undo(),
     keyRedo: () => study.redo(),
-    keyBack: step(-1),
-    keyForward: step(1),
+    keyBack: () => desk.step(-1),
+    keyForward: () => desk.step(1),
     keyPrevious: () => study.toAlternative(-1),
     keyNext: () => study.toAlternative(1),
     keyStart: () => (desk.page === 'course' ? desk.course?.step(-Infinity) : study.toStart()),
@@ -126,6 +124,17 @@ export function isAvailable(command: Command, { page, game, replay }: Desk): boo
   if (page !== 'board') return false;
   if (replay.isOn) return WHILE_SOLVING.has(command);
   return !game.isOpen || WHILE_PLAYING.has(command);
+}
+
+/** The buttons at the side of many mice, as web pages count them. */
+const SIDE_BUTTONS: Record<number, Command> = { 3: 'keyBack', 4: 'keyForward' };
+
+export function runMouse(event: MouseEvent, desk: Desk, commands: Commands) {
+  const command = SIDE_BUTTONS[event.button];
+  if (!command) return;
+  // Or the web view would leave the page.
+  event.preventDefault();
+  if (!desk.dialog && isAvailable(command, desk)) void commands[command]();
 }
 
 export function runKeys(event: KeyboardEvent, desk: Desk, commands: Commands) {

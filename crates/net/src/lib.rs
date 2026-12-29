@@ -1,7 +1,7 @@
 //! Downloads. Every request the app makes starts here, and none says who you are.
 
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, Read, Write},
     path::Path,
     time::Duration,
@@ -16,6 +16,8 @@ pub enum Error {
     Download(Box<ureq::Error>),
     #[error("Nothing was found at this address.")]
     NotFound,
+    #[error("The website does not show this to the app. It may be private.")]
+    Refused,
     #[error("The website asks for a short break. Try again in a minute.")]
     TooMany,
     #[error("The download is damaged or was changed, so it was not used. Try again.")]
@@ -31,23 +33,27 @@ impl From<ureq::Error> for Error {
     fn from(error: ureq::Error) -> Self {
         match error {
             ureq::Error::StatusCode(404 | 410) => Self::NotFound,
+            ureq::Error::StatusCode(401 | 403) => Self::Refused,
             ureq::Error::StatusCode(429) => Self::TooMany,
             error => Self::Download(Box::new(error)),
         }
     }
 }
 
-/// `accept` is a media type. Some sites pick the format by it.
-fn get(url: &str, accept: &str) -> Result<ureq::Body, Error> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
         // Or a lost connection would wait for ever, and nobody could cancel it.
         .timeout_per_read(Some(Duration::from_secs(30)))
         .user_agent("bishoplease")
         .build()
-        .into();
-    Ok(agent.get(url).header("Accept", accept).call()?.into_body())
+        .into()
+}
+
+/// `accept` is a media type. Some sites pick the format by it.
+fn get(url: &str, accept: &str) -> Result<ureq::Body, Error> {
+    Ok(agent().get(url).header("Accept", accept).call()?.into_body())
 }
 
 pub fn text(url: &str, accept: &str) -> Result<String, Error> {
@@ -56,6 +62,12 @@ pub fn text(url: &str, accept: &str) -> Result<String, Error> {
 
 pub fn json<T: DeserializeOwned>(url: &str) -> Result<T, Error> {
     Ok(get(url, "application/json")?.read_json()?)
+}
+
+/// For addresses that only answer when something is sent. Sends nothing.
+pub fn post_json<T: DeserializeOwned>(url: &str) -> Result<T, Error> {
+    let answer = agent().post(url).header("Accept", "application/json").send_empty()?;
+    Ok(answer.into_body().read_json()?)
 }
 
 /// For answers too long to keep in memory.
@@ -74,6 +86,25 @@ pub fn download(
     let body = get(url, "*/*")?;
     let size = body.content_length().unwrap_or(0);
     save_checked(body.into_reader(), size, sha256, target, on_progress)
+}
+
+/// Downloads a file that is there completely or not at all.
+pub fn install(
+    url: &str,
+    sha256: &str,
+    target: &Path,
+    on_progress: impl FnMut(f64) -> Result<(), Error>,
+) -> Result<(), Error> {
+    if let Some(folder) = target.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let new = target.with_added_extension("new");
+    let done = download(url, Some(sha256), &new, on_progress);
+    if done.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    done?;
+    Ok(fs::rename(new, target)?)
 }
 
 fn save_checked(

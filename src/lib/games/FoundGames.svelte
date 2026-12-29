@@ -29,9 +29,10 @@
   let minRating = $state<number | null>(null);
   let outcome = $state<GameQuery['outcome'] | ''>('');
   let fen = $derived(first?.fen);
+  let shown = $derived(first?.shown);
   /** A small screen shows the other filters when asked. */
   let isFiltering = $state(false);
-  const count = $derived([event, opening, minRating, outcome, fen].filter(Boolean).length);
+  const count = $derived([event, opening, minRating, outcome, fen, shown].filter(Boolean).length);
 
   const filters = $derived({
     scope,
@@ -42,6 +43,7 @@
     minRating: minRating || undefined,
     outcome: outcome || undefined,
     fen,
+    shown,
   });
   /** Any other filter starts from the first page again. */
   let skip = $derived.by(() => {
@@ -101,8 +103,17 @@
       {/if}
       <option value="draw">{t('Draw')}</option>
     </select>
-    {#if fen}
-      <button type="button" onclick={() => (fen = undefined)}>{t('Any position')}</button>
+    {#if shown}
+      <select
+        aria-label={t('The pieces')}
+        bind:value={() => shown?.by, (by) => shown && by && (shown = { ...shown, by })}
+      >
+        <option value="squares">{t('On these squares')}</option>
+        <option value="material">{t('Exactly these pieces, anywhere')}</option>
+      </select>
+    {/if}
+    {#if fen || shown}
+      <button type="button" onclick={() => (fen = shown = undefined)}>{t('Any position')}</button>
     {:else}
       <button
         type="button"
@@ -112,6 +123,13 @@
       >
         {t('Position on the board')}
       </button>
+      <button
+        type="button"
+        title={t('Games with some pieces that you put on a board')}
+        onclick={desk.setUp}
+      >
+        {t('Pieces…')}
+      </button>
     {/if}
   {/if}
 </header>
@@ -120,7 +138,7 @@
   {#if found.problem}
     <p role="alert">{found.problem}</p>
   {:else if found.answer?.games.length}
-    <GameList games={found.answer.games} onopen={({ id }) => desk.openFound(id)} />
+    <GameList games={found.answer.games} onopen={({ id, at }) => desk.openFound(id, at)} />
   {:else if found.answer}
     <p class="muted">{t('No game matches.')}</p>
   {/if}
@@ -132,7 +150,9 @@
       {t(
         fen
           ? '{first} to {last} of {total} that reached the position'
-          : '{first} to {last} of {total}',
+          : shown
+            ? '{first} to {last} of {total} with these pieces'
+            : '{first} to {last} of {total}',
         { first: skip + 1, last: Math.min(skip + PAGE, total), total },
       )}
     {/if}

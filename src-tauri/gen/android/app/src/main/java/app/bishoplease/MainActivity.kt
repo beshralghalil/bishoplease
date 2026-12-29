@@ -2,6 +2,9 @@ package app.bishoplease
 
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager.LayoutParams
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -16,6 +19,19 @@ class MainActivity : TauriActivity() {
       val taken = insets.getInsets(Type.systemBars() or Type.displayCutout() or Type.ime())
       page.setPadding(taken.left, taken.top, taken.right, taken.bottom)
       WindowInsetsCompat.CONSUMED
+    }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    webView.addJavascriptInterface(Screen(), "PhoneScreen")
+  }
+
+  private inner class Screen {
+    /** For a chess clock or a game with another person. */
+    @JavascriptInterface
+    fun keepOn(isOn: Boolean) = runOnUiThread {
+      if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+      else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
   }
 }
