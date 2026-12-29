@@ -70,7 +70,9 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Syncing** happens in `src-tauri/src/phone.rs`. A computer listens only after Start, until Stop or the end of the app. The setting `linkStart` presses Start by itself. The phone connects, compares both sides and tells the computer what to change. Each crate has a `sync.rs` for its own data. Accounts, reviews and training only grow. Saved games are compared with the last time, so deleting works too, and a game that changed on both sides is kept twice. Raise `VERSION` in `crates/link/src/request.rs` when the messages change.
 
-**A nearby game** (`src/lib/play/nearby.svelte.ts`) uses the same line with a port and a short code of its own, new for each invitation. The host has the game and the clock. The guest only says what it wants and shows the state that comes back. The guest finds it by multicast DNS (`crates/link/src/sign.rs`), because firewalls that block everything else usually let that in. `src-tauri/src/nearby.rs` carries the messages and knows no chess. When the line breaks, the clock waits and the guest comes back by itself.
+**A sign** (`crates/link/src/sign.rs`) shows a waiting game or computer in the network by multicast DNS, because firewalls that block everything else usually let that in. Everybody can read it, so the code of a computer never goes there.
+
+**A nearby game** (`src/lib/play/nearby.svelte.ts`) uses the same line with a port and a short code of its own, new for each invitation. The host has the game and the clock. The guest only says what it wants and shows the state that comes back. The guest finds it by its sign. `src-tauri/src/nearby.rs` carries the messages and knows no chess. When the line breaks, the clock waits and the guest comes back by itself.
 
 **The QR code** is drawn and read by `qr`, and the phone looks through the camera of the web view. The scanner plugin of Tauri needs Google Play Services, which F-Droid does not allow.
 

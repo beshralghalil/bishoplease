@@ -76,7 +76,7 @@
   {/if}
   <p class="muted">
     {t(
-      'If your phone finds nothing, the firewall of this computer has to let port {port} in. Whoever knows the code can read and change your games, so keep it to yourself.',
+      'If your phone finds nothing, the firewall of this computer has to let TCP port {port} in. Whoever knows the code can read and change your games, so keep it to yourself.',
       { port: String(link.state.port) },
     )}
   </p>

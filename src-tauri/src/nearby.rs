@@ -224,7 +224,7 @@ pub fn invite_nearby(
         }
     })?);
     // Without it, the code and the address still work.
-    match Sign::show(name, &code, link::GAME_PORT) {
+    match Sign::for_game(name, &code, link::GAME_PORT) {
         Ok(sign) => *nearby.sign() = Some(sign),
         Err(error) => eprintln!("nobody sees this game: {error}"),
     }

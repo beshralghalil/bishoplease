@@ -12,9 +12,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 
 class MainActivity : TauriActivity() {
+  /** Lets the app hear players and computers nearby. */
   private val network by lazy {
-    val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-    wifi.createMulticastLock("nearby").apply { setReferenceCounted(false) }
+    (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).createMulticastLock("nearby")
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,6 +28,17 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  // It needs more power, so only while the app is on the screen.
+  override fun onStart() {
+    super.onStart()
+    network.acquire()
+  }
+
+  override fun onStop() {
+    network.release()
+    super.onStop()
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(Screen(), "PhoneScreen")
   }
@@ -38,12 +49,6 @@ class MainActivity : TauriActivity() {
     fun keepOn(isOn: Boolean) = runOnUiThread {
       if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
       else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
-
-    /** To find players nearby. It needs more power, so only while somebody looks. */
-    @JavascriptInterface
-    fun hearNetwork(isOn: Boolean) = runOnUiThread {
-      if (isOn) network.acquire() else network.release()
     }
   }
 }

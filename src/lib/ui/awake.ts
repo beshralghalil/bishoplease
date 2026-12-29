@@ -1,7 +1,7 @@
 declare global {
   interface Window {
     /** Only in the Android app, from `MainActivity.kt`. */
-    PhoneScreen?: { keepOn(isOn: boolean): void; hearNetwork(isOn: boolean): void };
+    PhoneScreen?: { keepOn(isOn: boolean): void };
   }
 }
 
