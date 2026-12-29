@@ -45,6 +45,32 @@ export function flatten(picture: GrayImage, corners: Corners, width: number, hei
   return flat;
 }
 
+/** How far a piece may stand out of its square, as the model for photos learned it. */
+const [BESIDE, BELOW] = [0.1, 0.05];
+
+/** For each square, the part of a photo that shows what stands on it. A piece is taller than its square. */
+export function overSquares(corners: Corners): Corners[] {
+  const at = project(corners);
+  return Array.from({ length: 64 }, (_, square) => {
+    const [row, column] = [square >> 3, square & 7];
+    const places = [0, 1, 2, 3].map((corner) =>
+      at((column + (corner & 1)) / 8, (row + (corner >> 1)) / 8),
+    );
+    const [left, right] = [
+      Math.min(...places.map(({ x }) => x)),
+      Math.max(...places.map(({ x }) => x)),
+    ];
+    const bottom = Math.max(...places.map(({ y }) => y));
+    const size = right - left;
+    return fromBox({
+      x0: left - size * BESIDE,
+      y0: bottom - 2 * size * (1 + 2 * BESIDE),
+      x1: right + size * BESIDE,
+      y1: bottom + size * BELOW,
+    });
+  });
+}
+
 /** Between pixels it is a mix. Outside, the edge goes on. */
 function light({ data, width, height }: GrayImage, { x, y }: Point): number {
   const [left, top] = [Math.floor(x - 0.5), Math.floor(y - 0.5)];

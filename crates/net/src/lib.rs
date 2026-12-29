@@ -1,7 +1,7 @@
 //! Downloads. Every request the app makes starts here, and none says who you are.
 
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, Read, Write},
     path::Path,
     time::Duration,
@@ -74,6 +74,25 @@ pub fn download(
     let body = get(url, "*/*")?;
     let size = body.content_length().unwrap_or(0);
     save_checked(body.into_reader(), size, sha256, target, on_progress)
+}
+
+/// Downloads a file that is there completely or not at all.
+pub fn install(
+    url: &str,
+    sha256: &str,
+    target: &Path,
+    on_progress: impl FnMut(f64) -> Result<(), Error>,
+) -> Result<(), Error> {
+    if let Some(folder) = target.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let new = target.with_added_extension("new");
+    let done = download(url, Some(sha256), &new, on_progress);
+    if done.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    done?;
+    Ok(fs::rename(new, target)?)
 }
 
 fn save_checked(

@@ -2,6 +2,8 @@
   import * as api from '../api';
   import { getDesk, type DownloadsTab } from '../desk.svelte';
   import { book, BOOK_ABOUT } from '../learn/book.svelte';
+  import ModelRow from '../picture/ModelRow.svelte';
+  import { photos } from '../picture/models.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import Row from '../ui/Row.svelte';
@@ -15,6 +17,7 @@
     { id: 'databases', label: 'Databases' },
     { id: 'openings', label: 'Openings' },
     { id: 'puzzles', label: 'Puzzles' },
+    { id: 'pictures', label: 'Pictures' },
   ];
   const totals = new Lookup(() => puzzles.version, api.trainingTotals);
   const count = $derived(totals.answer?.puzzles ?? 0);
@@ -45,6 +48,9 @@
           {/if}
         </Row>
       </ul>
+    {:else if desk.downloadsTab === 'pictures'}
+      <p>Screenshots need no download.</p>
+      <ul><ModelRow model={photos} /></ul>
     {:else}
       <ul>
         <Row

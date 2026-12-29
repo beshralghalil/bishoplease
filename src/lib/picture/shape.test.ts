@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { flatten, middle, project, type Corners } from './shape';
+import { flatten, middle, overSquares, project, type Corners } from './shape';
 
 const TILTED: Corners = [
   { x: 30, y: 10 },
@@ -21,6 +21,19 @@ test('what is far away looks smaller', () => {
   const { x, y } = project(TILTED)(0.5, 0.5);
   expect(x).toBeCloseTo(50);
   expect(y).toBeLessThan(50);
+});
+
+test('looks above a square, where the piece is', () => {
+  // Squares of 10 pixels.
+  const [first] = overSquares(middle(100, 100));
+  const last = overSquares(middle(100, 100))[63];
+  expect(first).toEqual([
+    { x: 9, y: -4 },
+    { x: 21, y: -4 },
+    { x: 21, y: 20.5 },
+    { x: 9, y: 20.5 },
+  ]);
+  expect(last![2]).toEqual({ x: 91, y: 90.5 });
 });
 
 test('straightens a part of the picture', () => {

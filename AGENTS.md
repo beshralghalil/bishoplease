@@ -90,7 +90,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
-**A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
+**A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. For a photo of a real board the person sets the corners, and ChessLens, an optional download, reads bigger pictures of the squares that also show the tops of the pieces (`overSquares`). What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
 
 **A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.
 

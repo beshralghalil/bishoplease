@@ -44,7 +44,7 @@ export type Page =
   | 'downloads';
 export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'endgames' | 'mistakes';
-export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
+export type DownloadsTab = 'databases' | 'openings' | 'puzzles' | 'pictures';
 
 /** On a phone. They need a way back. */
 const PAGES_WITHOUT_MENU: Page[] = ['board', 'editor', 'picture', 'course', 'train', 'vision'];

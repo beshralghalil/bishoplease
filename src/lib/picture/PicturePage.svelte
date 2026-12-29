@@ -4,11 +4,24 @@
   import { speakPosition } from '../moves/notation';
   import { isPhone } from '../ui/device';
   import Icon from '../ui/Icon.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import CornerHandles from './CornerHandles.svelte';
-  import { picture } from './picture.svelte';
+  import ModelRow from './ModelRow.svelte';
+  import { photos } from './models.svelte';
+  import { picture, type PictureKind } from './picture.svelte';
 
   const desk = getDesk();
   let input: HTMLInputElement;
+
+  const KINDS: { id: PictureKind; label: string }[] = [
+    { id: 'screen', label: 'Screenshot' },
+    { id: 'photo', label: 'Real board' },
+  ];
+  const ABOUT = {
+    screen: 'A screenshot or a drawn board, such as from a website or a book.',
+    photo: 'A photo of a board, best from above.',
+  };
+  const isPhoto = $derived(picture.kind === 'photo');
 
   function choose(event: Event & { currentTarget: HTMLInputElement }) {
     const [file] = event.currentTarget.files ?? [];
@@ -25,14 +38,24 @@
 
 <svelte:window onpaste={() => !isPhone && picture.paste()} />
 
-<div class="page">
+<main class="page">
   <header>
     <button type="button" class="leave" onclick={desk.leave}>
       <span class="on-phone"><Icon name="back" /></span><span class="words">Back</span>
     </button>
     <h1>Read a picture</h1>
   </header>
-  <main>
+  <Tabs
+    label="Kind of picture"
+    tabs={KINDS}
+    controls="picture"
+    isCompact
+    bind:value={picture.kind}
+  />
+  <div class="content" id="picture" role="tabpanel" aria-labelledby="tab-{picture.kind}">
+    {#if isPhoto && !photos.isInstalled}
+      <ul><ModelRow model={photos} /></ul>
+    {/if}
     <div class="row">
       <input
         type="file"
@@ -47,7 +70,7 @@
         Choose a picture
       </button>
       {#if !isPhone}
-        <button type="button" onclick={picture.paste}>Paste a screenshot</button>
+        <button type="button" onclick={picture.paste}>Paste</button>
       {/if}
     </div>
     {#if picture.shown}
@@ -58,7 +81,7 @@
             bind:corners={picture.corners}
             width={canvas.width}
             height={canvas.height}
-            onmoved={picture.read}
+            onmoved={() => (!isPhoto || picture.found) && picture.read()}
           />
         </div>
         <section class="panel" aria-label="What was read">
@@ -72,25 +95,35 @@
                 : 'Drag the corners onto the board if this is wrong.'}
             </p>
             <div class="row">
-              <button type="button" onclick={picture.turn}>Turn around</button>
+              <button type="button" onclick={picture.turn}>
+                {isPhoto ? 'Turn' : 'Turn around'}
+              </button>
               <button type="button" class="primary" onclick={() => desk.correct(found.placement)}>
                 Use this position
               </button>
             </div>
+          {:else if picture.isReading}
+            <p role="status">Reading…</p>
+          {:else if isPhoto}
+            <p>Drag the corners onto the outermost squares, without the frame.</p>
+            <button
+              type="button"
+              class="primary"
+              disabled={!photos.isInstalled}
+              onclick={picture.read}
+            >
+              Read the board
+            </button>
           {:else}
-            <p role="status">
-              {picture.isReading
-                ? 'Reading…'
-                : 'No board found. Drag the corners onto the corners of the board.'}
-            </p>
+            <p role="status">No board found. Drag the corners onto the corners of the board.</p>
           {/if}
         </section>
       </div>
     {:else}
-      <p class="muted">A screenshot or a drawn board, such as from a website or a book.</p>
+      <p class="muted">{ABOUT[picture.kind]}</p>
     {/if}
-  </main>
-</div>
+  </div>
+</main>
 
 <style>
   header {
@@ -101,9 +134,10 @@
     justify-content: space-between;
   }
 
-  main {
+  .content {
     display: grid;
     gap: 20px;
+    padding-top: 20px;
   }
 
   .row {

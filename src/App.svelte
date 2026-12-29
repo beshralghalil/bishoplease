@@ -11,6 +11,7 @@
   import { collection } from './lib/games/collection.svelte';
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
   import EditorPage from './lib/editor/EditorPage.svelte';
+  import { photos } from './lib/picture/models.svelte';
   import PicturePage from './lib/picture/PicturePage.svelte';
   import EnginesPage from './lib/engine/EnginesPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
@@ -96,6 +97,7 @@
       collection.refresh(),
       people.refresh(),
       book.refresh(),
+      photos.refresh(),
       link.refresh(),
     ]);
     if (await api.isFirstStart()) desk.dialog = 'welcome';

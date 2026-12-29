@@ -592,6 +592,17 @@ export async function pastePicture(): Promise<ImageBitmap> {
 }
 /** 64 grey squares of 32 by 32 pixels, from a1 to h8. Gives 13 chances for each. */
 export const readSquares = (squares: Uint8Array) => invoke<number[]>('read_squares', { squares });
+/** Where the pieces stand, and the squares to check, counted from a8. */
+export interface ReadBoard {
+  placement: string;
+  unsure: number[];
+}
+export const hasPhotos = () => invoke<boolean>('has_photos');
+export const installPhotos = (onProgress: (done: number) => void) =>
+  invoke<void>('install_photos', { onProgress: new Channel(onProgress) });
+/** From each square with what stands on it, 32 by 64 pixels in colour, and how light it is. */
+export const readPhoto = (pieces: Uint8Array, light: Uint8Array) =>
+  invoke<ReadBoard>('read_photo', { pieces, light });
 export const exportPgn = () => invoke<boolean>('export_pgn');
 export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');

@@ -3360,6 +3360,9 @@ dependencies = [
 name = "picture"
 version = "0.0.0"
 dependencies = [
+ "net",
+ "serde",
+ "tempfile",
  "thiserror 2.0.24",
  "tract-onnx",
 ]
