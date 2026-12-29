@@ -12,6 +12,8 @@ use crate::{openings::opening, sacrifice::is_sacrifice};
 pub enum Error {
     #[error("This position is not valid.")]
     InvalidPosition,
+    #[error("Put at least one piece on the board.")]
+    NoPieces,
     #[error("{0}")]
     Impossible(&'static str),
     #[error("“{0}” is not a legal move here.")]

@@ -7,6 +7,7 @@ import type { PanelId } from './layout/layout';
 import { Course } from './learn/course.svelte';
 import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
+import { lineThrough } from './map/lines';
 import { people } from './people/people.svelte';
 import { BotGame, chosenStrength, type Match } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
@@ -184,9 +185,11 @@ export class Desk {
     this.go('editor');
   };
 
-  /** From an account or a database. Your own games are reviewed at once. */
-  async openFound(id: number): Promise<boolean> {
+  /** From an account or a database. Your own games are reviewed at once. `at`: moves to skip. */
+  async openFound(id: number, at?: number | null): Promise<boolean> {
     if (!(await this.open(() => api.openCollected(id)))) return false;
+    const node = at ? lineThrough(this.study.nodes, 0)[at - 1] : undefined;
+    if (node) await this.study.select(node.id, false);
     if (this.yourSide) {
       this.show('report');
       if (settings.values.reviewAuto !== 'off' && this.analysis.active) void this.report();

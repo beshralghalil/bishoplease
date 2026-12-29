@@ -26,7 +26,7 @@ pub use prepare::{Habit, Habits};
 pub use profile::{Period, Profile};
 pub use reviews::{Judged, OwnGame, Patterns, Pending, Phase, Reason, Review, Slip};
 pub use rules::{Every, Keep, Rules};
-pub use search::{Found, Itself, Next, Novelty, Outcome, Page, Query, Scope};
+pub use search::{Found, Itself, Next, Novelty, Outcome, Page, Query, Scope, Shown};
 pub use sites::{Reading, Site};
 pub use store::{Games, Imported, Kind, Rating, Source, StoredGame};
 pub use sync::Shared;
@@ -49,6 +49,8 @@ pub enum Error {
     Rules,
     #[error("This database is no longer offered.")]
     Unavailable,
+    #[error("The search stopped. Try again.")]
+    Stopped,
     #[error("This game is no longer in the database.")]
     NoSuchGame,
     #[error("An engine answer could not be kept: {0}.")]

@@ -83,7 +83,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Later
 
-- [ ] Search your games by pieces or pattern
+- [x] Search your games by pieces or pattern
 - [ ] Open and update Lichess studies
 - [ ] Turn a picture or screenshot into a position
 - [ ] Turn a photo of a scoresheet into a game

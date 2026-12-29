@@ -293,6 +293,8 @@ export interface GameQuery {
   outcome?: 'white' | 'black' | 'draw' | 'won' | 'lost';
   /** Games that reached this position. */
   fen?: string;
+  /** Pieces to look for. `placement` is the first part of a FEN. */
+  shown?: { placement: string; by: 'squares' | 'material' };
   skip?: number;
 }
 
@@ -325,6 +327,8 @@ export interface FoundGame {
   you: Color | null;
   /** Yours, if the game was reviewed. */
   accuracy: number | null;
+  /** After how many moves it shows the pieces you looked for. */
+  at: number | null;
 }
 
 /** A move people played in a position, and how their games ended. */

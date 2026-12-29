@@ -92,6 +92,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Account rules** (`crates/games/src/rules.rs`) say which games of an account count. The others are hidden, never deleted, so every query about your games must leave out `hidden`.
 
+**Searching by pieces** (`crates/chess/src/pattern.rs`) plays through every game that matches the other filters, on all cores. A million games take a second or two, so there is no index for it. Pieces in the middle of an exchange do not count.
+
 **Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept. Coordinates and the questions without a board are sprints without puzzles.
 
 **Endgame drills** are listed in `src/lib/learn/drills.ts` and played as a game against the engine. Check a new one with a tablebase. The game is not saved (`is_drill` in `workspace.rs`), only the result, as an exercise of `Kind::Endgame`.

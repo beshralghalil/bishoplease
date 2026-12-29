@@ -27,9 +27,10 @@
   let minRating = $state<number | null>(null);
   let outcome = $state<GameQuery['outcome'] | ''>('');
   let fen = $derived(first?.fen);
+  let shown = $derived(first?.shown);
   /** A small screen shows the other filters when asked. */
   let isFiltering = $state(false);
-  const count = $derived([event, opening, minRating, outcome, fen].filter(Boolean).length);
+  const count = $derived([event, opening, minRating, outcome, fen, shown].filter(Boolean).length);
 
   const filters = $derived({
     scope,
@@ -40,6 +41,7 @@
     minRating: minRating || undefined,
     outcome: outcome || undefined,
     fen,
+    shown,
   });
   /** Any other filter starts from the first page again. */
   let skip = $derived.by(() => {
@@ -94,8 +96,17 @@
       {/if}
       <option value="draw">Draw</option>
     </select>
-    {#if fen}
-      <button type="button" onclick={() => (fen = undefined)}>Any position</button>
+    {#if shown}
+      <select
+        aria-label="The pieces"
+        bind:value={() => shown?.by, (by) => shown && by && (shown = { ...shown, by })}
+      >
+        <option value="squares">On these squares</option>
+        <option value="material">Exactly these pieces, anywhere</option>
+      </select>
+    {/if}
+    {#if fen || shown}
+      <button type="button" onclick={() => (fen = shown = undefined)}>Any position</button>
     {:else}
       <button
         type="button"
@@ -105,6 +116,13 @@
       >
         Position on the board
       </button>
+      <button
+        type="button"
+        title="Games with some pieces that you put on a board"
+        onclick={desk.setUp}
+      >
+        Pieces…
+      </button>
     {/if}
   {/if}
 </header>
@@ -113,7 +131,7 @@
   {#if found.problem}
     <p role="alert">{found.problem}</p>
   {:else if found.answer?.games.length}
-    <GameList games={found.answer.games} onopen={({ id }) => desk.openFound(id)} />
+    <GameList games={found.answer.games} onopen={({ id, at }) => desk.openFound(id, at)} />
   {:else if found.answer}
     <p class="muted">No game matches.</p>
   {/if}
@@ -124,7 +142,7 @@
     {#if total}
       {(skip + 1).toLocaleString()} to {Math.min(skip + PAGE, total).toLocaleString()} of
       {total.toLocaleString()}
-      {fen ? 'that reached the position' : ''}
+      {fen ? 'that reached the position' : shown ? 'with these pieces' : ''}
     {/if}
   </span>
   <button
