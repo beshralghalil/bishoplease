@@ -26,6 +26,13 @@ export class Study {
   /** Edits run one after the other, in the order they were made. */
   #queue: Promise<unknown> = Promise.resolve();
 
+  readonly #onselect: () => void;
+
+  /** `onselect`: called whenever a move is chosen, also the one you are at. */
+  constructor(onselect = () => {}) {
+    this.#onselect = onselect;
+  }
+
   readonly current = $derived(this.nodes.get(this.currentId));
   /** A move that leads to this position. */
   nodeAt(fen: string): MoveNode | undefined {
@@ -126,6 +133,7 @@ export class Study {
   async select(id: number, sound = this.nodes.get(id)?.parent === this.currentId) {
     const node = this.nodes.get(id);
     if (!node) return;
+    this.#onselect();
     this.currentId = id;
     if (sound) playSound(node.san);
     const state = await notices.attempt(() => api.viewNode(id));

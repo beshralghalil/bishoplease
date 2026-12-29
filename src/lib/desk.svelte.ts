@@ -65,7 +65,7 @@ const PAGES_WITHOUT_MENU: Page[] = [
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
-  readonly study = new Study();
+  readonly study = new Study(() => this.demo.stop());
   readonly analysis = new Analysis((fen, found) => this.study.recordEval(fen, found));
   readonly game = new Game(this.study);
   /** The line to a player with another device. */

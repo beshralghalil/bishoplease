@@ -28,7 +28,8 @@
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const index = Math.round(((event.clientX - left) / width) * total) - 1;
     const move = moves[Math.min(moves.length - 1, Math.max(0, index))];
-    if (move && move.node.id !== currentId) onselect(move.node.id);
+    // A click also ends a line that is shown.
+    if (move && (event.type === 'click' || move.node.id !== currentId)) onselect(move.node.id);
   }
 
   /** Goes through the game while the button is held, also past the ends of the graph. */
