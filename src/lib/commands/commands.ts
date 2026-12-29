@@ -56,14 +56,8 @@ const WHILE_SOLVING = new Set<Command>(['keyFlip', 'keyType']);
 const OTHER_KEYS: Record<string, Command> = { 'Ctrl+Y': 'keyRedo' };
 
 export function commandsFor(desk: Desk): Commands {
-  const { study, analysis, demo } = desk;
+  const { study, analysis } = desk;
   const go = (page: Page) => () => desk.go(page);
-  const step = (by: 1 | -1) => () => {
-    if (desk.page === 'course') desk.course?.step(by);
-    else if (demo.isOn) demo.step(by);
-    else if (by > 0) study.forward();
-    else study.back();
-  };
   const copy = (text: string, action: () => Promise<unknown>) => () =>
     notices.attempt(async () => {
       if ((await action()) !== false) notices.tell(text);
@@ -85,8 +79,8 @@ export function commandsFor(desk: Desk): Commands {
     keyPrepare: () => desk.prepare(),
     keyUndo: () => study.undo(),
     keyRedo: () => study.redo(),
-    keyBack: step(-1),
-    keyForward: step(1),
+    keyBack: () => desk.step(-1),
+    keyForward: () => desk.step(1),
     keyPrevious: () => study.toAlternative(-1),
     keyNext: () => study.toAlternative(1),
     keyStart: () => (desk.page === 'course' ? desk.course?.step(-Infinity) : study.toStart()),

@@ -117,6 +117,14 @@ export class Desk {
     this.recent = [panel, ...this.recent.filter((id) => id !== panel)];
   };
 
+  /** Forward or back in whatever the board shows. */
+  step = (by: 1 | -1) => {
+    if (this.page === 'course') this.course?.step(by);
+    else if (this.demo.isOn) this.demo.step(by);
+    else if (by > 0) this.study.forward();
+    else this.study.back();
+  };
+
   toNextMoment(fromStart = false) {
     const moment = fromStart ? this.review.report.moments[0] : this.nextMoment;
     if (moment) void this.study.select(moment.node.id, true);

@@ -162,6 +162,7 @@
             {label}
             isWrong={replay.isOn && replay.state === 'wrong'}
             onmove={play}
+            onstep={replay.isOn ? undefined : desk.step}
             ondraw={(shapes) => shown === node && isFree && study.annotate(node.id, { shapes })}
           />
         </div>

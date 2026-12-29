@@ -98,6 +98,13 @@ export const DEFINITIONS = [
     value: 'white',
     options: [option('white', 'White'), option('black', 'Black')],
   },
+  {
+    key: 'scrollSteps',
+    area: 'Board',
+    label: 'Scroll on the board to go through the moves',
+    kind: 'toggle',
+    value: true,
+  },
   { key: 'legalDots', area: 'Board', label: 'Show legal moves', kind: 'toggle', value: true },
   {
     key: 'lastMove',

@@ -158,6 +158,7 @@
           {orientation}
           movable={color}
           arrows={[]}
+          onstep={desk.step}
           onmove={play}
           ondraw={() => {}}
         />
