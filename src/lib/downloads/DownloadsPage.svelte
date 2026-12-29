@@ -61,6 +61,7 @@
         <ModelRow model={photos} />
         <ModelRow model={sheets} />
       </ul>
+      <button type="button" onclick={() => desk.go('picture')}>{t('Read a picture')}</button>
     {:else}
       <ul>
         <Row
@@ -102,6 +103,10 @@
     display: grid;
     gap: 32px;
     max-width: 860px;
+  }
+
+  .content > button {
+    justify-self: start;
   }
 
   .content :global(section) {
