@@ -112,7 +112,7 @@ pub fn listen(app: &AppHandle) -> Result<(), Error> {
     let mut listener = phones.listener.lock().unwrap_or_else(PoisonError::into_inner);
     // The old one goes first, because it holds the port.
     *listener = None;
-    if let Some(code) = app.state::<Configuration>().get().phone_code {
+    if let Some(code) = app.state::<Configuration>().get().secrets.phone_code {
         let app = app.clone();
         *listener = Some(Listener::start(code, link::PORT, move |line| {
             if let Err(error) = serve(&app, line) {
@@ -205,8 +205,8 @@ pub fn linked(app: AppHandle, config: State<'_, Configuration>) -> Result<Linked
     let last: Last = config::read(&last_file(&app)?);
     Ok(Linked {
         address: link::own_address().map(|address| address.to_string()),
-        code: config.phone_code,
-        computer: config.computer.is_some(),
+        code: config.secrets.phone_code,
+        computer: config.secrets.computer.is_some(),
         synced: Some(last.at).filter(|at| *at > 0),
     })
 }
@@ -220,13 +220,13 @@ pub fn allow_phones(
 ) -> Result<(), Error> {
     let code = is_on.then(Code::random).transpose()?;
     config.update(&app, |config| {
-        config.phone_code = code;
+        config.secrets.phone_code = code;
         Ok(())
     })?;
     let result = listen(&app);
     if result.is_err() {
         config.update(&app, |config| {
-            config.phone_code = None;
+            config.secrets.phone_code = None;
             Ok(())
         })?;
     }
@@ -249,7 +249,7 @@ pub fn connect_computer(
         if let Some(entry) = config.engines.iter_mut().find(|entry| entry.id == engines::COMPUTER) {
             entry.computer = Some(computer.clone());
         }
-        config.computer = Some(computer);
+        config.secrets.computer = Some(computer);
         Ok(())
     })?;
     Ok(round)
@@ -267,7 +267,7 @@ pub fn forget_computer(app: AppHandle, config: State<'_, Configuration>) -> Resu
         )?;
     }
     config.update(&app, |config| {
-        config.computer = None;
+        config.secrets.computer = None;
         Ok(())
     })
 }
@@ -275,6 +275,6 @@ pub fn forget_computer(app: AppHandle, config: State<'_, Configuration>) -> Resu
 /// Makes the saved games, the training and the accounts the same on both.
 #[tauri::command(async)]
 pub fn sync_computer(app: AppHandle, config: State<'_, Configuration>) -> Result<Round, Error> {
-    let computer = config.get().computer.ok_or(Error::NoComputer)?;
+    let computer = config.get().secrets.computer.ok_or(Error::NoComputer)?;
     sync(&app, &computer)
 }
