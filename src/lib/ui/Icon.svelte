@@ -25,6 +25,7 @@
     name: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01',
     open: 'M3 6h6l2 2h10v11H3z',
     person: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',
+    pause: 'M8 5v14M16 5v14',
     phone: 'M7 3h10v18H7zM11 18h2',
     play: 'M8 5v14l11-7z',
     promote: 'M12 20V5M6 11l6-6 6 6',

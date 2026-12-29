@@ -27,7 +27,7 @@ class MainActivity : TauriActivity() {
   }
 
   private inner class Screen {
-    /** For a game with another person. */
+    /** For a chess clock or a game with another person. */
     @JavascriptInterface
     fun keepOn(isOn: Boolean) = runOnUiThread {
       if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)

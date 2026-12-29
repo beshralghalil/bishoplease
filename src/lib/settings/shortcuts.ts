@@ -7,6 +7,7 @@ export const SHORTCUTS = [
   shortcut('keyHome', 'Home', 'Ctrl+1'),
   shortcut('keyPlay', 'Play', 'Ctrl+2'),
   shortcut('keyAnalyse', 'Analyse', 'Ctrl+3'),
+  shortcut('keyClock', 'Chess clock', ''),
   shortcut('keyLearn', 'Learn', 'Ctrl+4'),
   shortcut('keyTrain', 'Start the daily training', 'Ctrl+T'),
   shortcut('keyGames', 'Games', 'Ctrl+O'),

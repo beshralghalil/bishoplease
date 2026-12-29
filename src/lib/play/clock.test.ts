@@ -18,6 +18,16 @@ describe('Clock', () => {
     expect(clock.flagged(60_000)).toBe('black');
   });
 
+  it('waits before it runs with a delay, and adds nothing', () => {
+    const clock = new Clock(1, 5, { isDelay: true, blackMinutes: 2 });
+    clock.start('white', 0);
+    expect(clock.left('white', 4000)).toBe(60_000);
+    expect(clock.left('white', 7000)).toBe(58_000);
+    clock.press(7000);
+    expect(clock.left('white', 7000)).toBe(58_000);
+    expect(clock.left('black', 13_000)).toBe(119_000);
+  });
+
   it('stands still once stopped', () => {
     const clock = new Clock(1, 0);
     clock.start('white', 0);

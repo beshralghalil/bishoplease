@@ -4,6 +4,7 @@ import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, SprintMo
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
+import { TableClock } from './clock/table.svelte';
 import { Course } from './learn/course.svelte';
 import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
@@ -36,6 +37,7 @@ export type Page =
   | 'course'
   | 'train'
   | 'vision'
+  | 'clock'
   | 'games'
   | 'accounts'
   | 'prepare'
@@ -54,6 +56,8 @@ export class Desk {
   readonly replay = new Replay(this.study);
   readonly demo = new Demo();
   readonly trainer = new Trainer();
+  /** Here, so it is still paused when you come back to its page. */
+  readonly clock = new TableClock();
 
   page = $state<Page>('home');
   dialog = $state<DialogName>();
@@ -131,7 +135,8 @@ export class Desk {
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
-    if (!['board', 'editor', 'course', 'train', 'vision'].includes(page)) this.#from = page;
+    if (!['board', 'editor', 'course', 'train', 'vision', 'clock'].includes(page))
+      this.#from = page;
     this.gamesQuery = undefined;
     this.page = page;
   }
@@ -141,7 +146,7 @@ export class Desk {
     if (this.page === 'train' && this.#isFromCourse) this.go('course');
     else if (this.page === 'course') this.learn('openings');
     else if (this.page === 'editor') this.go(this.#isFromBoard ? 'board' : this.#from);
-    else this.go(['board', 'train', 'vision'].includes(this.page) ? this.#from : 'home');
+    else this.go(['board', 'train', 'vision', 'clock'].includes(this.page) ? this.#from : 'home');
   };
 
   openSettings = (query = '') => {

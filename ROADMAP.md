@@ -78,7 +78,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 ## Next: play together
 
 - [x] Two players on one device
-- [ ] A chess clock for a real board, on your phone or computer
+- [x] A chess clock for a real board, on your phone or computer
 - [ ] Play with someone near you, each on their own device, without the internet
 
 ## Later

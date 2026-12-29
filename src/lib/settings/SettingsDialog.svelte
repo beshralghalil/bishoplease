@@ -37,6 +37,7 @@
     'Analysis',
     'Analysis map',
     'Bot games',
+    'Chess clock',
     'Training',
     'Your games',
     LINK,

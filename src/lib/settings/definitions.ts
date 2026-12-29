@@ -12,7 +12,7 @@ interface Base {
   label: string;
   help?: string;
   /** Hidden unless another setting is shown and has this value, or another one. */
-  onlyIf?: { key: string; value: string } | { key: string; not: string };
+  onlyIf?: { key: string; value: string | boolean } | { key: string; not: string };
 }
 export type Definition = Base &
   (
@@ -479,6 +479,60 @@ export const DEFINITIONS = [
     label: 'Evaluation bar during the game',
     kind: 'toggle',
     value: false,
+  },
+
+  {
+    key: 'clockMinutes',
+    area: 'Chess clock',
+    label: 'Minutes for each player',
+    kind: 'range',
+    value: 10,
+    min: 1,
+    max: 120,
+    step: 1,
+    unit: ' min',
+  },
+  {
+    key: 'clockSeconds',
+    area: 'Chess clock',
+    label: 'Seconds for each move',
+    kind: 'range',
+    value: 5,
+    min: 0,
+    max: 60,
+    step: 1,
+    unit: ' s',
+  },
+  {
+    key: 'clockMode',
+    area: 'Chess clock',
+    label: 'What the seconds do',
+    kind: 'choice',
+    value: 'increment',
+    options: [
+      option('increment', 'Are added after each move'),
+      option('delay', 'Pass before the clock runs'),
+    ],
+  },
+  {
+    key: 'clockUneven',
+    area: 'Chess clock',
+    label: 'Less or more time for one player',
+    help: 'For the one on the left, or at the top.',
+    kind: 'toggle',
+    value: false,
+  },
+  {
+    key: 'clockOtherMinutes',
+    area: 'Chess clock',
+    label: 'Minutes for that player',
+    onlyIf: { key: 'clockUneven', value: true },
+    kind: 'range',
+    value: 5,
+    min: 1,
+    max: 120,
+    step: 1,
+    unit: ' min',
   },
 
   {

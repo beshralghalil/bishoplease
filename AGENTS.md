@@ -34,6 +34,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/downloads` | One page for everything that can be downloaded, except engines | Direct `invoke` calls |
 | `src/lib/engine` | The engine panel, and the page to add engines and change their settings | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
+| `src/lib/clock` | The chess clock for a real board | Chess rules |
 | `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
 | `src/lib/editor` | Setting up a position | Chess rules |
 | `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
