@@ -20,7 +20,7 @@ pub enum Error {
     #[error("The code of a game has 6 letters and digits.")]
     ShortCode,
     #[error(
-        "Your computer did not answer. Open Bishop, Please there, press “Start” in Settings under Phone, and use the same network. A firewall on the computer has to let the port in that you see there."
+        "Your computer did not answer. Open Bishop, Please there, press “Start” in Settings under Phone, and use the same network. A firewall on the computer has to let the TCP port in that you see there."
     )]
     NoAnswer,
     #[error("Port {0} cannot be used, because another program may have it. Choose another one.")]

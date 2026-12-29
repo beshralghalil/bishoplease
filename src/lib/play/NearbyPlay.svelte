@@ -21,12 +21,6 @@
     if (!nearby.role) return nearby.look();
   });
 
-  // Android ignores what is said to the whole network, unless an app asks for it.
-  $effect(() => {
-    window.PhoneScreen?.hearNetwork(true);
-    return () => window.PhoneScreen?.hearNetwork(false);
-  });
-
   // Nobody can come in while you do something else. While Svelte cleans up, it still shows the
   // values from before, so this looks a moment later.
   $effect(
