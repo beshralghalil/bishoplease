@@ -18,19 +18,40 @@ cg-board square.selected {
   background: var(--selected);
 }
 
+/* A marked square shows when the button is let go, not while an arrow may still follow. */
+.cg-wrap circle {
+  display: none;
+}
+
+cg-board square.mark-red {
+  background: color-mix(in srgb, var(--mark-red) 80%, transparent);
+}
+
+cg-board square.mark-yellow {
+  background: color-mix(in srgb, var(--mark-yellow) 80%, transparent);
+}
+
+cg-board square.mark-blue {
+  background: color-mix(in srgb, var(--mark-blue) 80%, transparent);
+}
+
+cg-board square.mark-green {
+  background: color-mix(in srgb, var(--mark-green) 80%, transparent);
+}
+
 cg-board square.move-dest {
   background: radial-gradient(rgb(0 0 0 / 30%) 20%, transparent 21%);
 }
 
 cg-board square.premove-dest {
   background: radial-gradient(
-    color-mix(in srgb, var(--arrow-blue) 55%, transparent) 20%,
+    color-mix(in srgb, var(--mark-blue) 55%, transparent) 20%,
     transparent 21%
   );
 }
 
 cg-board square.current-premove {
-  background: color-mix(in srgb, var(--arrow-blue) 55%, transparent);
+  background: color-mix(in srgb, var(--mark-blue) 55%, transparent);
 }
 
 cg-board square.oc.move-dest {
@@ -43,6 +64,11 @@ cg-board square.move-dest:hover {
 
 cg-board square.check {
   background: radial-gradient(var(--check) 25%, transparent 78%);
+}
+
+/* Each arrow has its own opacity. */
+.cg-wrap .cg-shapes {
+  opacity: 1;
 }
 
 cg-container coords {

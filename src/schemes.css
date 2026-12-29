@@ -16,8 +16,9 @@
   --last-move: rgb(240 214 60 / 50%);
   --selected: rgb(240 214 60 / 60%);
   --check: rgb(225 40 25);
+  /* Changed where they look too much like the squares: `markColors` in `theme.ts`. */
   --arrow-green: #15781b;
-  --arrow-red: #a3211d;
+  --arrow-red: #d03a2b;
   --arrow-blue: #12509c;
   --arrow-yellow: #e68f00;
 }
@@ -69,7 +70,7 @@
   --arrow-green: #009e73;
   --arrow-red: #d55e00;
   --arrow-blue: #003e73;
-  --arrow-yellow: #f0e442;
+  --arrow-yellow: #e69f00;
 }
 
 [data-scheme='custom'] {
