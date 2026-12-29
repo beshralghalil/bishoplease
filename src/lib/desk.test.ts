@@ -1,6 +1,10 @@
 import { expect, it, vi } from 'vitest';
 
-vi.mock('./api', () => ({ stopJudge: async () => {} }));
+vi.mock('./api', () => ({
+  stopJudge: async () => {},
+  viewNode: async () => undefined,
+  playLine: async () => [{ san: 'e5', uci: 'e7e5', fen: '8/8/8/8/8/8/8/K6k w - - 0 2' }],
+}));
 
 import { Desk } from './desk.svelte';
 
@@ -38,4 +42,14 @@ it('goes back from a picture to what was set up before, then to the board', () =
   expect([desk.page, desk.drawn]).toEqual(['editor', '8/8/8/8/8/8/8/K6k w - - 0 1']);
   desk.leave();
   expect(desk.page).toBe('board');
+});
+
+it('ends a line that is shown when a move is chosen, also the one you are at', async () => {
+  const desk = new Desk();
+  const from = { id: 0, san: '', fen: '8/8/8/8/8/8/8/K6k b - - 0 1', children: [] } as never;
+  desk.study.nodes = new Map([[0, from]]);
+  await desk.demo.show('Best line', from, ['e7e5']);
+  expect(desk.demo.isOn).toBe(true);
+  void desk.study.select(0, false);
+  expect(desk.demo.isOn).toBe(false);
 });
