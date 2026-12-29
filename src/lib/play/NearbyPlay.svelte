@@ -17,6 +17,16 @@
   let address = $state('');
   let isScanning = $state(false);
 
+  $effect(() => {
+    if (!nearby.role) return nearby.look();
+  });
+
+  // Android ignores what is said to the whole network, unless an app asks for it.
+  $effect(() => {
+    window.PhoneScreen?.hearNetwork(true);
+    return () => window.PhoneScreen?.hearNetwork(false);
+  });
+
   // Nobody can come in while you do something else. While Svelte cleans up, it still shows the
   // values from before, so this looks a moment later.
   $effect(
@@ -28,18 +38,26 @@
 </script>
 
 {#if nearby.isConnected && nearby.role === 'guest'}
-  <p>{t('{opponent} starts the next game.', { opponent: showName(game.opponent) })}</p>
+  <p>{t('The other player starts the game.')}</p>
 {:else if nearby.isConnected}
+  <p role="status">
+    {t('{opponent} is here.', { opponent: showName(nearby.guest || 'Your opponent') })}
+  </p>
   {@render children()}
-  <button type="button" class="primary" onclick={onstart}>{t('Start game')}</button>
+  <div class="row">
+    <button type="button" class="primary" onclick={onstart}>{t('Start game')}</button>
+    <button type="button" onclick={() => nearby.leave()}>{t('Cancel')}</button>
+  </div>
 {:else if nearby.invitation}
   {const { code, addresses } = $derived(nearby.invitation)}
   <p>
-    {t('On the other device, open Play, then Nearby. Scan the QR code there, or type this code.')}
+    {t(
+      'On the other device, open Play, then Nearby, and choose this game. You can also scan the QR code or type the code.',
+    )}
   </p>
   {#if addresses[0]}
     <QrCode
-      text={writeLink(code, addresses[0], 'game')}
+      text={writeLink(code, addresses.join(','), 'game')}
       label={t('QR code for the other device')}
     />
   {/if}
@@ -61,6 +79,25 @@
     {t('Invite a player')}
   </button>
   <h3>{t('Join a game')}</h3>
+  {#if nearby.games.length}
+    <ul>
+      {#each nearby.games as game (game.code)}
+        <li>
+          <button
+            type="button"
+            disabled={nearby.isJoining}
+            onclick={() => nearby.join(game.code, game.address)}
+          >
+            {t('Join')}
+            {#if game.name}<bdi>{game.name}</bdi>{/if}
+            <span class="muted" dir="ltr">{game.code}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="muted" role="status">{t('Looking for games nearby…')}</p>
+  {/if}
   {#if isScanning}
     <Scanner
       what="game"
@@ -78,7 +115,9 @@
   <form
     onsubmit={(event) => {
       event.preventDefault();
-      void nearby.join(code, address.trim());
+      const typed = code.replace(/[\s-]/g, '').toUpperCase();
+      const found = nearby.games.find((game) => game.code.replace('-', '') === typed);
+      void nearby.join(code, address.trim() || found?.address || '');
     }}
   >
     <label for="{id}-code">{t('Code')}</label>
@@ -125,6 +164,14 @@
   input {
     width: 100%;
     margin: 2px 0 12px;
+  }
+
+  ul {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
   }
 
   .code {

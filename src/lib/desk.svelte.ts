@@ -70,7 +70,8 @@ export class Desk {
   readonly game = new Game(this.study);
   /** The line to a player with another device. */
   readonly nearby: Nearby = new Nearby(() => collection.person?.name ?? '', {
-    welcome: async () => (this.#isNearby ? this.game.goOn() : this.startGame()),
+    // A new guest waits for `startGame`, because everybody in the network can join.
+    welcome: async () => this.#isNearby && this.game.goOn(),
     hear: (wish) => this.game.hear(wish),
     follow: async (state) => {
       const versus = { kind: 'nearby' as const, line: this.nearby, name: state.name };

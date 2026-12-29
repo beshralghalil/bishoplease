@@ -1,5 +1,6 @@
 package app.bishoplease
 
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager.LayoutParams
@@ -11,6 +12,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 
 class MainActivity : TauriActivity() {
+  private val network by lazy {
+    val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+    wifi.createMulticastLock("nearby").apply { setReferenceCounted(false) }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -32,6 +38,12 @@ class MainActivity : TauriActivity() {
     fun keepOn(isOn: Boolean) = runOnUiThread {
       if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
       else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** To find players nearby. It needs more power, so only while somebody looks. */
+    @JavascriptInterface
+    fun hearNetwork(isOn: Boolean) = runOnUiThread {
+      if (isOn) network.acquire() else network.release()
     }
   }
 }

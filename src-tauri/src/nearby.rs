@@ -8,9 +8,9 @@ use std::{
     time::Duration,
 };
 
-use link::{Code, Computer, Input, Line, Listener, Output, Request};
+use link::{Code, Computer, Input, Line, Listener, Lookout, Output, Request, Sign, Waiting};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, ipc::Channel};
 
 use crate::error::Error;
 
@@ -24,6 +24,9 @@ const GONE: Duration = Duration::from_secs(7);
 #[derive(Default)]
 pub struct Nearby {
     listener: Mutex<Option<Listener>>,
+    /// Up while the chair is free.
+    sign: Mutex<Option<Sign>>,
+    lookout: Mutex<Option<Lookout>>,
     table: Mutex<Table>,
 }
 
@@ -123,7 +126,16 @@ impl Nearby {
         self.listener.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn sign(&self) -> MutexGuard<'_, Option<Sign>> {
+        self.sign.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lookout(&self) -> MutexGuard<'_, Option<Lookout>> {
+        self.lookout.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn leave(&self) {
+        *self.sign() = None;
         *self.listener() = None;
         let mut table = self.table();
         table.output = None;
@@ -191,13 +203,18 @@ fn welcome(app: &AppHandle, mut line: Line) -> Result<(), Error> {
     }
     line.send(&Ok::<_, String>(()))?;
     let (line, input) = sit_down(app, line)?;
+    *app.state::<Nearby>().sign() = None;
     listen(app, line, input);
     Ok(())
 }
 
 /// Lets one player in, until `leave_nearby`. Each invitation has its own code.
 #[tauri::command(async)]
-pub fn invite_nearby(app: AppHandle, nearby: State<'_, Nearby>) -> Result<Invitation, Error> {
+pub fn invite_nearby(
+    app: AppHandle,
+    nearby: State<'_, Nearby>,
+    name: &str,
+) -> Result<Invitation, Error> {
     nearby.leave();
     let code = Code::short()?;
     let table = app.clone();
@@ -206,9 +223,30 @@ pub fn invite_nearby(app: AppHandle, nearby: State<'_, Nearby>) -> Result<Invita
             eprintln!("a player was cut off: {error}");
         }
     })?);
+    // Without it, the code and the address still work.
+    match Sign::show(name, &code, link::GAME_PORT) {
+        Ok(sign) => *nearby.sign() = Some(sign),
+        Err(error) => eprintln!("nobody sees this game: {error}"),
+    }
     let addresses = link::own_addresses();
     let addresses = addresses.iter().map(|ip| format!("{ip}:{}", link::GAME_PORT)).collect();
     Ok(Invitation { code, addresses })
+}
+
+/// Tells which games wait for a player, whenever that changes, until `stop_looking_nearby`.
+#[tauri::command(async)]
+pub fn look_nearby(
+    nearby: State<'_, Nearby>,
+    on_change: Channel<Vec<Waiting>>,
+) -> Result<(), Error> {
+    // Fails only when the window is gone.
+    *nearby.lookout() = Some(Lookout::start(move |games| drop(on_change.send(games)))?);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn stop_looking_nearby(nearby: State<'_, Nearby>) {
+    *nearby.lookout() = None;
 }
 
 /// `address` may be empty. Also to come back after the line was lost.

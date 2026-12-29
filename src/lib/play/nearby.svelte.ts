@@ -1,5 +1,5 @@
 import * as api from '../api';
-import type { Invitation, NearbyMessage } from '../api';
+import type { Invitation, NearbyMessage, WaitingGame } from '../api';
 import { notices } from '../ui/notices.svelte';
 
 /** Between two tries to come back, in milliseconds. */
@@ -24,6 +24,8 @@ interface Table {
 export class Nearby {
   role = $state<'host' | 'guest'>();
   invitation = $state.raw<Invitation>();
+  /** That others offer in this network. */
+  games = $state.raw<WaitingGame[]>([]);
   isConnected = $state(false);
   isJoining = $state(false);
   /** The name of the guest. */
@@ -47,12 +49,29 @@ export class Nearby {
     return this.#name();
   }
 
+  /** Keeps `games` up to date until the function it returns is called. */
+  look = () => {
+    let isOver = false;
+    const looking = this.#run(() =>
+      api.lookNearby((games) => {
+        if (!isOver) this.games = games;
+      }),
+    );
+    // Without it, the code and the address still work.
+    looking.catch((error) => console.error(error));
+    return () => {
+      isOver = true;
+      this.games = [];
+      void this.#run(api.stopLookingNearby);
+    };
+  };
+
   /** Waits for a guest. */
   invite = async () => {
     this.leave();
     const plan = this.#plan;
     this.role = 'host';
-    const invitation = await notices.attempt(() => this.#run(api.inviteNearby));
+    const invitation = await notices.attempt(() => this.#run(() => api.inviteNearby(this.name)));
     if (plan !== this.#plan) return;
     this.invitation = invitation;
     if (!invitation) this.role = undefined;
