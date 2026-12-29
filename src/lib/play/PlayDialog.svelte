@@ -69,16 +69,6 @@
       </button>
     {/if}
   </div>
-  <button
-    type="button"
-    class="quiet"
-    onclick={() => {
-      onclose();
-      desk.go('clock');
-    }}
-  >
-    Chess clock for a real board
-  </button>
 </Dialog>
 
 <style>
