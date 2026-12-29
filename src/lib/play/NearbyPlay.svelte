@@ -43,7 +43,7 @@
       label={t('QR code for the other device')}
     />
   {/if}
-  <p class="code" dir="ltr"><b>{code}</b></p>
+  <p class="code"><b dir="ltr">{code}</b></p>
   {#if addresses.length}
     <p class="muted numbers">{t('Address: {address}', { address: addresses.join(', ') })}</p>
   {:else}

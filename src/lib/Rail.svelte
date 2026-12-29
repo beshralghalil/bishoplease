@@ -66,6 +66,13 @@
   /** A phone has them on its home page. */
   const others = $derived<Place[]>([
     {
+      icon: 'clock',
+      label: t('Clock'),
+      command: 'keyClock',
+      isHere: desk.page === 'clock',
+      go: () => desk.go('clock'),
+    },
+    {
       icon: 'person',
       label: t('Accounts'),
       command: 'keyAccounts',
@@ -190,6 +197,17 @@
     font-weight: 650;
     color: var(--accent);
     background: var(--accent-soft);
+  }
+
+  @media (max-height: 780px) {
+    nav {
+      padding-block: 8px;
+    }
+
+    button {
+      min-height: 0;
+      padding-block: 4px;
+    }
   }
 
   @media (max-width: 720px) {

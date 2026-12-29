@@ -2,6 +2,7 @@
   const ICONS = {
     add: 'M12 5v14M5 12h14',
     back: 'm14 6-6 6 6 6',
+    clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M12 8v4l3 2',
     close: 'm6 6 12 12M18 6 6 18',
     compare: 'M4 5h6v14H4zM14 5h6v14h-6z',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',

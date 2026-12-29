@@ -69,12 +69,19 @@
     relevant(settings.values).filter(
       (setting) =>
         setting.area === area &&
-        matches(query, t(area), t(setting.label), 'help' in setting ? t(setting.help) : undefined),
+        matches(
+          query,
+          t(area),
+          t(setting.label),
+          'help' in setting && setting.help ? t(setting.help) : undefined,
+        ),
     );
   let cached = $state<number>();
   const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
   void measure();
-  const isCacheShown = $derived(matches(query, t('Your games'), t('Space used by reviews')));
+  const isCacheShown = $derived(
+    matches(query, t('Your games'), t('Space used by reviews'), t('cache')),
+  );
   const isLinkShown = $derived(
     matches(query, t(LINK), t('sync connect phone computer port qr code')),
   );

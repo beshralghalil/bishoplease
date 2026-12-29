@@ -53,7 +53,7 @@
       {qr ? t('Hide QR code') : t('Show QR code')}
     </button>
   {/if}
-  <p class="code" dir="ltr"><b>{code}</b></p>
+  <p class="code"><b dir="ltr">{code}</b></p>
   {#if addresses.length}
     <ul
       aria-label={addresses.length > 1
