@@ -11,7 +11,7 @@
   import type { Label } from '../review/judge';
   import { settings } from '../settings/settings.svelte';
   import './board.css';
-  import { bendArrows } from './knight';
+  import { drawArrows } from './arrow';
 
   interface Props {
     node: MoveNode;
@@ -60,22 +60,39 @@
     { letter: 'b', name: 'Bishop' },
   ];
 
+  /**
+   * What the board library calls green is drawn without holding a key. Here that is a yellow
+   * arrow or a red square, so those names change places.
+   */
+  function swap(color: string, isArrow: boolean): string {
+    const usual = isArrow ? 'yellow' : 'red';
+    if (color === 'green') return usual;
+    return color === usual ? 'green' : color;
+  }
+
   const BRUSHES = Object.fromEntries(
     ['green', 'red', 'blue', 'yellow'].map((name) => {
-      return [name, { key: name, color: `var(--arrow-${name})`, opacity: 0.85, lineWidth: 10 }];
+      const color = `var(--mark-${swap(name, true)})`;
+      return [name, { key: name, color, opacity: 0.8, lineWidth: 10 }];
     }),
   ) as DrawBrushes;
 
   const toDrawn = ({ color, from, to }: Shape): DrawShape => ({
     orig: from as Key,
     dest: (to ?? undefined) as Key | undefined,
-    brush: color,
+    brush: swap(color, Boolean(to)),
   });
   const fromDrawn = ({ orig, dest, brush }: DrawShape): Shape => ({
-    color: brush ?? 'green',
+    color: swap(brush ?? 'green', Boolean(dest)),
     from: orig,
     to: dest ?? null,
   });
+
+  /** Squares are coloured under the pieces. The library would draw a circle over them. */
+  const marked = (shapes: Shape[]) =>
+    new Map(
+      shapes.filter(({ to }) => !to).map(({ from, color }) => [from as Key, `mark-${color}`]),
+    );
 
   let putBack = () => {};
 
@@ -87,7 +104,7 @@
 
   function chessground(element: HTMLElement) {
     const drawn = new MutationObserver(
-      ([change]) => change && bendArrows(change.target as Element),
+      ([change]) => change && drawArrows(change.target as Element),
     );
     const ground = Chessground(element, {
       // So nothing flies in from the usual start.
@@ -107,7 +124,14 @@
           },
         },
       },
-      drawable: { brushes: BRUSHES, onChange: (shapes) => ondraw(shapes.map(fromDrawn)) },
+      drawable: {
+        brushes: BRUSHES,
+        onChange: (drawn) => {
+          const shapes = drawn.map(fromDrawn);
+          ground.set({ highlight: { custom: marked(shapes) } });
+          ondraw(shapes);
+        },
+      },
       events: {
         // Called again whenever the whole board is drawn again.
         insert: ({ shapes }) => {
@@ -115,7 +139,7 @@
           if (!group) return;
           drawn.disconnect();
           drawn.observe(group, { childList: true });
-          bendArrows(group);
+          drawArrows(group);
         },
       },
     });
@@ -142,6 +166,7 @@
         },
         // Setting a position also clears the drawing, so both go together.
         drawable: { shapes: node.shapes.map(toDrawn) },
+        highlight: { custom: marked(node.shapes) },
       });
       if (premoves && position?.turn === movable) ground.playPremove();
     };

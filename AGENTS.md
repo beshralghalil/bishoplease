@@ -74,6 +74,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Slow work** (downloads, imports, syncing) reports to `src/lib/ui/tasks.svelte.ts`, and `TaskBar.svelte` shows it wherever it matters, with a button to cancel. The command uses `src-tauri/src/tasks.rs` with the same task name, and leaves nothing half done when stopped.
 
+**Arrows and marked squares** use `--mark-*`, never `--arrow-*`. A scheme names the colours it would like, and `src/lib/board/contrast.ts` changes those that look too much like the squares or like each other. For the colour-blind scheme it does not count on red and green.
+
 **A piece in text** is drawn by `San.svelte` or `PieceIcon.svelte`, not with chess characters. They use small bitmaps (`board/icons.ts`), because masks and SVGs in long lists scroll badly.
 
 **Every exercise** (opening, puzzle or mistake) is an `Exercise` from `crates/training`, so one page asks them all. `Master` is a game to guess and is not graded. A new kind needs a `Kind` and a place in `session.rs`.
