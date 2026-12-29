@@ -1,6 +1,7 @@
 <script lang="ts">
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { speakPosition } from '../moves/notation';
   import Icon from '../ui/Icon.svelte';
   import Tabs from '../ui/Tabs.svelte';
@@ -15,13 +16,13 @@
   const desk = getDesk();
 
   const KINDS: { id: PictureKind; label: string }[] = [
-    { id: 'screen', label: 'Screenshot' },
-    { id: 'photo', label: 'Real board' },
-    { id: 'sheet', label: 'Scoresheet' },
+    { id: 'screen', label: t('Screenshot') },
+    { id: 'photo', label: t('Real board') },
+    { id: 'sheet', label: t('Scoresheet') },
   ];
   const ABOUT = {
-    screen: 'A screenshot or a drawn board, such as from a website or a book.',
-    photo: 'A photo of a board, best from above.',
+    screen: t('A screenshot or a drawn board, such as from a website or a book.'),
+    photo: t('A photo of a board, best from above.'),
   };
   const isPhoto = $derived(picture.kind === 'photo');
 </script>
@@ -29,12 +30,12 @@
 <main class="page">
   <header>
     <button type="button" class="leave" onclick={desk.leave}>
-      <span class="on-phone"><Icon name="back" /></span><span class="words">Back</span>
+      <span class="on-phone"><Icon name="back" /></span><span class="words">{t('Back')}</span>
     </button>
-    <h1>Read a picture</h1>
+    <h1>{t('Read a picture')}</h1>
   </header>
   <Tabs
-    label="Kind of picture"
+    label={t('Kind of picture')}
     tabs={KINDS}
     controls="picture"
     isCompact
@@ -59,38 +60,40 @@
               onmoved={() => (!isPhoto || picture.found) && picture.read()}
             />
           {/snippet}
-          <section class="panel" aria-label="What was read">
+          <section class="panel" aria-label={t('What was read')}>
             {#if picture.found}
               {const found = $derived(picture.found)}
               <MiniBoard fen={found.placement} orientation="white" marked={found.unsure} />
               <p class="visually-hidden">{speakPosition(found.placement)}</p>
               <p role="status">
                 {found.unsure.length
-                  ? 'Check the marked squares.'
-                  : 'Drag the corners onto the board if this is wrong.'}
+                  ? t('Check the marked squares.')
+                  : t('Drag the corners onto the board if this is wrong.')}
               </p>
               <div class="row">
                 <button type="button" onclick={picture.turn}>
-                  {isPhoto ? 'Turn' : 'Turn around'}
+                  {isPhoto ? t('Turn') : t('Turn around')}
                 </button>
                 <button type="button" class="primary" onclick={() => desk.correct(found.placement)}>
-                  Use this position
+                  {t('Use this position')}
                 </button>
               </div>
             {:else if picture.isReading}
-              <p role="status">Reading…</p>
+              <p role="status">{t('Reading…')}</p>
             {:else if isPhoto}
-              <p>Drag the corners onto the outermost squares, without the frame.</p>
+              <p>{t('Drag the corners onto the outermost squares, without the frame.')}</p>
               <button
                 type="button"
                 class="primary"
                 disabled={!photos.isInstalled}
                 onclick={picture.read}
               >
-                Read the board
+                {t('Read the board')}
               </button>
             {:else}
-              <p role="status">No board found. Drag the corners onto the corners of the board.</p>
+              <p role="status">
+                {t('No board found. Drag the corners onto the corners of the board.')}
+              </p>
             {/if}
           </section>
         </PictureFrame>

@@ -32,6 +32,7 @@
 
   font:
     0.9375rem/1.45 'Atkinson Hyperlegible Next Variable',
+    'Readex Pro Variable',
     system-ui,
     sans-serif;
   color: var(--text);
@@ -144,6 +145,18 @@ button.quiet[aria-pressed='true'] {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* A long name in English loses its end, not its start, also in a page that goes the other way. */
+[dir='auto'] {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+
+/* What people type may go the other way than the page. */
+input,
+textarea {
+  unicode-bidi: plaintext;
 }
 
 button.link {
@@ -259,7 +272,7 @@ progress:indeterminate {
     gap: 4px;
     align-items: center;
     height: 52px;
-    padding: 0 12px 0 4px;
+    padding-inline: 4px 12px;
   }
 
   header:has(+ main.board-screen) h1 {
@@ -353,7 +366,7 @@ progress:indeterminate {
 
   .board-screen .controls {
     grid-area: controls;
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 
   .board-screen .actions {
@@ -415,7 +428,7 @@ progress:indeterminate {
     min-height: 48px;
     padding: 6px 12px;
     font-size: 1rem;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }
@@ -468,7 +481,8 @@ progress:indeterminate {
 
   input[role='switch']::before {
     position: absolute;
-    inset: 4px auto auto 4px;
+    top: 4px;
+    inset-inline-start: 4px;
     width: 20px;
     height: 20px;
     content: '';
@@ -483,6 +497,10 @@ progress:indeterminate {
 
   input[role='switch']:checked::before {
     translate: 20px 0;
+  }
+
+  input[role='switch']:checked:dir(rtl)::before {
+    translate: -20px 0;
   }
 }
 
@@ -510,7 +528,8 @@ progress:indeterminate {
   .board-screen .frame {
     align-self: start;
     /* As if it had no height, or it would stretch the rows beside it. */
-    margin: 0 0 calc(-1 * var(--board)) 8px;
+    margin-block: 0 calc(-1 * var(--board));
+    margin-inline: 8px 0;
   }
 
   .board-screen::after {

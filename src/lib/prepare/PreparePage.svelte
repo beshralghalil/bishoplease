@@ -4,6 +4,7 @@
   import type { Color, Habit } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
   import { showFrom } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -49,19 +50,19 @@
             {const moves = $derived(
               showFrom(habit.moves, 0, settings.values.notation === 'symbols'),
             )}
-            <b>{habit.opening ?? moves}</b>
-            {#if habit.opening}<span class="muted">{moves}</span>{/if}
+            <b><bdi>{habit.opening ?? moves}</bdi></b>
+            {#if habit.opening}<span class="muted"><bdi>{moves}</bdi></span>{/if}
           </button>
           <button
             type="button"
             class="link numbers"
             onclick={() => desk.findGames({ scope: { person: rival!.id }, fen: habit.fen })}
           >
-            {count(habit)} games
+            {t('{n} games', { n: count(habit) })}
           </button>
           <ShareBar
             parts={[habit.won, habit.drawn, habit.lost]}
-            labels={['They won', 'Draw', 'They lost']}
+            labels={[t('They won'), t('Draw'), t('They lost')]}
           />
         </li>
       {:else}
@@ -72,24 +73,27 @@
 {/snippet}
 
 <main class="page">
-  <h1>Prepare against an opponent</h1>
+  <h1>{t('Prepare against an opponent')}</h1>
   {#if !collection.person}
-    <p>Link your own account first.</p>
+    <p>{t('Link your own account first.')}</p>
     <AddPerson />
   {:else if isAdding || !rival}
-    <section class="panel add" aria-label="Add an opponent">
+    <section class="panel add" aria-label={t('Add an opponent')}>
       <AddPerson isRival ondone={added} />
     </section>
   {:else}
     <div class="choices">
-      <select aria-label="Opponent" bind:value={() => rival.id, (id: number) => (desk.rival = id)}>
+      <select
+        aria-label={t('Opponent')}
+        bind:value={() => rival.id, (id: number) => (desk.rival = id)}
+      >
         {#each rivals as { id, name } (id)}<option value={id}>{name}</option>{/each}
       </select>
-      <button type="button" onclick={() => (isAdding = true)}>Add an opponent</button>
-      <div class="sides" role="group" aria-label="Your side">
+      <button type="button" onclick={() => (isAdding = true)}>{t('Add an opponent')}</button>
+      <div class="sides" role="group" aria-label={t('Your side')}>
         {#each SIDES as option (option)}
           <button type="button" aria-pressed={side === option} onclick={() => (side = option)}>
-            You play {option === 'white' ? 'White' : 'Black'}
+            {t(option === 'white' ? 'You play White' : 'You play Black')}
           </button>
         {/each}
       </div>
@@ -100,9 +104,11 @@
     {:else if found.answer}
       {const { games, weak, usual } = $derived(found.answer)}
       <p class="muted numbers">
-        From {rival.name}’s last {games.toLocaleString()} games as {side === 'white'
-          ? 'Black'
-          : 'White'}: won, drawn, lost
+        {t('The last {n} games of {name} as {side}: won, drawn, lost', {
+          n: games,
+          name: rival.name,
+          side: t(side === 'white' ? 'Black' : 'White'),
+        })}
       </p>
       <div class="lists">
         {@render list('Where they struggle', weak, 'Nothing stands out.')}
@@ -128,7 +134,7 @@
   }
 
   .sides {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .sides button[aria-pressed='true'] {
@@ -168,7 +174,7 @@
   .line {
     display: grid;
     padding: 0;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { EngineOffer } from '../api';
+  import { t } from '../language/language.svelte';
   import { isPhone } from '../ui/device';
   import { notices } from '../ui/notices.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
@@ -34,11 +35,11 @@
         return true;
       }),
     );
-    if (installed) await finish(`${name} is ready.`);
+    if (installed) await finish(t('{name} is ready.', { name }));
   }
 
   async function add() {
-    if (await notices.attempt(api.addEngine)) await finish('The engine is ready.');
+    if (await notices.attempt(api.addEngine)) await finish(t('The engine is ready.'));
   }
 
   let address = $state('');
@@ -53,7 +54,7 @@
       return true;
     });
     isConnecting = false;
-    if (isAdded) await finish('The engine is ready.');
+    if (isAdded) await finish(t('The engine is ready.'));
   }
 
   const focus = (button: HTMLButtonElement) => button.focus();
@@ -71,14 +72,16 @@
     <li>
       <div>
         <strong>{offer.name}</strong>
-        <p class="muted">{offer.about} Licence: {offer.license}.</p>
+        <p class="muted">
+          {`${t(offer.about)} ${t('Licence: {license}.', { license: offer.license })}`}
+        </p>
       </div>
       {#if isBusy}
         <div class="bar">
           {#if installing}<TaskBar task={installing} />{/if}
         </div>
       {:else if isInstalled(offer.id)}
-        <span class="muted">Installed</span>
+        <span class="muted">{t('Installed')}</span>
       {:else}
         <button
           type="button"
@@ -87,37 +90,42 @@
           disabled={installing !== undefined}
           onclick={() => install(offer)}
         >
-          Install <span class="visually-hidden">{offer.name}</span>
+          {t('Install')} <span class="visually-hidden">{offer.name}</span>
         </button>
       {/if}
     </li>
   {:else}
     <li class="muted">
       {isPhone
-        ? 'Phones run only the engine that comes with the app. To use the one of your computer, open Settings, then Computer.'
-        : 'No other engine to download for this computer.'}
+        ? t(
+            'Phones run only the engine that comes with the app. To use the one of your computer, open Settings, then Computer.',
+          )
+        : t('No other engine to download for this computer.')}
     </li>
   {/each}
   {#if !isPhone}
     <li>
       <div>
-        <strong>Your own engine</strong>
-        <p class="muted">Any program that speaks UCI. Only add programs you trust.</p>
+        <strong>{t('Your own engine')}</strong>
+        <p class="muted">{t('Any program that speaks UCI. Only add programs you trust.')}</p>
       </div>
-      <button type="button" disabled={installing !== undefined} onclick={add}>Choose a file</button>
+      <button type="button" disabled={installing !== undefined} onclick={add}>
+        {t('Choose a file')}
+      </button>
     </li>
   {/if}
   {#if !isPhone && !onlyBest}
     <li>
       <form onsubmit={connect}>
-        <strong>An engine on another computer</strong>
+        <strong>{t('An engine on another computer')}</strong>
         <p class="muted">
-          Your own or a rented one. You need to be able to log in there with ssh, without typing a
-          password.
+          {t(
+            'Your own or a rented one. You need to be able to log in there with ssh, without typing a password.',
+          )}
         </p>
         <div class="fields">
           <label>
-            Address
+            {t('Address')}
             <input
               type="text"
               required
@@ -128,10 +136,10 @@
             />
           </label>
           <label>
-            Program there
+            {t('Program there')}
             <input type="text" required spellcheck="false" bind:value={program} />
           </label>
-          <button disabled={isConnecting}>{isConnecting ? 'Connecting…' : 'Connect'}</button>
+          <button disabled={isConnecting}>{isConnecting ? t('Connecting…') : t('Connect')}</button>
         </div>
       </form>
     </li>

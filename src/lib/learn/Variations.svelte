@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Line } from '../api';
+  import { t } from '../language/language.svelte';
   import { showFrom } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -40,9 +41,11 @@
           type="button"
           onclick={() => onpractise(`${name}: ${variation.name}`, variation.lines)}
         >
-          Practise {variation.lines.length === 1 ? 'it' : `all ${variation.lines.length}`}
+          {t('Practise all {n}', { n: variation.lines.length })}
         </button>
-        <button type="button" onclick={() => onadd(variation.lines)}>Add to my repertoire</button>
+        <button type="button" onclick={() => onadd(variation.lines)}>
+          {t('Add to my repertoire')}
+        </button>
       </div>
       <ul>
         {#each variation.lines as line (line)}
@@ -56,8 +59,10 @@
             >
               {#if short}<b>{short}</b>{/if}
               <span class="muted">
-                {showFrom(line.moves, sharedStart(line.moves, start), isSymbols) ||
-                  showFrom(line.moves, 0, isSymbols)}
+                <bdi>
+                  {showFrom(line.moves, sharedStart(line.moves, start), isSymbols) ||
+                    showFrom(line.moves, 0, isSymbols)}
+                </bdi>
               </span>
             </button>
           </li>
@@ -103,7 +108,7 @@
     width: 100%;
     padding: 7px 8px;
     font-size: 0.875rem;
-    text-align: left;
+    text-align: start;
   }
 
   li button[aria-current='true'] {

@@ -1,4 +1,5 @@
 import * as api from '../api';
+import { t } from '../language/language.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks } from '../ui/tasks.svelte';
 
@@ -15,9 +16,11 @@ class Book {
   }
 
   async install() {
-    const count = await notices.attempt(() => tasks.run('book', 'Opening book', api.installBook));
+    const count = await notices.attempt(() =>
+      tasks.run('book', t('Opening book'), api.installBook),
+    );
     await this.refresh();
-    if (count) notices.tell(`The opening book is ready, with ${count.toLocaleString()} pages.`);
+    if (count) notices.tell(t('The opening book is ready, with {n} pages.', { n: count }));
   }
 }
 

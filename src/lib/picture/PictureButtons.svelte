@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { t } from '../language/language.svelte';
   import { isPhone } from '../ui/device';
   import { notices } from '../ui/notices.svelte';
   import { fromFile } from './load';
@@ -31,15 +32,15 @@
     accept="image/*"
     class="visually-hidden"
     tabindex="-1"
-    aria-label="Picture"
+    aria-label={t('Picture')}
     bind:this={input}
     onchange={choose}
   />
   <button type="button" class={{ primary: isNext }} onclick={() => input.click()}>
-    Choose a picture
+    {t('Choose a picture')}
   </button>
   {#if !isPhone}
-    <button type="button" onclick={paste}>Paste</button>
+    <button type="button" onclick={paste}>{t('Paste')}</button>
   {/if}
 </div>
 

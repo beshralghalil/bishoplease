@@ -1,4 +1,5 @@
 import * as api from '../api';
+import { t } from '../language/language.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks } from '../ui/tasks.svelte';
 
@@ -23,7 +24,7 @@ export class PictureModel {
   }
 
   install = async () => {
-    await notices.attempt(() => tasks.run(this.id, this.title, this.get));
+    await notices.attempt(() => tasks.run(this.id, t(this.title), this.get));
     await this.refresh();
   };
 }

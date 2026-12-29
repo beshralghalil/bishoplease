@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import IconButton from './IconButton.svelte';
   import { notices } from './notices.svelte';
 
@@ -27,7 +28,7 @@
       {#if notice.action}
         <button type="button" onclick={act}>{notice.action.label}</button>
       {/if}
-      <IconButton icon="close" label="Dismiss" onclick={() => notices.dismiss()} />
+      <IconButton icon="close" label={t('Dismiss')} onclick={() => notices.dismiss()} />
     </div>
   {/key}
 {/if}
@@ -39,7 +40,8 @@
     align-items: center;
     max-width: min(560px, calc(100vw - 32px));
     margin: auto auto 20px;
-    padding: 8px 8px 8px 16px;
+    padding: 8px;
+    padding-inline-start: 16px;
     color: var(--text);
     background: var(--raised);
     border: 1px solid var(--border);

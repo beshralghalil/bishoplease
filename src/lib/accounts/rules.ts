@@ -1,4 +1,5 @@
 import type { Rules, Source, Speed } from '../api';
+import { showList, t } from '../language/language.svelte';
 
 export const SPEEDS: Record<Speed, string> = {
   bullet: 'Bullet',
@@ -7,6 +8,9 @@ export const SPEEDS: Record<Speed, string> = {
   classical: 'Classical',
   correspondence: 'Daily',
 };
+
+/** Sites and databases may have speeds of their own. */
+export const nameSpeed = (speed: string) => t(SPEEDS[speed as Speed] ?? speed);
 
 export const NO_RULES: Rules = {
   keep: null,
@@ -34,12 +38,11 @@ export function isDue(
 /** `The newest 300 games, blitz and rapid, rated`. Empty without rules. */
 export function describeRules({ keep, speeds, ratedOnly }: Rules): string {
   const parts = [
-    keep?.kind === 'all' && 'All games',
-    keep?.kind === 'newest' && `The newest ${keep.value.toLocaleString('en')} games`,
-    keep?.kind === 'since' && `Since ${keep.value}`,
-    speeds.length > 0 &&
-      new Intl.ListFormat('en').format(speeds.map((speed) => SPEEDS[speed].toLowerCase())),
-    ratedOnly && 'rated',
+    keep?.kind === 'all' && t('All games'),
+    keep?.kind === 'newest' && t('The newest {n} games', { n: keep.value }),
+    keep?.kind === 'since' && t('Since {day}', { day: keep.value }),
+    speeds.length > 0 && showList(speeds.map((speed) => t(SPEEDS[speed]).toLowerCase())),
+    ratedOnly && t('rated'),
   ].filter((part) => typeof part === 'string');
   const text = parts.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);

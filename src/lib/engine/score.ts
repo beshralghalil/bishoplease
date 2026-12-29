@@ -1,4 +1,5 @@
 import type { Color, Score } from '../api';
+import { t } from '../language/language.svelte';
 
 /** White's winning chances from 0 to 1. The curve Lichess fitted to real games. */
 export function whiteShare({ kind, value }: Score): number {
@@ -22,8 +23,9 @@ export function formatScore({ kind, value }: Score): string {
 
 /** The score as a sentence, for screen readers and tooltips. */
 export function describeScore(score: Score): string {
-  const side = score.value > 0 ? 'White' : 'Black';
-  if (score.kind === 'mate') return `${side} mates in ${Math.abs(score.value)}`;
-  if (betterSide(score) === 'even') return 'About even';
-  return `${side} is better by ${(Math.abs(score.value) / 100).toFixed(1)} pawns`;
+  const side = t(score.value > 0 ? 'White' : 'Black');
+  if (score.kind === 'mate') return t('{side} mates in {n}', { side, n: Math.abs(score.value) });
+  if (betterSide(score) === 'even') return t('About even');
+  const pawns = (Math.abs(score.value) / 100).toFixed(1);
+  return t('{side} is better by {pawns} pawns', { side, pawns });
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { untrack } from 'svelte';
   import { Chessground } from '@lichess-org/chessground';
   import '@lichess-org/chessground/assets/chessground.base.css';
@@ -71,10 +72,10 @@
   let promotion = $state.raw<{ move: string; file: number; color: Color }>();
 
   const PROMOTIONS = [
-    { letter: 'q', name: 'Queen' },
-    { letter: 'n', name: 'Knight' },
-    { letter: 'r', name: 'Rook' },
-    { letter: 'b', name: 'Bishop' },
+    { letter: 'q', name: t('Queen') },
+    { letter: 'n', name: t('Knight') },
+    { letter: 'r', name: t('Rook') },
+    { letter: 'b', name: t('Bishop') },
   ];
 
   /**
@@ -217,7 +218,7 @@
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
 
-<div class={['frame', { wrong: isWrong, reversed: isReversed }]} onwheel={scroll}>
+<div class={['frame', { wrong: isWrong, reversed: isReversed }]} dir="ltr" onwheel={scroll}>
   <div class="board" {@attach chessground}></div>
   {#if isWrong && node.uci}
     <div
@@ -234,13 +235,13 @@
   {/if}
   {#if promotion}
     {const { file, color } = $derived(promotion)}
-    <button type="button" class="cancel" aria-label="Cancel promotion" onclick={() => choose()}
+    <button type="button" class="cancel" aria-label={t('Cancel promotion')} onclick={() => choose()}
     ></button>
     <div
       class={['promotion', { bottom: color !== orientation }]}
       style:left="{(orientation === 'white' ? file : 7 - file) * 12.5}%"
       role="group"
-      aria-label="Promote to"
+      aria-label={t('Promote to')}
     >
       {#each PROMOTIONS as { letter, name } (letter)}
         <button

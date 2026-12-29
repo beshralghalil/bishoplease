@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, speak } from './lib/language/language.svelte';
   import { onMount, untrack } from 'svelte';
   import { runBench } from './bench/bench';
   import * as api from './lib/api';
@@ -50,6 +51,8 @@
   let isReady = $state(false);
 
   $effect(() => applyTheme(settings.values));
+  // Before anything is drawn, so lists made once are in the right language.
+  $effect.pre(() => speak(settings.values.language));
 
   // Also when the app opens, to drop what got too old.
   $effect(() => {
@@ -128,40 +131,42 @@
   onmouseup={(event) => runMouse(event, desk, commands)}
 />
 
-<div class={['app', { busy: isBusy }]}>
-  {#if !isBusy}<Rail />{/if}
-  {#if desk.page === 'board'}
-    <BoardPage />
-  {:else if isReady}
-    {#if desk.page === 'home'}
-      <HomePage />
-    {:else if desk.page === 'editor'}
-      <EditorPage />
-    {:else if desk.page === 'picture'}
-      <PicturePage />
-    {:else if desk.page === 'learn'}
-      <LearnPage />
-    {:else if desk.page === 'course' && desk.course}
-      <CoursePage course={desk.course} />
-    {:else if desk.page === 'train'}
-      <TrainPage />
-    {:else if desk.page === 'vision'}
-      <VisionPage mode={desk.vision} />
-    {:else if desk.page === 'clock'}
-      <ClockPage />
-    {:else if desk.page === 'games'}
-      <GamesPage />
-    {:else if desk.page === 'accounts'}
-      <AccountsPage />
-    {:else if desk.page === 'prepare'}
-      <PreparePage />
-    {:else if desk.page === 'engines'}
-      <EnginesPage />
-    {:else}
-      <DownloadsPage />
+{#key locale()}
+  <div class={['app', { busy: isBusy }]}>
+    {#if !isBusy}<Rail />{/if}
+    {#if desk.page === 'board'}
+      <BoardPage />
+    {:else if isReady}
+      {#if desk.page === 'home'}
+        <HomePage />
+      {:else if desk.page === 'editor'}
+        <EditorPage />
+      {:else if desk.page === 'picture'}
+        <PicturePage />
+      {:else if desk.page === 'learn'}
+        <LearnPage />
+      {:else if desk.page === 'course' && desk.course}
+        <CoursePage course={desk.course} />
+      {:else if desk.page === 'train'}
+        <TrainPage />
+      {:else if desk.page === 'vision'}
+        <VisionPage mode={desk.vision} />
+      {:else if desk.page === 'clock'}
+        <ClockPage />
+      {:else if desk.page === 'games'}
+        <GamesPage />
+      {:else if desk.page === 'accounts'}
+        <AccountsPage />
+      {:else if desk.page === 'prepare'}
+        <PreparePage />
+      {:else if desk.page === 'engines'}
+        <EnginesPage />
+      {:else}
+        <DownloadsPage />
+      {/if}
     {/if}
-  {/if}
-</div>
+  </div>
+{/key}
 
 {#if desk.dialog === 'play'}
   <PlayDialog onstart={desk.startGame} onclose={close} />

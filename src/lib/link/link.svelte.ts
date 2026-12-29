@@ -1,6 +1,7 @@
 import * as api from '../api';
 import type { Linked, Round } from '../api';
 import { collection } from '../games/collection.svelte';
+import { t } from '../language/language.svelte';
 import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks } from '../ui/tasks.svelte';
@@ -34,7 +35,7 @@ class Link {
   async sync(study: Study, start = api.syncComputer, isQuiet = false): Promise<boolean> {
     if (!isQuiet) notices.dismiss();
     try {
-      const round = await tasks.run('sync', 'Syncing with your computer', start);
+      const round = await tasks.run('sync', t('Syncing with your computer'), start);
       if (!round) return false;
       await this.settle(round, study);
       // Reviews and mistakes need the games of a new account, which are here only now.

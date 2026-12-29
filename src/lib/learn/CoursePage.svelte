@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
+  import Words from '../ui/Words.svelte';
   import * as api from '../api';
   import type { Color, Line } from '../api';
   import Board from '../board/Board.svelte';
@@ -31,13 +33,13 @@
   /** With fewer games, how often a move was played says little. */
   const ENOUGH = 20;
   const SIDES: { side: Color; label: string }[] = [
-    { side: 'white', label: 'White' },
-    { side: 'black', label: 'Black' },
+    { side: 'white', label: t('White') },
+    { side: 'black', label: t('Black') },
   ];
 
   const PARTS = [
-    { id: 'plan' as const, label: 'The plan' },
-    { id: 'lines' as const, label: 'Lines to learn' },
+    { id: 'plan' as const, label: t('The plan') },
+    { id: 'lines' as const, label: t('Lines to learn') },
   ];
   /** A phone has room for one of them. */
   let part = $state<'plan' | 'lines'>('plan');
@@ -111,7 +113,9 @@
     if (!file) return;
     // The board shows it with the new lines.
     if (desk.study.name === file) await desk.study.open(() => api.openGame(file));
-    notices.tell(`Added to “${opening.name}”. The daily training asks you for it.`);
+    notices.tell(
+      t('Added to “{name}”. The daily training asks you for it.', { name: opening.name }),
+    );
   }
 
   /** On a phone, the moves are one long row. */
@@ -128,7 +132,7 @@
 <div class="page">
   <header>
     <h1>{course.opening.name}</h1>
-    <div class="sides" role="group" aria-label="You play">
+    <div class="sides" role="group" aria-label={t('You play')}>
       {#each SIDES as { side, label } (side)}
         <button
           type="button"
@@ -140,14 +144,21 @@
       {/each}
     </div>
     <button type="button" class="back" onclick={() => desk.learn('openings')}>
-      <span class="on-phone"><Icon name="back" /></span><span class="words">All openings</span>
+      <span class="on-phone"><Icon name="back" /></span><span class="words">
+        {t('All openings')}
+      </span>
     </button>
   </header>
 
   <main class="board-screen" style:--board-size={values.boardSize / 100}>
     {#if compact.current}
       <div class="tabs">
-        <Tabs label="About this opening" tabs={PARTS} controls="part-{part}" bind:value={part} />
+        <Tabs
+          label={t('About this opening')}
+          tabs={PARTS}
+          controls="part-{part}"
+          bind:value={part}
+        />
       </div>
     {/if}
     <div class="board parts">
@@ -163,46 +174,46 @@
           ondraw={() => {}}
         />
       {/if}
-      <div class="controls">
+      <div class="controls" dir="ltr">
         {#if !compact.current}
           <IconButton
             icon="first"
-            label="Go to the start"
+            label={t('Go to the start')}
             shortcut={showKey(values.keyStart)}
             onclick={() => course.step(-Infinity)}
           />
         {/if}
         <IconButton
           icon="back"
-          label="Back"
-          caption="Back"
+          label={t('Back')}
+          caption={t('Back')}
           shortcut={showKey(values.keyBack)}
           onclick={() => course.step(-1)}
         />
         <IconButton
           icon="forward"
-          label="Forward"
-          caption="Next"
+          label={t('Forward')}
+          caption={t('Next')}
           shortcut={showKey(values.keyForward)}
           onclick={() => course.step(1)}
         />
         {#if !compact.current}
           <IconButton
             icon="last"
-            label="Go to the end"
+            label={t('Go to the end')}
             shortcut={showKey(values.keyEnd)}
             onclick={() => course.step(Infinity)}
           />
           <IconButton
             icon="flip"
-            label="Turn the board"
+            label={t('Turn the board')}
             shortcut={showKey(values.keyFlip)}
             onclick={() => (desk.isFlipped = !desk.isFlipped)}
           />
         {/if}
         <TypedMove onmove={play} />
       </div>
-      <p class="line" {@attach showMove}>
+      <p class="line" dir="ltr" {@attach showMove}>
         {#each course.line as san, index (index)}
           <button
             type="button"
@@ -220,12 +231,12 @@
       {#if course.line.length}
         <div class="actions">
           <button type="button" class="primary" onclick={() => practise(name, [current])}>
-            Practise <span class="words">this line</span>
+            <Words long={t('Practise this line')} short={t('Practise')} />
           </button>
           <button type="button" onclick={() => add([current])}>
             <span class="on-phone"><Icon name="add" /></span>
-            <span class="words">Add it to my repertoire</span>
-            <span class="on-phone" aria-hidden="true">Repertoire</span>
+            <span class="words">{t('Add it to my repertoire')}</span>
+            <span class="on-phone" aria-hidden="true">{t('Repertoire')}</span>
           </button>
         </div>
       {/if}
@@ -238,24 +249,24 @@
     <section
       class={['panel', 'text', { away: part !== 'plan' }]}
       id="part-plan"
-      aria-label="The plan"
+      aria-label={t('The plan')}
       {@attach scrollUp}
     >
       <h2>{name}</h2>
       {#if next.length}
-        <ul aria-label="Known moves here">
+        <ul aria-label={t('Known moves here')}>
           {#each whole === fen ? next : next.slice(0, FIRST) as { san, name: leadsTo, played, share } (san)}
             <li>
               <button type="button" class="quiet" onclick={() => course.play(san)}>
                 <b>
-                  {number}<San {san} {color} />
+                  <bdi dir="ltr">{number}<San {san} {color} /></bdi>
                 </b>
                 <span class="name">{leadsTo === name ? '' : leadsTo.split(': ').at(-1)}</span>
                 {#if played}
                   <span class="muted numbers">{share}%</span>
                   <ShareBar
                     parts={[played.white, played.draws, played.black]}
-                    labels={['White wins', 'Draw', 'Black wins']}
+                    labels={[t('White wins'), t('Draw'), t('Black wins')]}
                   />
                 {/if}
               </button>
@@ -264,7 +275,7 @@
           {#if whole !== fen && next.length > FIRST}
             <li>
               <button type="button" class="link" onclick={() => (whole = fen)}>
-                {next.length - FIRST} more
+                {t('{n} more', { n: next.length - FIRST })}
               </button>
             </li>
           {/if}
@@ -279,25 +290,28 @@
           ongo={(moves) => course.show(moves)}
         />
         <p class="source muted">
-          From “Chess Opening Theory” by the writers of Wikibooks, shortened. Licence: CC BY-SA 4.0
-          (creativecommons.org/licenses/by-sa/4.0). <span>{reading.answer.url}</span>
+          {t(
+            'From “Chess Opening Theory” by the writers of Wikibooks, shortened. Licence: CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).',
+          )} <span>{reading.answer.url}</span>
         </p>
       {:else if !book.isInstalled}
-        <p>The plans are in the opening book, which you can download once.</p>
+        <p>{t('The plans are in the opening book, which you can download once.')}</p>
         <button type="button" onclick={() => desk.download('openings')}>
-          Get the opening book
+          {t('Get the opening book')}
         </button>
       {:else if reading.answer}
-        <p class="muted">The book has no page for this position. Go back a move to read on.</p>
+        <p class="muted">
+          {t('The book has no page for this position. Go back a move to read on.')}
+        </p>
       {/if}
     </section>
 
     <section
       class={['panel', 'lines', { away: part !== 'lines' }]}
       id="part-lines"
-      aria-label="Lines to learn"
+      aria-label={t('Lines to learn')}
     >
-      <h2>Lines to learn</h2>
+      <h2>{t('Lines to learn')}</h2>
       <Variations {course} onpractise={practise} onadd={add} />
     </section>
   </main>
@@ -316,12 +330,14 @@
   }
 
   .sides button:first-child {
-    border-radius: 6px 0 0 6px;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
   }
 
   .sides button:last-child {
-    margin-left: -1px;
-    border-radius: 0 6px 6px 0;
+    margin-inline-start: -1px;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
   }
 
   .sides [aria-pressed='true'] {
@@ -331,7 +347,7 @@
   }
 
   .back {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   main {
@@ -358,7 +374,7 @@
   }
 
   .controls > :global(:last-child) {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .line {
@@ -405,7 +421,7 @@
     align-items: center;
     width: 100%;
     padding: 5px 6px;
-    text-align: left;
+    text-align: start;
   }
 
   .name {
@@ -463,7 +479,7 @@
     }
 
     .sides {
-      margin-left: auto;
+      margin-inline-start: auto;
     }
 
     .tabs {

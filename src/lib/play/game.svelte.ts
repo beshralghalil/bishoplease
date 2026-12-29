@@ -1,6 +1,8 @@
 import * as api from '../api';
 import type { Color, Edit, InstalledEngine, Strength } from '../api';
 import { play } from '../board/sound';
+import { showName } from '../games/found';
+import { t } from '../language/language.svelte';
 import { lineThrough } from '../map/lines';
 import { turnOf } from '../moves/notation';
 import type { Values } from '../settings/definitions';
@@ -22,6 +24,7 @@ const AFTER_MOVE = 0.35;
 const LONGEST_NAME = 40;
 
 const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
+/** For the saved game. Translate it to show it. */
 export const sideName = (color: Color) => (color === 'white' ? 'White' : 'Black');
 
 export function chosenStrength({ botOpponent, botStrength, botElo, botPerson }: Values): Strength {
@@ -294,7 +297,7 @@ export class Game {
     else void this.#lose(this.isShared ? this.turn : this.you, 'by resignation');
   };
 
-  agreeDraw = () => this.#finish('draw', 'Draw');
+  agreeDraw = () => this.#finish('draw', t('Draw'));
 
   /** To the player with the other device. Accepts the offer of that one, if there is one. */
   offerDraw = () =>
@@ -315,10 +318,13 @@ export class Game {
   #lose(side: Color, reason: Reason) {
     const isYours = !this.isShared && side === this.you;
     if (reason === 'on time') void play(isYours ? 'lose' : 'win');
-    const rival = this.kind === 'bot' ? 'The bot' : this.opponent;
-    const loser = this.isShared ? sideName(side) : isYours ? 'You' : rival;
-    const what = reason === 'on time' ? 'ran out of time' : 'resigned';
-    return this.#finish(other(side), `${loser} ${what}`, reason);
+    const rival = this.kind === 'bot' ? t('The bot') : showName(this.opponent);
+    const name = this.isShared ? t(sideName(side)) : rival;
+    const [yours, theirs] =
+      reason === 'on time'
+        ? (['You ran out of time', '{name} ran out of time'] as const)
+        : (['You resigned', '{name} resigned'] as const);
+    return this.#finish(other(side), isYours ? t(yours) : t(theirs, { name }), reason);
   }
 
   /** Ends the game if it is still going, and frees the board. */
@@ -353,7 +359,7 @@ export class Game {
       await this.#study.select(this.#tip, false);
       await this.#move({ kind: 'play', node: this.#tip, moves: [uci] });
     } else {
-      await this.#finish('draw', 'The bot could not move');
+      await this.#finish('draw', t('The bot could not move'));
     }
   }
 
@@ -378,10 +384,10 @@ export class Game {
   /** How a game ended that nobody gave up. */
   #describe(winner: Winner): string {
     const { ending } = this.#study;
-    if (!ending) return 'Draw';
+    if (!ending) return t('Draw');
     if (this.isShared) return describeEnding(ending);
     const result = winner === 'draw' ? 'Draw' : winner === this.you ? 'You won' : 'You lost';
-    return `${result} ${ENDINGS[ending].reason}`;
+    return `${t(result)} ${t(ENDINGS[ending].reason)}`;
   }
 
   readonly #yourName = () => this.#line?.name || 'You';

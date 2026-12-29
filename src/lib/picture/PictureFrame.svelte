@@ -14,7 +14,12 @@
 </script>
 
 <div class="sides">
-  <div class="frame" style:--ratio={picture.width / picture.height} {@attach show(picture)}>
+  <div
+    class="frame"
+    dir="ltr"
+    style:--ratio={picture.width / picture.height}
+    {@attach show(picture)}
+  >
     {@render handles()}
   </div>
   {@render children()}

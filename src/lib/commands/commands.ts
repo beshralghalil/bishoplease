@@ -1,6 +1,7 @@
 import * as api from '../api';
 import type { Desk, Page } from '../desk.svelte';
 import { collection } from '../games/collection.svelte';
+import { t } from '../language/language.svelte';
 import { settings } from '../settings/settings.svelte';
 import { isEditingKey, readKey, SHORTCUTS, type Command } from '../settings/shortcuts';
 import { copyLink, saveAnimation, savePicture } from '../share/share';
@@ -62,7 +63,7 @@ export function commandsFor(desk: Desk): Commands {
   const go = (page: Page) => () => desk.go(page);
   const copy = (text: string, action: () => Promise<unknown>) => () =>
     notices.attempt(async () => {
-      if ((await action()) !== false) notices.tell(text);
+      if ((await action()) !== false) notices.tell(t(text));
     });
   return {
     keySearch: () => (desk.dialog = 'search'),

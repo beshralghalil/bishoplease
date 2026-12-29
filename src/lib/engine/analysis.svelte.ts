@@ -1,5 +1,6 @@
 import * as api from '../api';
 import type { AnalysisUpdate, CloudId, EngineList, Eval, Thinking } from '../api';
+import { t } from '../language/language.svelte';
 import { notices } from '../ui/notices.svelte';
 
 const CLOUD_PAUSE = 60_000;
@@ -64,7 +65,8 @@ export class Analysis {
     if (!own) return;
     await notices.attempt(() => api.useEngine(own.id));
     await this.#restart();
-    if (this.isRunning) notices.tell(`Your computer did not answer, so ${own.name} runs here.`);
+    if (this.isRunning)
+      notices.tell(t('Your computer did not answer, so {name} runs here.', { name: own.name }));
   }
 
   /** Phones cut the lines of apps in the background, so this waits until you are back. */

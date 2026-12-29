@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Color, EngineLine, Ending } from '../api';
+  import { t } from '../language/language.svelte';
   import { wheelSteps } from '../board/wheel';
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber, turnOf } from '../moves/notation';
@@ -105,36 +106,36 @@
   }
 </script>
 
-<section class="panel" aria-label="Engine">
+<section class="panel" aria-label={t('Engine')}>
   <header>
-    <h2>{analysis.active?.name ?? 'Engine'}</h2>
+    <h2>{analysis.active?.name ?? t('Engine')}</h2>
     {#if analysis.active}
       {#if !isSimple}<button
           type="button"
           class="quiet"
           aria-pressed={isThreat}
-          title="What the other side would do now (T)"
+          title={t('What the other side would do now (T)')}
           onclick={() => settings.set('threat', !isThreat)}
         >
-          Threat
+          {t('Threat')}
         </button>{/if}
       <button
         type="button"
         class="quiet"
         aria-pressed={hasArrow}
-        title="Show the best move on the board"
+        title={t('Show the best move on the board')}
         onclick={() => settings.set('engineArrows', !hasArrow)}
       >
-        Arrow
+        {t('Arrow')}
       </button>
       {#if !isSimple}<button
           type="button"
           class="quiet"
           aria-pressed={hasPlan}
-          title="Show where the pieces want to go"
+          title={t('Show where the pieces want to go')}
           onclick={() => settings.set('plan', !hasPlan)}
         >
-          Plan
+          {t('Plan')}
         </button>{/if}
       <label>
         <input
@@ -143,26 +144,31 @@
           checked={isOn && analysis.isRunning}
           onchange={toggle}
         />
-        On
+        {t('On')}
       </label>
     {/if}
   </header>
 
   {#if !analysis.active}
-    <p>No engine installed. <button type="button" onclick={onsetup}>Install one</button></p>
+    <p>
+      {t('No engine installed.')}
+      <button type="button" onclick={onsetup}>{t('Install one')}</button>
+    </p>
   {:else if ending}
     <p>{describeEnding(ending)}</p>
   {:else if !isOn || !analysis.isRunning}
-    <p class="muted">The engine is off.</p>
+    <p class="muted">{t('The engine is off.')}</p>
   {:else}
     {#if !isSimple}<p class="muted numbers">
         {#if thinking}
-          {isThreat ? 'Threat, depth' : 'Depth'}
-          {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
-              thinking.nps / 1_000_000
-            ).toFixed(1)} million positions per second{/if}
+          {isThreat ? t('Threat, depth') : t('Depth')}
+          {thinking.depth}{analysis.isFinished
+            ? t(', finished')
+            : t(', {speed} million positions per second', {
+                speed: (thinking.nps / 1_000_000).toFixed(1),
+              })}
         {:else}
-          Thinking…
+          {t('Thinking…')}
         {/if}
       </p>{/if}
     {@render ranked('own', thinking?.fen ?? '', lines)}
@@ -170,7 +176,7 @@
       <h3>
         {second.active.name}
         {#if second.thinking}
-          <span class="muted numbers">Depth {second.thinking.depth}</span>
+          <span class="muted numbers">{t('Depth {depth}', { depth: second.thinking.depth })}</span>
         {/if}
       </h3>
       {@render ranked('second', second.thinking?.fen ?? '', second.thinking?.lines ?? [])}
@@ -181,14 +187,14 @@
     <h3>
       {name}
       {#if answer?.known?.depth}
-        <span class="muted numbers">Depth {answer.known.depth}</span>
+        <span class="muted numbers">{t('Depth {depth}', { depth: answer.known.depth })}</span>
       {/if}
     </h3>
     {#if answer?.known}
       {@render ranked(id, fen, answer.known.lines.slice(0, isSimple ? 1 : undefined))}
     {:else}
       <p class="muted">
-        {lookup.problem ?? (answer ? 'It does not know this position.' : 'Asking…')}
+        {lookup.problem ?? (answer ? t('It does not know this position.') : t('Asking…'))}
       </p>
     {/if}
   {/each}
@@ -198,6 +204,7 @@
   {const held = $derived(peek.held?.list === list ? peek.held : undefined)}
   {const lines = $derived(held?.lines ?? newest)}
   <ol
+    dir="ltr"
     class={{ simple: isSimple }}
     onpointerleave={peek.letGo}
     onwheel={scroll}
@@ -207,7 +214,7 @@
       {const shown = $derived(held?.line === index ? held.step : undefined)}
       <li>
         {#if settings.values.evalStyle === 'chances' && line.chances}
-          <span class="chances numbers" title="White wins, draw, Black wins">
+          <span class="chances numbers" title={t('White wins, draw, Black wins')}>
             {line.chances.map((share) => Math.round(share / 10)).join('/')}
           </span>
         {:else}
@@ -274,10 +281,11 @@
     }
 
     header label {
-      margin-left: auto;
+      margin-inline-start: auto;
     }
 
     header {
+      flex-wrap: wrap;
       gap: 2px;
     }
 

@@ -1,3 +1,4 @@
+import { t } from '../language/language.svelte';
 export interface Question {
   text: string;
   answer: boolean;
@@ -46,9 +47,11 @@ export function ask(random: Random = Math.random): Question {
   if (random() < 0.4) {
     const [asked, real] = [random() < 0.5, isLight(from)];
     return {
-      text: `Is ${from} a ${asked ? 'light' : 'dark'} square?`,
+      text: t(asked ? 'Is {square} a light square?' : 'Is {square} a dark square?', {
+        square: from,
+      }),
       answer: asked === real,
-      fact: `${from} is ${real ? 'light' : 'dark'}.`,
+      fact: t(real ? '{square} is light.' : '{square} is dark.', { square: from }),
     };
   }
   const piece = pick(PIECES, random);
@@ -58,8 +61,13 @@ export function ask(random: Random = Math.random): Question {
     random,
   );
   return {
-    text: `Can a ${piece} go from ${from} to ${to}?`,
+    text: t('Can a {piece} go from {from} to {to}?', { piece: t(piece), from, to }),
     answer,
-    fact: `A ${piece} ${answer ? 'gets' : 'does not get'} from ${from} to ${to}.`,
+    fact: t(
+      answer
+        ? 'A {piece} gets from {from} to {to}.'
+        : 'A {piece} does not get from {from} to {to}.',
+      { piece: t(piece), from, to },
+    ),
   };
 }

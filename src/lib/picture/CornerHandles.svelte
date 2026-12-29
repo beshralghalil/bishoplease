@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { project, type Corners, type Point } from './shape';
 
   interface Props {
@@ -24,7 +25,12 @@
     onmoved,
   }: Props = $props();
 
-  const NAMES = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
+  const NAMES = [
+    t('Top left corner'),
+    t('Top right corner'),
+    t('Bottom right corner'),
+    t('Bottom left corner'),
+  ];
   const STEPS: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -78,7 +84,7 @@
 {#each corners as { x, y }, index (index)}
   <button
     type="button"
-    aria-label="{name ? `${name}, ` : ''}{NAMES[index]} corner. The arrow keys move it."
+    aria-label="{name ? `${name}. ` : ''}{NAMES[index]}. {t('The arrow keys move it.')}"
     style:left="{(x / width) * 100}%"
     style:top="{(y / height) * 100}%"
     onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}

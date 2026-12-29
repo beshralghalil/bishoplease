@@ -3,6 +3,7 @@
   import type { Color, ExplorerMove, MoveNode, Scope } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { showNumber, t } from '../language/language.svelte';
   import { lineThrough } from '../map/lines';
   import { moveNumber, readPieces, turnOf } from '../moves/notation';
   import San from '../moves/San.svelte';
@@ -62,20 +63,20 @@
   const count = ({ white, draws, black }: ExplorerMove) => white + draws + black;
 </script>
 
-<section aria-label="Openings">
+<section aria-label={t('Openings')}>
   {#if isEndgame}<Endgames fen={node.fen} onplay={(san) => study.type(san)} />{/if}
 
   {#if !collection.sources.length}
-    <p>See what people play here, and how it went. It needs games to count.</p>
+    <p>{t('See what people play here, and how it went. It needs games to count.')}</p>
     <div>
       <button type="button" class="primary" onclick={() => desk.download('databases')}>
-        Add a database
+        {t('Add a database')}
       </button>
-      <button type="button" onclick={() => desk.go('games')}>Link an account</button>
+      <button type="button" onclick={() => desk.go('games')}>{t('Link an account')}</button>
     </div>
   {:else}
     <label>
-      Games from
+      {t('Games from')}
       <select
         value={other ? String(other.id) : settings.values.explorerScope}
         onchange={({ currentTarget: { value } }) => {
@@ -83,20 +84,19 @@
           if (!desk.explored) settings.set('explorerScope', value as 'all');
         }}
       >
-        <option value="all">Everywhere</option>
-        <option value="accounts">My accounts</option>
-        <option value="databases">Databases</option>
+        <option value="all">{t('Everywhere')}</option>
+        <option value="accounts">{t('My accounts')}</option>
+        <option value="databases">{t('Databases')}</option>
         {#each others as { id, name } (id)}<option value={String(id)}>{name}</option>{/each}
       </select>
     </label>
     {#if newMove && novelty.answer}
       {const { number, color } = $derived(moveNumber(newMove.fen))}
       <button type="button" class="new" onclick={() => study.select(newMove.id)}>
-        <span>First new move</span>
-        <b>{number}{color === 'white' ? '.' : '…'} <San san={newMove.san} {color} /></b>
+        <span>{t('First new move')}</span>
+        <b dir="ltr">{number}{color === 'white' ? '.' : '…'} <San san={newMove.san} {color} /></b>
         <span class="muted numbers">
-          {novelty.answer.games.toLocaleString()}
-          {novelty.answer.games === 1 ? 'game' : 'games'} before
+          {t('{n} games before', { n: novelty.answer.games })}
         </span>
       </button>
     {/if}
@@ -108,29 +108,29 @@
           <li>
             <button type="button" onclick={() => study.type(move.san)}>
               <b><San san={move.san} color={turnOf(node.fen)} /></b>
-              <span class="numbers count">{count(move).toLocaleString()}</span>
+              <span class="numbers count">{showNumber(count(move))}</span>
               <ShareBar
                 parts={[move.white, move.draws, move.black]}
-                labels={['White wins', 'Draw', 'Black wins']}
+                labels={[t('White wins'), t('Draw'), t('Black wins')]}
               />
             </button>
           </li>
         {/each}
       </ul>
       <button type="button" onclick={() => desk.findGames({ scope, fen: node.fen })}>
-        Show these games
+        {t('Show these games')}
       </button>
     {:else if found.answer}
-      <p class="muted">No game reached this position.</p>
+      <p class="muted">{t('No game reached this position.')}</p>
     {/if}
   {/if}
 
   {#if !desk.repertoire && study.nodes.size > 1}
     <div>
-      Use these moves as a repertoire for
+      {t('Use these moves as a repertoire for')}
       {#each ['white', 'black'] as const as side (side)}
         <button type="button" onclick={() => makeRepertoire(side)}>
-          {side === 'white' ? 'White' : 'Black'}
+          {side === 'white' ? t('White') : t('Black')}
         </button>
       {/each}
     </div>
@@ -160,7 +160,7 @@
     align-items: center;
     width: 100%;
     padding: 4px 6px;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }
@@ -174,10 +174,10 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
-    text-align: left;
+    text-align: start;
   }
 
   .count {
-    text-align: right;
+    text-align: end;
   }
 </style>

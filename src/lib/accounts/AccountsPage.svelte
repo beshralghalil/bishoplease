@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
   import AddPerson from './AddPerson.svelte';
   import PersonCard from './PersonCard.svelte';
   import Statistics from './Statistics.svelte';
@@ -12,14 +13,14 @@
 
 <main class="page">
   <header>
-    <h1>Accounts</h1>
+    <h1>{t('Accounts')}</h1>
     {#if collection.accounts.length}
       <button
         type="button"
         disabled={collection.syncing !== undefined}
         onclick={() => collection.sync()}
       >
-        {collection.syncing ? 'Getting games…' : 'Get new games'}
+        {collection.syncing ? t('Getting games…') : t('Get new games')}
       </button>
     {/if}
   </header>
@@ -29,13 +30,15 @@
     <div class="people">
       {#each collection.people as person (person.id)}<PersonCard {person} />{/each}
       {#if isAdding || isEmpty}
-        <section class="panel" aria-label="Add a person">
+        <section class="panel" aria-label={t('Add a person')}>
           <AddPerson ondone={() => (isAdding = false)} />
         </section>
       {:else if collection.isLoaded}
         <div class="row">
-          <button type="button" onclick={() => (isAdding = true)}>Add a person</button>
-          <button type="button" onclick={() => desk.prepare()}>Prepare against an opponent</button>
+          <button type="button" onclick={() => (isAdding = true)}>{t('Add a person')}</button>
+          <button type="button" onclick={() => desk.prepare()}>
+            {t('Prepare against an opponent')}
+          </button>
         </div>
       {/if}
     </div>

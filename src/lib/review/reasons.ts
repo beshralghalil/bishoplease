@@ -1,4 +1,5 @@
 import type { Color, Gain, Loot, Score, Target } from '../api';
+import { showList, t } from '../language/language.svelte';
 
 export interface Facts {
   color: Color;
@@ -14,7 +15,7 @@ export interface Facts {
   bestSan: string | undefined;
 }
 
-const NAMES: Record<Color, string> = { white: 'White', black: 'Black' };
+const nameSide = (color: Color) => t(color === 'white' ? 'White' : 'Black');
 
 /** The moves until this side mates. */
 const mateFor = ({ kind, value }: Score, color: Color) =>
@@ -23,36 +24,85 @@ const mateFor = ({ kind, value }: Score, color: Color) =>
 function nameLoot(loot: Loot): string {
   switch (loot.kind) {
     case 'pawns':
-      return loot.count === 1 ? 'a pawn' : `${loot.count} pawns`;
+      return t('{n} pawns', { n: loot.count });
     case 'piece':
-      return `a ${loot.role}`;
+      return t(A_PIECE[loot.role]!);
     case 'exchange':
-      return 'a rook for a minor piece';
+      return t('a rook for a minor piece');
     case 'promotion':
-      return 'a new queen';
+      return t('a new queen');
     case 'material':
-      return 'material';
+      return t('material');
   }
 }
 
-const nameTarget = ({ role, square }: Target) =>
-  role === 'king' ? 'the king' : `the ${role} on ${square}`;
+const A_PIECE: Record<string, string> = {
+  pawn: 'a pawn',
+  knight: 'a knight',
+  bishop: 'a bishop',
+  rook: 'a rook',
+  queen: 'a queen',
+  king: 'a king',
+};
+const TO_PIECE: Record<string, string> = {
+  pawn: 'to the pawn',
+  knight: 'to the knight',
+  bishop: 'to the bishop',
+  rook: 'to the rook',
+  queen: 'to the queen',
+  king: 'to the king',
+};
 
-/** The move that wins something, and how. */
+const THE_PIECE: Record<string, string> = {
+  pawn: 'the pawn on {square}',
+  knight: 'the knight on {square}',
+  bishop: 'the bishop on {square}',
+  rook: 'the rook on {square}',
+  queen: 'the queen on {square}',
+  king: 'the king',
+};
+
+const nameTarget = ({ role, square }: Target) => t(THE_PIECE[role]!, { square });
+
+/** The move that wins something, and how. Whole sentences, because languages order them freely. */
 function explainGain({ san, loot, trick }: Gain, winner: Color, show: (san: string) => string) {
-  const [move, gets] = [show(san), loot.kind === 'promotion' ? 'gets' : 'wins'];
-  const prize = `${gets} ${nameLoot(loot)}`;
+  const values = { move: show(san), loot: nameLoot(loot), side: nameSide(winner) };
+  const isNew = loot.kind === 'promotion';
   switch (trick?.kind) {
     case 'fork': {
-      const names = trick.targets.map(nameTarget);
-      return `${move} attacks ${names.slice(0, -1).join(', ')} and ${names.at(-1)}, and ${prize}.`;
+      const targets = showList(trick.targets.map(nameTarget));
+      return t(
+        isNew
+          ? '{move} attacks {targets}, and gets {loot}.'
+          : '{move} attacks {targets}, and wins {loot}.',
+        { ...values, targets },
+      );
     }
-    case 'pin':
-      return `${move} pins ${nameTarget(trick.target)} to the ${trick.behind}, and ${prize}.`;
+    case 'pin': {
+      const pinned = {
+        ...values,
+        target: nameTarget(trick.target),
+        wall: t(TO_PIECE[trick.behind]!),
+      };
+      return t(
+        isNew
+          ? '{move} pins {target} {wall}, and gets {loot}.'
+          : '{move} pins {target} {wall}, and wins {loot}.',
+        pinned,
+      );
+    }
     case 'loose':
-      return `Nothing protects ${nameTarget(trick.target)}. ${move} ${prize}.`;
+      return t(
+        isNew
+          ? 'Nothing protects {target}. {move} gets {loot}.'
+          : 'Nothing protects {target}. {move} wins {loot}.',
+        { ...values, target: nameTarget(trick.target) },
+      );
     default:
-      return `After ${move}, ${NAMES[winner]} ${prize}.`;
+      return t(
+        isNew ? 'After {move}, {side} gets {loot}.' : 'After {move}, {side} wins {loot}.',
+        values,
+      );
   }
 }
 
@@ -65,7 +115,7 @@ export function reasonsFor(facts: Facts, show: (san: string) => string): string[
   const other = color === 'white' ? 'black' : 'white';
   const mate = mateFor(after, color);
   if (!facts.isBad) {
-    if (mate) return [`${NAMES[color]} mates in ${mate}.`];
+    if (mate) return [t('{side} mates in {n}.', { side: nameSide(color), n: mate })];
     // A pawn for lost time, as in a gambit, is no reason to call a move good.
     const isAhead = after.kind === 'centipawns' && after.value * (color === 'white' ? 1 : -1) >= 50;
     return done?.yours && isAhead && !facts.isAnswer ? [explainGain(done, color, show)] : [];
@@ -74,18 +124,19 @@ export function reasonsFor(facts: Facts, show: (san: string) => string): string[
   const reasons = [];
   const threat = mateFor(after, other);
   if (threat) {
-    if (!mateFor(before, other)) reasons.push(`Now ${NAMES[other]} mates in ${threat}.`);
+    if (!mateFor(before, other))
+      reasons.push(t('Now {side} mates in {n}.', { side: nameSide(other), n: threat }));
   } else if (done && !done.yours && !isSame(done, best)) {
     reasons.push(explainGain(done, other, show));
   }
 
   const missed = mateFor(before, color);
   if (missed && !mate && bestSan) {
-    reasons.push(`${show(bestSan)} mates in ${missed}.`);
+    reasons.push(t('{move} mates in {n}.', { move: show(bestSan), n: missed }));
   } else if (best?.yours && bestSan && !isSame(done, best)) {
     reasons.push(
       facts.isAnswer
-        ? `${show(bestSan)} wins back ${nameLoot(best.loot)}.`
+        ? t('{move} wins back {loot}.', { move: show(bestSan), loot: nameLoot(best.loot) })
         : explainGain(best, color, show),
     );
   }

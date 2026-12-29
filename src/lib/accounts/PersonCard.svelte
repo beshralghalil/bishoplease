@@ -3,16 +3,16 @@
   import type { Person } from '../api';
   import { collection, SITES } from '../games/collection.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import AccountRules from './AccountRules.svelte';
   import LinkAccount from './LinkAccount.svelte';
-  import { describeRules } from './rules';
+  import { describeRules, nameSpeed } from './rules';
 
   let { person }: { person: Person } = $props();
 
   const desk = getDesk();
-  const SPEEDS: Record<string, string> = { correspondence: 'daily' };
 
   let isRenaming = $state(false);
   let isLinking = $state(false);
@@ -41,20 +41,20 @@
         <input
           type="text"
           name="name"
-          aria-label="Name"
+          aria-label={t('Name')}
           maxlength="60"
           required
           value={person.name}
           onkeydown={(event) => event.key === 'Escape' && (isRenaming = false)}
           {@attach select}
         />
-        <button type="submit" class="primary">Save</button>
+        <button type="submit" class="primary">{t('Save')}</button>
       </form>
     {:else}
       <h2>{person.name}</h2>
       <IconButton
         icon="edit"
-        label="Rename {person.name}"
+        label={t('Rename {name}', { name: person.name })}
         onclick={() => ((isRenaming = true), (removing = undefined))}
       />
       {#if removing === 0}
@@ -63,12 +63,12 @@
           class="danger"
           onclick={() => collection.change(() => api.removePerson(person.id))}
         >
-          Remove with all games
+          {t('Remove with all games')}
         </button>
       {:else}
         <IconButton
           icon="trash"
-          label="Remove {person.name} and their games"
+          label={t('Remove {name} and their games', { name: person.name })}
           onclick={() => (removing = 0)}
         />
       {/if}
@@ -89,23 +89,23 @@
               class="link numbers"
               onclick={() => desk.findGames({ scope: 'all', source: id })}
             >
-              {games.toLocaleString()} games
+              {t('{n} games', { n: games })}
             </button>
           {/if}
           <IconButton
             icon="settings"
-            label="What to keep from {name}"
+            label={t('What to keep from {name}', { name })}
             aria-expanded={ruling === id}
             onclick={() => (ruling = ruling === id ? undefined : id)}
           />
           {#if removing === id}
             <button type="button" class="danger" onclick={() => collection.remove(id)}>
-              Unlink
+              {t('Unlink')}
             </button>
           {:else}
             <IconButton
               icon="close"
-              label="Unlink {name} and remove its games"
+              label={t('Unlink {name} and remove its games', { name })}
               onclick={() => (removing = id)}
             />
           {/if}
@@ -113,20 +113,20 @@
         {#if collection.syncing && collection.reading === id}
           <TaskBar task={collection.syncing} />
         {:else if collection.syncing && !games}
-          <p class="muted">Waiting for its turn…</p>
+          <p class="muted">{t('Waiting for its turn…')}</p>
         {/if}
         {#if ruling === id}
           <AccountRules {account} ondone={() => (ruling = undefined)} />
         {:else if wishes}
           <p class="muted">
-            {wishes}{hidden ? `. ${hidden.toLocaleString()} others hidden` : ''}
+            {wishes}{#if hidden}{wishes ? '. ' : ''}{t('{n} others hidden', { n: hidden })}{/if}
           </p>
         {/if}
         {#if ratings.length}
           <dl class="numbers">
             {#each ratings as { speed, rating } (speed)}
               <div>
-                <dt>{SPEEDS[speed] ?? speed}</dt>
+                <dt>{nameSpeed(speed)}</dt>
                 <dd>{rating}</dd>
               </div>
             {/each}
@@ -134,7 +134,7 @@
         {/if}
       </li>
     {:else}
-      <li class="muted">No account linked.</li>
+      <li class="muted">{t('No account linked.')}</li>
     {/each}
   </ul>
 
@@ -142,13 +142,15 @@
     <LinkAccount person={person.id} ondone={() => (isLinking = false)} />
   {:else}
     <footer>
-      <button type="button" class="link" onclick={() => (isLinking = true)}>Link an account</button>
+      <button type="button" class="link" onclick={() => (isLinking = true)}>
+        {t('Link an account')}
+      </button>
       {#if person.active}
-        <span class="used">In use</span>
+        <span class="used">{t('In use')}</span>
       {:else}
-        <button type="button" onclick={() => desk.prepare(person.id)}>Prepare</button>
+        <button type="button" onclick={() => desk.prepare(person.id)}>{t('Prepare')}</button>
         <button type="button" onclick={() => collection.change(() => api.usePerson(person.id))}>
-          Switch to {person.name}
+          {t('Switch to {name}', { name: person.name })}
         </button>
       {/if}
     </footer>
@@ -160,11 +162,11 @@
     display: grid;
     gap: 10px;
     padding: 12px 16px 14px;
-    border-left-width: 5px;
+    border-inline-start-width: 5px;
   }
 
   .active {
-    border-left-color: var(--accent);
+    border-inline-start-color: var(--accent);
   }
 
   header,
@@ -195,7 +197,7 @@
   }
 
   .account b + .muted {
-    margin-right: auto;
+    margin-inline-end: auto;
   }
 
   dl {
@@ -229,7 +231,7 @@
   }
 
   footer .link {
-    margin-right: auto;
+    margin-inline-end: auto;
   }
 
   .used {

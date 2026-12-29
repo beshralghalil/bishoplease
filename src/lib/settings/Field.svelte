@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import type { Snippet } from 'svelte';
   import Badge from '../review/Badge.svelte';
   import type { Label } from '../review/judge';
@@ -33,7 +34,7 @@
   </div>
   <div class="control">
     {#if onreset}
-      <IconButton icon="undo" label="Reset {label}" onclick={onreset} />
+      <IconButton icon="undo" label={t('Reset {label}', { label })} onclick={onreset} />
     {/if}
     {@render children()}
   </div>

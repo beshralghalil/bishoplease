@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
+  import Words from '../ui/Words.svelte';
   import { Chessground } from '@lichess-org/chessground';
   import '@lichess-org/chessground/assets/chessground.base.css';
   import type { Api } from '@lichess-org/chessground/api';
@@ -53,7 +55,7 @@
     const input = event.currentTarget;
     const next = fromFen(input.value);
     if (next) load(next);
-    else notices.tell('This is not a FEN.');
+    else notices.tell(t('This is not a FEN.'));
     input.value = fen;
   }
 
@@ -111,14 +113,17 @@
   <div
     class="palette {color}"
     role="group"
-    aria-label="{color === 'white' ? 'White' : 'Black'} pieces"
+    aria-label={t(color === 'white' ? 'White pieces' : 'Black pieces')}
   >
     {#each ROLES as role (role)}
       {const piece = $derived({ role, color })}
       <button
         type="button"
         class="quiet"
-        aria-label="Put a {color} {role}"
+        aria-label={t('Put: {side}, {piece}', {
+          side: t(color === 'white' ? 'White' : 'Black'),
+          piece: t(role),
+        })}
         aria-pressed={isTool(piece)}
         style:--piece="var(--piece-{color.charAt(0)}{LETTERS[role]})"
         onmousedown={(event) => drag(piece, event)}
@@ -129,7 +134,7 @@
     {#if color === orientation}
       <IconButton
         icon="trash"
-        label="Take pieces away"
+        label={t('Take pieces away')}
         aria-pressed={tool === 'eraser'}
         onclick={() => (tool = tool === 'eraser' ? undefined : 'eraser')}
       />
@@ -140,33 +145,33 @@
 <div class="page">
   <header>
     <button type="button" class="leave" onclick={desk.leave}>
-      <span class="on-phone"><Icon name="back" /></span><span class="words">Back</span>
+      <span class="on-phone"><Icon name="back" /></span><span class="words">{t('Back')}</span>
     </button>
-    <h1>Set up a position</h1>
+    <h1>{t('Set up a position')}</h1>
   </header>
   <main class="board-screen" style:--board-size={values.boardSize / 100}>
     <div class="board parts">
       {@render palette(orientation === 'white' ? 'black' : 'white')}
-      <div class="frame"><div class="ground" {@attach chessground}></div></div>
+      <div class="frame" dir="ltr"><div class="ground" {@attach chessground}></div></div>
       {@render palette(orientation)}
       <p class="visually-hidden">{speakPosition(fen)}</p>
     </div>
 
-    <section class="panel parts" aria-label="Position">
+    <section class="panel parts" aria-label={t('Position')}>
       <div class="options">
         <label class="turn">
-          <span>To move</span>
+          <span>{t('To move')}</span>
           <select
             value={setup.turn}
             onchange={({ currentTarget }) =>
               (setup = { ...setup, turn: currentTarget.value === 'black' ? 'black' : 'white' })}
           >
-            <option value="white">White</option>
-            <option value="black">Black</option>
+            <option value="white">{t('White')}</option>
+            <option value="black">{t('Black')}</option>
           </select>
         </label>
         <fieldset>
-          <legend class="visually-hidden">Castling</legend>
+          <legend class="visually-hidden">{t('Castling')}</legend>
           {#each RIGHTS as { right, label } (right)}
             {const isPossible = $derived(possible.includes(right))}
             <label class={{ muted: !isPossible }}>
@@ -176,30 +181,32 @@
                 checked={isPossible && setup.rights.includes(right)}
                 onchange={() => toggle(right)}
               />
-              {label}
+              {t(label)}
             </label>
           {/each}
         </fieldset>
-        <input type="text" class="fen" aria-label="FEN" value={fen} onchange={paste} />
+        <input type="text" class="fen" aria-label={t('FEN')} value={fen} onchange={paste} />
       </div>
       <div class="ask">
         <p class={{ problem: position.problem }} aria-live="polite">
-          {position.problem ?? (isOver ? 'The game is over here.' : '')}
+          {position.problem ?? (isOver ? t('The game is over here.') : '')}
         </p>
       </div>
       <div class="controls">
         <IconButton
           icon="flip"
-          label="Turn the board"
-          caption="Turn"
+          label={t('Turn the board')}
+          caption={t('Turn')}
           onclick={() => (orientation = orientation === 'white' ? 'black' : 'white')}
         />
         <button type="button" onclick={() => load(START)}>
-          <span class="on-phone"><Icon name="undo" /></span>Start
-          <span class="words">position</span>
+          <span class="on-phone"><Icon name="undo" /></span><Words
+            long={t('Start position')}
+            short={t('Start')}
+          />
         </button>
         <button type="button" onclick={() => load({ ...setup, placement: EMPTY })}>
-          <span class="on-phone"><Icon name="trash" /></span>Clear
+          <span class="on-phone"><Icon name="trash" /></span>{t('Clear')}
         </button>
       </div>
       <div class="actions">
@@ -208,11 +215,13 @@
           disabled={setup.placement === EMPTY}
           onclick={() => desk.findGames({ shown: { placement: setup.placement, by: 'squares' } })}
         >
-          <span class="on-phone"><Icon name="search" /></span>Find games
+          <span class="on-phone"><Icon name="search" /></span>{t('Find games')}
         </button>
         <button type="button" disabled={!isReady || isOver} onclick={() => desk.play(fen)}>
-          <span class="on-phone"><Icon name="play" /></span>Play
-          <span class="words">from here</span>
+          <span class="on-phone"><Icon name="play" /></span><Words
+            long={t('Play from here')}
+            short={t('Play')}
+          />
         </button>
         <button
           type="button"
@@ -220,7 +229,7 @@
           disabled={!isReady}
           onclick={() => desk.openFrom(fen)}
         >
-          Analyse
+          {t('Analyse')}
         </button>
       </div>
     </section>

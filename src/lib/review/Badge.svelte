@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { LABELS, type Label } from './judge';
 
   /** `isSilent`: the name stands next to it. */
@@ -20,9 +21,9 @@
   style:--quality="var(--{label})"
   role={isSilent ? undefined : 'img'}
   aria-hidden={isSilent}
-  aria-label={isSilent ? undefined : name}
+  aria-label={isSilent ? undefined : t(name)}
 >
-  {#if !isSilent}<title>{name}</title>{/if}
+  {#if !isSilent}<title>{t(name)}</title>{/if}
   {#if SHAPES[label]}
     <path d={SHAPES[label]} />
   {:else}

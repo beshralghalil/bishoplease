@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { t } from '../language/language.svelte';
   import { settings } from '../settings/settings.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { people, showShare } from './people.svelte';
@@ -19,9 +20,15 @@
 {#if found.answer}
   {const [white, draw, black] = $derived(found.answer)}
   <p>
-    Between players rated {values.yourRating}, White wins <b class="numbers">{showShare(white)}</b>
-    from here, Black <b class="numbers">{showShare(black)}</b>, and
-    <b class="numbers">{showShare(draw)}</b> are draws.
+    {t(
+      'Between players rated {rating}, White wins {white} from here, Black {black}, and {draw} are draws.',
+      {
+        rating: String(values.yourRating),
+        white: showShare(white),
+        black: showShare(black),
+        draw: showShare(draw),
+      },
+    )}
   </p>
 {/if}
 

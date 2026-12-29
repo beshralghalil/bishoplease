@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
+  import { showName } from '../games/found';
   import { writeLink } from '../link/qr';
   import QrCode from '../link/QrCode.svelte';
   import Scanner from '../link/Scanner.svelte';
@@ -26,32 +28,39 @@
 </script>
 
 {#if nearby.isConnected && nearby.role === 'guest'}
-  <p>{game.opponent} starts the next game.</p>
+  <p>{t('{opponent} starts the next game.', { opponent: showName(game.opponent) })}</p>
 {:else if nearby.isConnected}
   {@render children()}
-  <button type="button" class="primary" onclick={onstart}>Start game</button>
+  <button type="button" class="primary" onclick={onstart}>{t('Start game')}</button>
 {:else if nearby.invitation}
   {const { code, addresses } = $derived(nearby.invitation)}
-  <p>On the other device, open Play, then Nearby. Scan the QR code there, or type this code.</p>
+  <p>
+    {t('On the other device, open Play, then Nearby. Scan the QR code there, or type this code.')}
+  </p>
   {#if addresses[0]}
-    <QrCode text={writeLink(code, addresses[0], 'game')} label="QR code for the other device" />
+    <QrCode
+      text={writeLink(code, addresses[0], 'game')}
+      label={t('QR code for the other device')}
+    />
   {/if}
-  <p class="code"><b>{code}</b></p>
+  <p class="code"><b dir="ltr">{code}</b></p>
   {#if addresses.length}
-    <p class="muted numbers">Address: {addresses.join(', ')}</p>
+    <p class="muted numbers">{t('Address: {address}', { address: addresses.join(', ') })}</p>
   {:else}
-    <p role="alert">This device is in no network. Use the same Wi-Fi, or the hotspot of a phone.</p>
+    <p role="alert">
+      {t('This device is in no network. Use the same Wi-Fi, or the hotspot of a phone.')}
+    </p>
   {/if}
   <div class="row">
-    <button type="button" onclick={() => nearby.leave()}>Cancel</button>
-    <span role="status">Waiting for the other player…</span>
+    <button type="button" onclick={() => nearby.leave()}>{t('Cancel')}</button>
+    <span role="status">{t('Waiting for the other player…')}</span>
   </div>
 {:else}
   {@render children()}
   <button type="button" class="primary" disabled={nearby.role === 'host'} onclick={nearby.invite}>
-    Invite a player
+    {t('Invite a player')}
   </button>
-  <h3>Join a game</h3>
+  <h3>{t('Join a game')}</h3>
   {#if isScanning}
     <Scanner
       what="game"
@@ -63,7 +72,7 @@
     />
   {:else if isPhone}
     <button type="button" disabled={nearby.isJoining} onclick={() => (isScanning = true)}>
-      Scan QR code
+      {t('Scan QR code')}
     </button>
   {/if}
   <form
@@ -72,7 +81,7 @@
       void nearby.join(code, address.trim());
     }}
   >
-    <label for="{id}-code">Code</label>
+    <label for="{id}-code">{t('Code')}</label>
     <input
       id="{id}-code"
       type="text"
@@ -83,7 +92,7 @@
       placeholder="ABC-DEF"
       bind:value={code}
     />
-    <label for="{id}-address">Address, only if the game is not found</label>
+    <label for="{id}-address">{t('Address, only if the game is not found')}</label>
     <input
       id="{id}-address"
       type="text"
@@ -93,7 +102,7 @@
       placeholder="192.168.1.20"
       bind:value={address}
     />
-    <button disabled={nearby.isJoining}>{nearby.isJoining ? 'Joining…' : 'Join'}</button>
+    <button disabled={nearby.isJoining}>{nearby.isJoining ? t('Joining…') : t('Join')}</button>
   </form>
 {/if}
 

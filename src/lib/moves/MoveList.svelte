@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { tick } from 'svelte';
   import type { MoveNode } from '../api';
   import { lineThrough } from '../map/lines';
@@ -84,9 +85,9 @@
   {/if}
 {/snippet}
 
-<section class="panel" aria-label="Move list">
+<section class="panel" aria-label={t('Move list')}>
   {#if opening}<h3><Icon name="learn" />{opening}</h3>{/if}
-  <ol class={{ timed: spent.size > 0 }} {@attach follow}>
+  <ol dir={rows.length ? 'ltr' : undefined} class={{ timed: spent.size > 0 }} {@attach follow}>
     {#each rows as { number, white, black } (number)}
       <li>
         <span class="muted numbers">{number}.</span>
@@ -99,7 +100,7 @@
         {/if}
       </li>
     {:else}
-      <li class="empty muted">No moves yet</li>
+      <li class="empty muted">{t('No moves yet')}</li>
     {/each}
   </ol>
   {#if result}<p class="result">{result}</p>{/if}
@@ -141,7 +142,7 @@
     grid-template-columns: 2.9rem repeat(2, minmax(0, 9rem));
     align-items: center;
     min-height: 32px;
-    padding-right: 8px;
+    padding-inline-end: 8px;
   }
 
   .timed li {
@@ -153,7 +154,7 @@
   }
 
   li > .numbers:first-child {
-    padding-left: 14px;
+    padding-inline-start: 14px;
   }
 
   .empty {
@@ -167,10 +168,10 @@
     align-items: center;
     justify-self: start;
     max-width: 100%;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     padding: 3px 8px;
     font-weight: 600;
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     background: none;
     border: 0;
@@ -185,7 +186,7 @@
   }
 
   .side {
-    border-left: 3px solid var(--side-line);
+    border-inline-start: 3px solid var(--side-line);
     border-radius: 0 6px 6px 0;
   }
 
@@ -201,7 +202,7 @@
     font-size: 0.75rem;
     line-height: 1.15;
     color: var(--muted);
-    text-align: right;
+    text-align: end;
   }
 
   .time i {

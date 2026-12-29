@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Color } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { formatTime } from '../play/clock';
   import { keepAwake } from '../ui/awake';
   import { isPhone } from '../ui/device';
@@ -57,41 +58,46 @@
   >
     <span class="visually-hidden">{name}</span>
     <span class="time numbers">{formatTime(time)}</span>
-    <span class="about">
+    <span class="about" dir="auto">
       {#if clock.state === 'ready'}
-        Press to start the other clock
+        {t('Press to start the other clock')}
       {:else if isTheirs && clock.state === 'over'}
-        Time is over
+        {t('Time is over')}
       {:else}
-        {clock.moves[side]} {clock.moves[side] === 1 ? 'move' : 'moves'}
+        {t('{n} moves', { n: clock.moves[side] })}
       {/if}
     </span>
   </button>
 {/snippet}
 
-<main>
-  <h1 class="visually-hidden">Chess clock</h1>
-  {@render half('black', 'First player')}
+<main dir="ltr">
+  <h1 class="visually-hidden">{t('Chess clock')}</h1>
+  {@render half('black', t('First player'))}
   <div class="middle">
     {#if clock.state === 'running'}
-      <IconButton icon="pause" label="Pause" onclick={() => clock.pause()} />
+      <IconButton icon="pause" label={t('Pause')} onclick={() => clock.pause()} />
     {:else}
-      <IconButton icon="back" label="Leave the clock" onclick={desk.leave} />
+      <IconButton icon="back" label={t('Leave the clock')} onclick={desk.leave} />
       {#if clock.state === 'paused'}
-        <IconButton icon="play" label="Go on" onclick={() => clock.resume()} />
+        <IconButton icon="play" label={t('Go on')} onclick={() => clock.resume()} />
       {/if}
       {#if isStanding}
-        <IconButton icon="undo" label="Start again" onclick={() => clock.reset()} />
+        <IconButton icon="undo" label={t('Start again')} onclick={() => clock.reset()} />
       {:else}
-        <IconButton icon="settings" label="Time" onclick={() => desk.openSettings('Chess clock')} />
+        <IconButton
+          icon="settings"
+          label={t('Time')}
+          onclick={() => desk.openSettings('Chess clock')}
+        />
       {/if}
     {/if}
   </div>
-  {@render half('white', 'Second player')}
+  {@render half('white', t('Second player'))}
   {#if !isPhone}
-    <p>
-      Press Space or click after each move. Esc pauses. Each player can also use their half of the
-      keyboard.
+    <p dir="auto">
+      {t(
+        'Press Space or click after each move. Esc pauses. Each player can also use their half of the keyboard.',
+      )}
     </p>
   {/if}
 </main>

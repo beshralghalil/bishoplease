@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import type { Snippet } from 'svelte';
   import IconButton from './IconButton.svelte';
   import NoticeBar from './NoticeBar.svelte';
@@ -27,9 +28,9 @@
 <dialog aria-labelledby={id} style:width {onclose} onclick={closeOnBackdrop} {@attach open}>
   <div class="content">
     <header>
-      {#if onback}<IconButton icon="back" label="Back" data-back onclick={onback} />{/if}
+      {#if onback}<IconButton icon="back" label={t('Back')} data-back onclick={onback} />{/if}
       <h2 {id}>{title}</h2>
-      <IconButton icon="close" label="Close" onclick={onclose} />
+      <IconButton icon="close" label={t('Close')} onclick={onclose} />
     </header>
     {@render children()}
   </div>

@@ -3,6 +3,7 @@
   import NoAccount from '../accounts/NoAccount.svelte';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
   import { people } from '../people/people.svelte';
   import PeopleModel from '../people/PeopleModel.svelte';
   import { reviewer } from '../train/reviewer.svelte';
@@ -34,10 +35,10 @@
   <div class="side">
     <div class="panel card"><Progress /></div>
     <section class="panel card" aria-labelledby="work">
-      <h2 id="work">Work on this</h2>
+      <h2 id="work">{t('Work on this')}</h2>
       {#if !hasAccount}
         {#if collection.isLoaded}
-          <p>Link your account to see what costs you most in your games.</p>
+          <p>{t('Link your account to see what costs you most in your games.')}</p>
           <NoAccount />
         {/if}
       {:else if spots.length}
@@ -49,13 +50,13 @@
                 <small class="muted">{about}</small>
               </span>
               {#if themes}
-                <button type="button" onclick={() => desk.puzzles(themes)}>Puzzles</button>
+                <button type="button" onclick={() => desk.puzzles(themes)}>{t('Puzzles')}</button>
               {:else}
                 <button
                   type="button"
                   onclick={() => desk.findGames({ opening: title, scope: 'accounts' })}
                 >
-                  Games
+                  {t('Games')}
                 </button>
               {/if}
             </li>
@@ -64,34 +65,32 @@
       {:else if patterns.answer}
         <p class="muted">
           {reviewer.current
-            ? 'The engine is going through your games. This fills up as it goes.'
-            : 'A few more of your games have to be reviewed first.'}
+            ? t('The engine is going through your games. This fills up as it goes.')
+            : t('A few more of your games have to be reviewed first.')}
         </p>
       {/if}
       {#if hasAccount}
         <button type="button" class="link" onclick={() => desk.learn('mistakes')}>
-          All my mistakes
+          {t('All my mistakes')}
         </button>
       {/if}
     </section>
     <section class="panel card" aria-labelledby="openings">
-      <h2 id="openings">Openings</h2>
+      <h2 id="openings">{t('Openings')}</h2>
       <p>
         {#if moves}
-          {moves} moves in {repertoires.answer?.length === 1
-            ? 'one repertoire'
-            : `${repertoires.answer?.length} repertoires`}.
+          {t('{moves} moves in {n} repertoires.', { moves, n: repertoires.answer?.length ?? 0 })}
         {:else}
-          Save the moves you want to play, and get asked for them before you forget.
+          {t('Save the moves you want to play, and get asked for them before you forget.')}
         {/if}
       </p>
       <button type="button" class="link" onclick={() => desk.learn('openings')}>
-        {moves ? 'Practise and edit' : 'Build a repertoire'}
+        {moves ? t('Practise and edit') : t('Build a repertoire')}
       </button>
     </section>
     {#if !people.isInstalled}
       <section class="panel card">
-        <h2>Know what people would play</h2>
+        <h2>{t('Know what people would play')}</h2>
         <PeopleModel />
       </section>
     {/if}

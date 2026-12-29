@@ -2,6 +2,7 @@
   import * as api from '../api';
   import type { SprintMode } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { PUZZLE_SPRINTS, SPRINTS } from './sprint.svelte';
 
@@ -11,15 +12,18 @@
 </script>
 
 <section aria-labelledby="sprint">
-  <h2 id="sprint">Puzzle sprint</h2>
-  <p>Solve as many as you can. They start easy and get harder.</p>
+  <h2 id="sprint">{t('Puzzle sprint')}</h2>
+  <p>{t('Solve as many as you can. They start easy and get harder.')}</p>
   <ul>
     {#each PUZZLE_SPRINTS as mode (mode)}
       <li>
         <button type="button" onclick={() => desk.sprint(mode)}>
-          <b>{SPRINTS[mode].name}</b>
-          <small class="muted">{SPRINTS[mode].about}</small>
-          <small class="numbers">{bestOf(mode) ? `Best: ${bestOf(mode)}` : 'No score yet'}</small>
+          <b>{t(SPRINTS[mode].name)}</b>
+          <small class="muted">{t(SPRINTS[mode].about)}</small>
+          <small class="numbers">
+            {const best = $derived(bestOf(mode))}
+            {best ? t('Best: {best}', { best }) : t('No score yet')}
+          </small>
         </button>
       </li>
     {/each}
@@ -39,6 +43,6 @@
     gap: 2px;
     width: 100%;
     padding: 10px 14px;
-    text-align: left;
+    text-align: start;
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Analysis } from '../engine/analysis.svelte';
+  import { locale, t } from '../language/language.svelte';
   import type { Study } from '../study.svelte';
   import { notices } from '../ui/notices.svelte';
   import { tasks } from '../ui/tasks.svelte';
@@ -10,7 +11,7 @@
   let { analysis, study }: { analysis: Analysis; study: Study } = $props();
 
   const id = $props.id();
-  const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const WHEN = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' });
   let code = $state('');
   let address = $state('');
   let isBorrowing = $state(false);
@@ -22,12 +23,12 @@
 
   async function connect() {
     if (await link.sync(study, () => api.connectComputer(code, address.trim()))) {
-      notices.tell('Your computer is connected.');
+      notices.tell(t('Your computer is connected.'));
     }
   }
 
   async function sync() {
-    if (await link.sync(study)) notices.tell('Your phone and your computer are the same now.');
+    if (await link.sync(study)) notices.tell(t('Your phone and your computer are the same now.'));
   }
 
   /** Errors are shown. Afterwards the engine starts again, whichever it is now. */
@@ -42,31 +43,33 @@
 
 {#if link.state?.computer}
   <p>
-    Your phone syncs with your computer when both are in the same network and phones can connect
-    there.
+    {t(
+      'Your phone syncs with your computer when both are in the same network and phones can connect there.',
+    )}
     {#if link.state.synced}
-      Last time: {WHEN.format(link.state.synced * 1000)}.
+      {t('Last time: {time}.', { time: WHEN.format(link.state.synced * 1000) })}
     {/if}
   </p>
   <div class="row">
     <button type="button" class="primary" disabled={isBusy} onclick={sync}>
-      {isBusy ? 'Syncing…' : 'Sync now'}
+      {isBusy ? t('Syncing…') : t('Sync now')}
     </button>
     {#if isBorrowed}
-      <span class="muted">You are using the engine of your computer.</span>
+      <span class="muted">{t('You are using the engine of your computer.')}</span>
     {:else}
       <button type="button" disabled={isBorrowing} onclick={() => change(api.useComputerEngine)}>
-        {isBorrowing ? 'Connecting…' : 'Use the engine of your computer'}
+        {isBorrowing ? t('Connecting…') : t('Use the engine of your computer')}
       </button>
     {/if}
   </div>
   <button type="button" disabled={isBusy} onclick={() => change(api.forgetComputer)}>
-    Disconnect this computer
+    {t('Disconnect this computer')}
   </button>
 {:else if link.state}
   <p>
-    The same games, accounts, reviews and training on both. Encrypted, and only in your network. On
-    your computer, open Settings, then Phone, and press Start.
+    {t(
+      'The same games, accounts, reviews and training on both. Encrypted, and only in your network. On your computer, open Settings, then Phone, and press Start.',
+    )}
   </p>
   {#if isScanning}
     <Scanner
@@ -80,7 +83,7 @@
     />
   {:else}
     <button type="button" class="primary" disabled={isBusy} onclick={() => (isScanning = true)}>
-      {isBusy ? 'Connecting…' : 'Scan QR code'}
+      {isBusy ? t('Connecting…') : t('Scan QR code')}
     </button>
   {/if}
   <form
@@ -89,7 +92,7 @@
       void connect();
     }}
   >
-    <label for="{id}-code">Code</label>
+    <label for="{id}-code">{t('Code')}</label>
     <input
       id="{id}-code"
       type="text"
@@ -100,7 +103,7 @@
       placeholder="ABCD-EFGH-JKLM-NPQR"
       bind:value={code}
     />
-    <label for="{id}-address">Address, only if your computer is not found</label>
+    <label for="{id}-address">{t('Address, only if your computer is not found')}</label>
     <input
       id="{id}-address"
       type="text"
@@ -110,7 +113,7 @@
       placeholder="192.168.1.20:17877"
       bind:value={address}
     />
-    <button disabled={isBusy}>{isBusy ? 'Connecting…' : 'Connect'}</button>
+    <button disabled={isBusy}>{isBusy ? t('Connecting…') : t('Connect')}</button>
   </form>
 {/if}
 

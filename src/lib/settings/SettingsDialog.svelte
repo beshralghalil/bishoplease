@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Analysis } from '../engine/analysis.svelte';
+  import { locale, showList, t } from '../language/language.svelte';
   import ComputerSettings from '../link/ComputerSettings.svelte';
   import PhoneSettings from '../link/PhoneSettings.svelte';
   import type { Study } from '../study.svelte';
@@ -28,6 +29,7 @@
 
   let { analysis, study, query: first = '', onengines, onclose }: Props = $props();
 
+  // Also the names of the areas in `definitions.ts`, so they are translated where they show.
   const ABOUT = 'About';
   const LINK = isPhone ? 'Computer' : 'Phone';
   const AREAS = [
@@ -67,19 +69,32 @@
     relevant(settings.values).filter(
       (setting) =>
         setting.area === area &&
-        matches(query, area, setting.label, 'help' in setting ? setting.help : undefined),
+        matches(
+          query,
+          t(area),
+          t(setting.label),
+          'help' in setting && setting.help ? t(setting.help) : undefined,
+        ),
     );
   let cached = $state<number>();
   const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
   void measure();
-  const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
-  const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer port qr code'));
-  const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
-  const isVersionShown = $derived(matches(query, 'general', 'version update new download'));
-  const isDataShown = $derived(matches(query, 'general', 'app data folder storage clear delete'));
+  const isCacheShown = $derived(
+    matches(query, t('Your games'), t('Space used by reviews'), t('cache')),
+  );
+  const isLinkShown = $derived(
+    matches(query, t(LINK), t('sync connect phone computer port qr code')),
+  );
+  const isFolderShown = $derived(
+    matches(query, t('General'), t('Where games are saved'), t('folder')),
+  );
+  const isVersionShown = $derived(matches(query, t('General'), t('version update new download')));
+  const isDataShown = $derived(
+    matches(query, t('General'), t('App data'), t('folder storage clear delete')),
+  );
 
   const megabytes = (bytes = 0) =>
-    `${(bytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`;
+    `${(bytes / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 })} MB`;
 
   async function resetAll() {
     settings.reset(DEFINITIONS.map(({ key }) => key));
@@ -99,14 +114,19 @@
 </script>
 
 <Dialog
-  title={small.current && isInside ? shown : 'Settings'}
+  title={small.current && isInside ? t(shown) : t('Settings')}
   width="760px"
   onback={small.current && isInside ? () => (isInside = false) : undefined}
   {onclose}
 >
   <div class="layout">
-    <nav aria-label="Settings areas" class={{ inside: small.current && isInside }}>
-      <input type="search" placeholder="Search" aria-label="Search settings" bind:value={query} />
+    <nav aria-label={t('Settings areas')} class={{ inside: small.current && isInside }}>
+      <input
+        type="search"
+        placeholder={t('Search')}
+        aria-label={t('Search settings')}
+        bind:value={query}
+      />
       {#if showsAreas}{#each AREAS as name (name)}
           <button
             type="button"
@@ -114,33 +134,35 @@
             aria-pressed={small.current ? undefined : !query && shown === name}
             onclick={() => ((shown = name), (query = ''), (isInside = true))}
           >
-            {name}<span class="on-phone"><Icon name="right" /></span>
+            {t(name)}<span class="on-phone"><Icon name="right" /></span>
           </button>
         {/each}
-        <button type="button" class="reset" onclick={resetAll}>Reset everything</button>{/if}
+        <button type="button" class="reset" onclick={resetAll}>{t('Reset everything')}</button>{/if}
     </nav>
     {#if showsFields}<div class="fields">
         {#each areas as name (name)}
           {const definitions = $derived(inArea(name))}
           {#if name === LINK && isLinkShown}
-            {#if query}<h3>{name}</h3>{/if}
+            {#if query}<h3>{t(name)}</h3>{/if}
             {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
             {#each definitions as definition (definition.key)}
               <SettingField {definition} />
             {/each}
-          {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
-            {#if query}<h3>{name}</h3>{/if}
+          {:else if name === ABOUT && matches(query, t(ABOUT), t('licence license source code'))}
+            {#if query}<h3>{t(name)}</h3>{/if}
             <About />
           {:else if definitions.length || (name === 'General' && (isFolderShown || isDataShown || isVersionShown)) || (name === 'Your games' && isCacheShown)}
-            {#if query}<h3>{name}</h3>{/if}
+            {#if query}<h3>{t(name)}</h3>{/if}
             {#each definitions as definition (definition.key)}
               <SettingField {definition} />
             {/each}
             {#if name === 'Your games' && isCacheShown}
               <Field
                 id="clear-reviews"
-                label="Space used by reviews"
-                help="{megabytes(cached)}. Your games and mistakes stay when you clear it."
+                label={t('Space used by reviews')}
+                help={t('{size}. Your games and mistakes stay when you clear it.', {
+                  size: megabytes(cached),
+                })}
               >
                 <button
                   type="button"
@@ -148,18 +170,20 @@
                   disabled={!cached}
                   onclick={() => notices.attempt(api.clearCache).then(measure)}
                 >
-                  Clear
+                  {t('Clear')}
                 </button>
               </Field>
             {/if}
             {#if name === 'General' && isVersionShown}
               <Field
                 id="version"
-                label="Version {version}"
-                help={updates.newer && `${updates.newer} is out.`}
+                label={t('Version {version}', { version })}
+                help={updates.newer && t('Version {version} is out.', { version: updates.newer })}
               >
                 {#if updates.newer}
-                  <button type="button" id="version" onclick={updates.download}>Download</button>
+                  <button type="button" id="version" onclick={updates.download}>
+                    {t('Download')}
+                  </button>
                 {:else}
                   <button
                     type="button"
@@ -167,7 +191,7 @@
                     disabled={updates.isLooking}
                     onclick={updates.look}
                   >
-                    Look now
+                    {t('Look now')}
                   </button>
                 {/if}
               </Field>
@@ -175,20 +199,24 @@
             {#if name === 'General' && isFolderShown}
               <Field
                 id="games-folder"
-                label="Where games are saved"
-                help="{folder ?? ''}. Games already saved stay where they are."
+                label={t('Where games are saved')}
+                help={t('{folder}. Games already saved stay where they are.', {
+                  folder: folder ?? '',
+                })}
               >
-                <button type="button" id="games-folder" onclick={chooseFolder}>Change</button>
+                <button type="button" id="games-folder" onclick={chooseFolder}>
+                  {t('Change')}
+                </button>
               </Field>
             {/if}
             {#if name === 'General' && isDataShown}
               <Field
                 id="clear-data"
-                label="App data"
-                help={isPhone ? undefined : folders.join(' and ')}
+                label={t('App data')}
+                help={isPhone ? undefined : showList(folders)}
               >
                 <button type="button" id="clear-data" onclick={() => (isClearing = true)}>
-                  Clear…
+                  {t('Clear…')}
                 </button>
               </Field>
             {/if}
@@ -199,14 +227,14 @@
                 disabled={!definitions.some(({ key }) => settings.isChanged(key))}
                 onclick={() => settings.reset(definitions.map(({ key }) => key))}
               >
-                Reset {name.toLowerCase()} settings
+                {t('Reset the settings: {area}', { area: t(name) })}
               </button>
             {/if}
           {/if}
         {/each}
-        {#if query && matches(query, 'engines threads memory hash lines depth cloud')}
+        {#if query && matches(query, t('engines threads memory hash lines depth cloud'))}
           <button type="button" class="reset" onclick={onengines}>
-            Open the settings of engines
+            {t('Open the settings of engines')}
           </button>
         {/if}
       </div>{/if}
@@ -237,7 +265,7 @@
 
   nav .quiet {
     padding: 4px 12px;
-    text-align: left;
+    text-align: start;
   }
 
   nav .reset {
@@ -245,7 +273,7 @@
   }
 
   .fields {
-    padding-right: 12px;
+    padding-inline-end: 12px;
     overflow-y: auto;
   }
 

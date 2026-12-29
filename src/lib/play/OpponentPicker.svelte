@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { people } from '../people/people.svelte';
 
   interface Props {
@@ -22,6 +23,8 @@
     <option value={engine.id}>{engine.name}</option>
   {/each}
   <option value="person">
-    Maia, plays like people{people.isInstalled ? '' : ' (not downloaded)'}
+    {people.isInstalled
+      ? t('Maia, plays like people')
+      : t('Maia, plays like people (not downloaded)')}
   </option>
 </select>

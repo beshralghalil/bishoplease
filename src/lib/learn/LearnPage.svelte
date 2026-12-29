@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk, type LearnTab } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Dashboard from './Dashboard.svelte';
   import Drills from './Drills.svelte';
@@ -9,18 +10,18 @@
 
   const desk = getDesk();
   const TABS: { id: LearnTab; label: string }[] = [
-    { id: 'today', label: 'Overview' },
-    { id: 'openings', label: 'Openings' },
-    { id: 'puzzles', label: 'Puzzles' },
-    { id: 'endgames', label: 'Endgames' },
-    { id: 'mistakes', label: 'My mistakes' },
+    { id: 'today', label: t('Overview') },
+    { id: 'openings', label: t('Openings') },
+    { id: 'puzzles', label: t('Puzzles') },
+    { id: 'endgames', label: t('Endgames') },
+    { id: 'mistakes', label: t('My mistakes') },
   ];
 </script>
 
 <main class="page">
-  <h1>Learn</h1>
+  <h1>{t('Learn')}</h1>
   <div class="tabs">
-    <Tabs label="What to learn" tabs={TABS} controls="learn" bind:value={desk.learnTab} />
+    <Tabs label={t('What to learn')} tabs={TABS} controls="learn" bind:value={desk.learnTab} />
   </div>
   <div class="content" id="learn" role="tabpanel" aria-labelledby="tab-{desk.learnTab}">
     {#if desk.learnTab === 'today'}

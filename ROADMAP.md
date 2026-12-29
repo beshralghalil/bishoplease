@@ -90,4 +90,5 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Turn a photo of a real board into a position
 - [x] Turn a photo of a scoresheet into a game
 - [ ] First public release for Linux, Windows and macOS
+- [x] Arabic, and a setting for the language
 - [ ] More languages

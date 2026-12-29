@@ -8,6 +8,7 @@
   import { getDesk } from '../desk.svelte';
   import { CLOUDS } from '../engine/clouds';
   import EngineSettings from '../engine/EngineSettings.svelte';
+  import { t } from '../language/language.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { notices } from '../ui/notices.svelte';
   import { DEFINITIONS, type Definition, type Key } from './definitions';
@@ -50,15 +51,15 @@
   class="sheet"
   popover
   role="dialog"
-  aria-label="Settings of this board"
+  aria-label={t('Settings of this board')}
   ontoggle={(event) => (isOpen = event.newState === 'open')}
 >
   {#if isOpen}
     <header>
-      <h2>Settings</h2>
+      <h2>{t('Settings')}</h2>
       <IconButton
         icon="close"
-        label="Close"
+        label={t('Close')}
         popovertarget={QUICK_SETTINGS}
         popovertargetaction="hide"
       />
@@ -66,12 +67,12 @@
     {@render fields(find([...BOARD, ...(game.isOpen ? GAME : ANALYSIS)]))}
     {#if !game.isOpen}
       <details>
-        <summary>Move labels</summary>
+        <summary>{t('Move labels')}</summary>
         {@render fields(labels)}
       </details>
-      <h3>Engine</h3>
+      <h3>{t('Engine')}</h3>
       {#if engines.length > 1}
-        <Field id="{id}-engine" label="Engine">
+        <Field id="{id}-engine" label={t('Engine')}>
           <select
             id="{id}-engine"
             bind:value={() => analysis.active?.id, (engine) => engine && void use(engine)}
@@ -84,7 +85,7 @@
         <EngineSettings {analysis} engine={analysis.active} isBrief />
       {/if}
       {#each CLOUDS as { setting, name, about } (setting)}
-        <Field id="{id}-{setting}" label={name} help={about}>
+        <Field id="{id}-{setting}" label={name} help={t(about)}>
           <input
             id="{id}-{setting}"
             type="checkbox"
@@ -101,10 +102,12 @@
         type="button"
         onclick={() => leave(() => desk.openSettings(game.isOpen ? 'Bot games' : 'Analysis'))}
       >
-        All settings
+        {t('All settings')}
       </button>
       {#if !game.isOpen}
-        <button type="button" onclick={() => leave(() => desk.go('engines'))}>Engines</button>
+        <button type="button" onclick={() => leave(() => desk.go('engines'))}>
+          {t('Engines')}
+        </button>
       {/if}
     </footer>
   {/if}

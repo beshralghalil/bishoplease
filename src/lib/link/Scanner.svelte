@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frameLoop, QRCanvas, rearCamera, type QRCamera } from 'qr/dom.js';
+  import { t } from '../language/language.svelte';
   import { notices } from '../ui/notices.svelte';
   import { readLink, type What } from './qr';
 
@@ -42,7 +43,7 @@
       () => {
         if (isOver) return;
         notices.fail(
-          'The camera cannot be used. Allow it in the settings of your phone, or type the code.',
+          t('The camera cannot be used. Allow it in the settings of your phone, or type the code.'),
         );
         onclose();
       },
@@ -51,8 +52,8 @@
   }
 </script>
 
-<video {@attach scan} aria-label="Camera"></video>
-<button type="button" onclick={onclose}>Cancel</button>
+<video {@attach scan} aria-label={t('Camera')}></video>
+<button type="button" onclick={onclose}>{t('Cancel')}</button>
 
 <style>
   video {

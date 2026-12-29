@@ -1,6 +1,7 @@
 import * as api from '../api';
 import type { Color, Person, Rules, Source } from '../api';
 import { isDue } from '../accounts/rules';
+import { t, translateError } from '../language/language.svelte';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks, type Report } from '../ui/tasks.svelte';
@@ -60,19 +61,19 @@ class Collection {
     const { syncFirst } = settings.values;
     const ids = accounts.map(({ id }) => id);
     try {
-      const result = await tasks.run('games', 'New games', (report) =>
+      const result = await tasks.run('games', t('New games'), (report) =>
         api.syncAccounts(ids, syncFirst, ({ source, games, done }) => {
           this.reading = source;
           const name = this.accounts.find(({ id }) => id === source)?.name ?? '';
-          report(done ?? undefined, `${name}: ${games.toLocaleString()} games`);
+          report(done ?? undefined, `${name}: ${t('{n} games', { n: games })}`);
         }),
       );
-      this.problems = result?.problems ?? [];
+      this.problems = (result?.problems ?? []).map(translateError);
       const added = result?.added ?? 0;
-      if (added) notices.tell(added === 1 ? 'Added 1 new game.' : `Added ${added} new games.`);
-      else if (result && !isQuiet && !this.problems.length) notices.tell('No new games.');
+      if (added) notices.tell(t('Added {n} new games.', { n: added }));
+      else if (result && !isQuiet && !this.problems.length) notices.tell(t('No new games.'));
     } catch (error) {
-      this.problems = [String(error)];
+      this.problems = [translateError(String(error))];
     }
     if (!isQuiet && this.problems.length) notices.fail(this.problems.join(' '));
     this.reading = undefined;
@@ -141,21 +142,21 @@ class Collection {
   }
 
   async importFile() {
-    await this.#add('Your PGN file', api.importDatabase);
+    await this.#add(t('Your PGN file'), api.importDatabase);
   }
 
   /** Returns what is left of them, or nothing if that did not work. */
   async removeDuplicates(): Promise<number | undefined> {
     const removed = await notices.attempt(api.removeDuplicates);
     if (removed === undefined) return;
-    notices.tell(`Removed ${removed.toLocaleString()} games.`);
+    notices.tell(t('Removed {n} games.', { n: removed }));
     await this.refresh();
     return 0;
   }
 
   async #add(name: string, run: (report: Report) => Promise<number>) {
     const added = await notices.attempt(() => tasks.run('database', name, run));
-    if (added) notices.tell(`Added ${added.toLocaleString()} games.`);
+    if (added) notices.tell(t('Added {n} new games.', { n: added }));
     await this.refresh();
   }
 

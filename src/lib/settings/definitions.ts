@@ -814,6 +814,14 @@ export const DEFINITIONS = [
   },
   { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
   {
+    key: 'language',
+    area: 'General',
+    label: 'Language',
+    kind: 'choice',
+    value: 'auto',
+    options: [option('auto', 'Same as system'), option('en', 'English'), option('ar', 'العربية')],
+  },
+  {
     key: 'linkStart',
     area: isPhone ? 'Computer' : 'Phone',
     label: isPhone ? 'Sync when the app opens' : 'Start with the app',

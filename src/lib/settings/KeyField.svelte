@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import type { Command } from './shortcuts';
   import { readKey, showKey, SHORTCUTS } from './shortcuts';
@@ -35,20 +36,24 @@
   }
 </script>
 
-{#if twin}<span class="twin">Also: {twin.label}</span>{/if}
+{#if twin}<span class="twin">{t('Also: {label}', { label: t(twin.label) })}</span>{/if}
 <button
   type="button"
   {id}
   aria-pressed={isListening}
-  aria-label="{label}: {isListening ? 'press the new keys' : showKey(value) || 'no key'}"
+  aria-label="{label}: {isListening ? t('press the new keys') : showKey(value) || t('no key')}"
   onclick={() => (isListening = !isListening)}
   onkeydown={listen}
   onblur={() => (isListening = false)}
 >
-  {isListening ? 'Press the new keys' : showKey(value) || 'None'}
+  {isListening ? t('Press the new keys') : showKey(value) || t('None')}
 </button>
 {#if value}
-  <IconButton icon="close" label="No key for {label}" onclick={() => onchange('')} />
+  <IconButton
+    icon="close"
+    label={t('No key for {label}', { label })}
+    onclick={() => onchange('')}
+  />
 {/if}
 
 <style>

@@ -1,3 +1,4 @@
+import { t, translateError } from './language/language.svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import * as api from './api';
 import type { Annotation, Edit, Ending, Eval, GameView, MoveNode, NodeState, Score } from './api';
@@ -96,7 +97,8 @@ export class Study {
   /** Adds a line, and stays where you are. */
   add = async (moves: string[]) => {
     const worked = await this.edit([{ kind: 'play', node: this.#goesOnFrom(), moves }], false);
-    if (worked) notices.tell('Added the line.', { label: 'Undo', run: () => void this.undo() });
+    if (worked)
+      notices.tell(t('Added the line.'), { label: t('Undo'), run: () => void this.undo() });
   };
 
   type = (text: string) => this.edit([{ kind: 'type', node: this.#goesOnFrom(), text }]);
@@ -104,8 +106,8 @@ export class Study {
   async delete(id: number) {
     const count = countMoves(this.nodes, id);
     if (await this.edit([{ kind: 'delete', node: id }])) {
-      const text = count === 1 ? 'Deleted 1 move.' : `Deleted ${count} moves.`;
-      notices.tell(text, { label: 'Undo', run: () => void this.undo() });
+      const text = t('Deleted {n} moves.', { n: count });
+      notices.tell(text, { label: t('Undo'), run: () => void this.undo() });
     }
   }
 
@@ -187,6 +189,7 @@ export class Study {
     this.nodes = new Map(game.nodes.map((node) => [node.id, node]));
     this.canUndo = game.canUndo;
     this.canRedo = game.canRedo;
-    if (saveError) notices.fail(`Your last change is not saved. ${saveError}`);
+    if (saveError)
+      notices.fail(`${t('Your last change is not saved.')} ${translateError(saveError)}`);
   }
 }

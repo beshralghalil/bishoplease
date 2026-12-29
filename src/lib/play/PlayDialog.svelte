@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { people } from '../people/people.svelte';
   import PeopleModel from '../people/PeopleModel.svelte';
   import { relevant, type Key } from '../settings/definitions';
@@ -39,33 +40,35 @@
   {#each definitions as definition (definition.key)}<SettingField {definition} />{/each}
 {/snippet}
 
-<Dialog title="Play" {onclose}>
+<Dialog title={t('Play')} {onclose}>
   <Tabs
-    label="Who to play"
+    label={t('Who to play')}
     controls={id}
     bind:value={desk.versus}
     tabs={[
-      { id: 'bot', label: 'A bot' },
-      { id: 'friend', label: 'Two players here' },
-      { id: 'nearby', label: 'Nearby' },
+      { id: 'bot', label: t('A bot') },
+      { id: 'friend', label: t('Two players here') },
+      { id: 'nearby', label: t('Nearby') },
     ]}
   />
   <div {id} role="tabpanel" aria-labelledby="tab-{desk.versus}">
     {#if isBot && !hasBot}
-      <p>A bot needs an engine.</p>
+      <p>{t('A bot needs an engine.')}</p>
       <button type="button" class="primary" onclick={() => (desk.dialog = 'setup')}>
-        Get an engine
+        {t('Get an engine')}
       </button>
     {:else if desk.versus === 'nearby'}
       <NearbyPlay {onstart}>{@render fields()}</NearbyPlay>
     {:else}
       {@render fields()}
       {#if isBot && isElo && !hasRatings}
-        <p role="alert">This engine cannot play at a chosen rating. Pick another strength.</p>
+        <p role="alert">
+          {t('This engine cannot play at a chosen rating. Pick another strength.')}
+        </p>
       {/if}
       {#if isBot && isPerson}<PeopleModel />{/if}
       <button type="button" class="primary" disabled={!isReady} onclick={onstart}>
-        Start game
+        {t('Start game')}
       </button>
     {/if}
   </div>

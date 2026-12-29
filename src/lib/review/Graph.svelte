@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { isKey, type Reviewed } from './judge';
 
   interface Props {
@@ -41,7 +42,8 @@
 <div
   class="graph"
   role="img"
-  aria-label="White's winning chances through the game"
+  dir="ltr"
+  aria-label={t("White's winning chances through the game")}
   onclick={pick}
   onpointerdown={(event) =>
     event.button === 0 && event.currentTarget.setPointerCapture(event.pointerId)}

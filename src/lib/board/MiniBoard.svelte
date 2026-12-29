@@ -15,7 +15,7 @@
   const place = (index: number) => (orientation === 'white' ? index : 7 - index) * 12.5;
 </script>
 
-<div class="board squares" aria-hidden="true">
+<div class="board squares" dir="ltr" aria-hidden="true">
   {#each marked as square (square)}
     <b style:left="{place(square % 8)}%" style:top="{place(square >> 3)}%"></b>
   {/each}

@@ -1,5 +1,6 @@
 import * as api from '../api';
 import type { Eval } from '../api';
+import { t } from '../language/language.svelte';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
 import { looseNode, reviewOf } from './slips';
@@ -28,7 +29,7 @@ class Reviewer {
     });
     if (run !== this.#run) return;
     this.stop();
-    if (isDone && !isAutomatic) notices.tell('All your games are reviewed.');
+    if (isDone && !isAutomatic) notices.tell(t('All your games are reviewed.'));
   }
 
   stop() {

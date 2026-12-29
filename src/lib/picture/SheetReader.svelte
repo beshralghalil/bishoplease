@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import CornerHandles from './CornerHandles.svelte';
   import { paint } from './load';
   import ModelRow from './ModelRow.svelte';
@@ -9,7 +10,7 @@
   import { MOST_BLOCKS, MOST_ROWS, sheet } from './sheet.svelte';
 
   const desk = getDesk();
-  const SIDES = ['White', 'Black'];
+  const SIDES = [t('White'), t('Black')];
   /** What a choice says when the game ends there. No move looks like this. */
   const END = '';
 
@@ -36,13 +37,16 @@
   <div class={{ unsure: !sure }}>
     <canvas aria-hidden="true" {@attach paint(sheet.cells[at]!)}></canvas>
     <select
-      aria-label="{(at >> 1) + 1}, {SIDES[at % 2]}{sure ? '' : ', check this'}"
+      aria-label={t(sure ? '{number}, {side}' : '{number}, {side}, check this', {
+        number: (at >> 1) + 1,
+        side: SIDES[at % 2]!,
+      })}
       bind:value={() => uci, (next) => choose(at, next)}
     >
       {#each choices as choice (choice.uci)}
         <option value={choice.uci}>{choice.san}</option>
       {/each}
-      {#if at}<option value={END}>The game ends before this</option>{/if}
+      {#if at}<option value={END}>{t('The game ends before this')}</option>{/if}
     </select>
   </div>
 {/snippet}
@@ -58,7 +62,7 @@
       {#each sheet.blocks as block, index (block)}
         <CornerHandles
           bind:corners={block.corners}
-          name={sheet.blocks.length > 1 ? `Block ${index + 1}` : undefined}
+          name={sheet.blocks.length > 1 ? t('Block {number}', { number: index + 1 }) : undefined}
           width={canvas.width}
           height={canvas.height}
           rows={block.rows}
@@ -66,12 +70,12 @@
         />
       {/each}
     {/snippet}
-    <section class="panel" aria-label="The moves">
-      <p>Drag the corners around the moves of White and Black, without the numbers.</p>
+    <section class="panel" aria-label={t('The moves')}>
+      <p>{t('Drag the corners around the moves of White and Black, without the numbers.')}</p>
       <div class="row">
         {#each sheet.blocks as block, index (block)}
           <label>
-            Rows {sheet.blocks.length > 1 ? `in block ${index + 1}` : ''}
+            {t(sheet.blocks.length > 1 ? 'Rows in block {number}' : 'Rows', { number: index + 1 })}
             <input
               type="number"
               min="1"
@@ -84,10 +88,10 @@
       </div>
       <div class="row">
         {#if sheet.blocks.length < MOST_BLOCKS}
-          <button type="button" onclick={sheet.addBlock}>Add a block</button>
+          <button type="button" onclick={sheet.addBlock}>{t('Add a block')}</button>
         {/if}
         {#if sheet.blocks.length > 1}
-          <button type="button" onclick={sheet.removeBlock}>Remove the last</button>
+          <button type="button" onclick={sheet.removeBlock}>{t('Remove the last')}</button>
         {/if}
         <button
           type="button"
@@ -95,16 +99,16 @@
           disabled={!sheets.isInstalled || sheet.isReading}
           onclick={sheet.read}
         >
-          {sheet.isReading ? 'Reading…' : 'Read the moves'}
+          {sheet.isReading ? t('Reading…') : t('Read the moves')}
         </button>
       </div>
       {#if sheet.moves.length}
         <p role="status">
           {doubts
-            ? 'Check the marked moves from the top. Each one you correct helps with the rest.'
-            : 'Compare the moves with the sheet.'}
+            ? t('Check the marked moves from the top. Each one you correct helps with the rest.')
+            : t('Compare the moves with the sheet.')}
         </p>
-        <ol>
+        <ol dir="ltr">
           {#each { length: Math.ceil(sheet.moves.length / 2) }, row (row)}
             <li>
               <b>{row + 1}</b>
@@ -123,13 +127,13 @@
               sheet.moves.map(({ uci }) => uci),
             )}
         >
-          Open the game
+          {t('Open the game')}
         </button>
       {/if}
     </section>
   </PictureFrame>
 {:else}
-  <p class="muted">A photo of the paper you wrote your moves on, in English letters.</p>
+  <p class="muted">{t('A photo of the paper you wrote your moves on, in English letters.')}</p>
 {/if}
 
 <style>
