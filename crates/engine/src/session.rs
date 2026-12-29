@@ -122,7 +122,7 @@ impl Engine {
     ) -> Result<Self, Error> {
         if let Some(computer) = &config.computer {
             let (_, line) = lent::borrow(computer)?;
-            let (output, input) = line.split()?;
+            let (output, input) = line.split(None)?;
             return Self::over(input, output, (), &config.options, on_update);
         }
         let (process, stdin, stdout) = Process::spawn(config)?;

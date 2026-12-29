@@ -1,6 +1,6 @@
 # Roadmap
 
-Bishop, Please is a free, open-source chess app for analysing, learning and playing against bots. No online play, no account, no ads.
+Bishop, Please is a free, open-source chess app for analysing, learning and playing, against bots or a friend beside you. No online play, no account, no ads.
 
 Plans can change. Ideas and bug reports are welcome in the issues.
 
@@ -46,6 +46,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Whether your mistakes come from rushing, long thinks or a low clock
 - [x] More kinds of puzzles, such as a sprint against the clock
 - [x] Analysis on another computer, or with two engines at once
+- [x] The most used settings right at the board, with a switch for each move label
 - [x] One page for all engines and their settings, with Lichess Cloud and ChessDB to use without installing anything
 - [x] Pictures and animations to share
 - [x] Sync settings for each account, such as only the latest 300 games
@@ -77,13 +78,13 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: play together
 
-- [ ] Two players on one device
-- [ ] A chess clock for a real board, on your phone or computer
-- [ ] Play with someone near you, each on their own device, without the internet
+- [x] Two players on one device
+- [x] A chess clock for a real board, on your phone or computer
+- [x] Play with someone near you, each on their own device, without the internet
 
 ## Later
 
-- [ ] Search your games by pieces or pattern
+- [x] Search your games by pieces or pattern
 - [ ] Open and update Lichess studies
 - [x] Turn a screenshot or a drawn board into a position
 - [x] Turn a photo of a real board into a position

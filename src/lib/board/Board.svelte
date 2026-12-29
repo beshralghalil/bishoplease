@@ -12,6 +12,7 @@
   import { settings } from '../settings/settings.svelte';
   import './board.css';
   import { drawArrows } from './arrow';
+  import { wheelSteps } from './wheel';
 
   interface Props {
     node: MoveNode;
@@ -28,8 +29,12 @@
     label?: Label;
     /** Marks the last move in red. */
     isWrong?: boolean;
+    /** The pieces of the side at the top face a player who sits there. */
+    isReversed?: boolean;
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
+    /** Scrolling goes through the moves. Without it, the page scrolls. */
+    onstep?: (by: 1 | -1) => void;
   }
 
   let {
@@ -41,9 +46,21 @@
     arrows,
     label,
     isWrong = false,
+    isReversed = false,
     onmove,
     ondraw,
+    onstep,
   }: Props = $props();
+
+  const wheel = wheelSteps();
+
+  function scroll(event: WheelEvent) {
+    // With Ctrl it zooms, and a held button moves a piece or draws.
+    if (!onstep || !settings.values.scrollSteps || event.ctrlKey || event.buttons) return;
+    event.preventDefault();
+    const by = wheel(event);
+    if (by && !promotion) onstep(by);
+  }
 
   /** From the left and the top, in squares. */
   const target = $derived.by(() => {
@@ -200,7 +217,7 @@
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
 
-<div class={['frame', { wrong: isWrong }]}>
+<div class={['frame', { wrong: isWrong, reversed: isReversed }]} onwheel={scroll}>
   <div class="board" {@attach chessground}></div>
   {#if isWrong && node.uci}
     <div
@@ -301,6 +318,10 @@
     top: auto;
     bottom: 0;
     flex-direction: column-reverse;
+  }
+
+  .reversed .promotion.bottom button {
+    rotate: 180deg;
   }
 
   .promotion button {

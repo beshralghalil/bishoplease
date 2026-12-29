@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getDesk } from '../desk.svelte';
+  import { QUICK_SETTINGS } from '../settings/QuickSettings.svelte';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
 
@@ -17,6 +18,12 @@
 <div {id} class="sheet menu" popover>
   <button type="button" onclick={() => choose(() => (desk.isFlipped = !desk.isFlipped))}>
     <Icon name="flip" />Turn the board
+  </button>
+  <button
+    type="button"
+    onclick={() => choose(() => document.getElementById(QUICK_SETTINGS)?.showPopover())}
+  >
+    <Icon name="settings" />Settings
   </button>
   {#if desk.drill}
     {const drill = $derived(desk.drill)}

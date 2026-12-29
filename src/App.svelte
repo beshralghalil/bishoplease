@@ -5,6 +5,7 @@
   import AccountsPage from './lib/accounts/AccountsPage.svelte';
   import BoardPage from './lib/BoardPage.svelte';
   import { prepareSounds } from './lib/board/sound';
+  import ClockPage from './lib/clock/ClockPage.svelte';
   import CommandBox from './lib/commands/CommandBox.svelte';
   import { commandsFor, isAvailable, runKeys } from './lib/commands/commands';
   import { Desk, setDesk } from './lib/desk.svelte';
@@ -82,6 +83,7 @@
   onMount(async () => {
     if (isPhone) void notices.attempt(() => api.onBack(() => goBack(desk)));
     else void notices.attempt(() => api.onSynced((round) => link.settle(round, study)));
+    void notices.attempt(() => api.onNearby(desk.nearby.hear, () => void desk.nearby.lose()));
     await settings.load();
     if (await api.benchEnabled()) {
       desk.go('board');
@@ -113,7 +115,7 @@
   /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(
     (isPhone || small.current) &&
-      (['course', 'editor', 'picture', 'vision'].includes(desk.page) ||
+      (['course', 'editor', 'picture', 'vision', 'clock'].includes(desk.page) ||
         (desk.page === 'board' && (small.current || desk.game.isOpen || desk.replay.isOn)) ||
         (desk.page === 'train' && desk.trainer.state !== 'done')),
   );
@@ -142,6 +144,8 @@
       <TrainPage />
     {:else if desk.page === 'vision'}
       <VisionPage mode={desk.vision} />
+    {:else if desk.page === 'clock'}
+      <ClockPage />
     {:else if desk.page === 'games'}
       <GamesPage />
     {:else if desk.page === 'accounts'}

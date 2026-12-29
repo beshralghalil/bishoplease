@@ -1,10 +1,17 @@
 import { expect, it } from 'vitest';
+import { ALL_LABELS } from '../review/judge';
 import schemes from '../../schemes.css?raw';
 import { DEFAULTS, DEFINITIONS, matches, readValues } from './definitions';
 
 it('has valid defaults and no key twice', () => {
   expect(readValues(DEFAULTS)).toEqual(DEFAULTS);
   expect(new Set(DEFINITIONS.map(({ key }) => key)).size).toBe(DEFINITIONS.length);
+});
+
+it('has a switch for each label', () => {
+  const labels = DEFINITIONS.filter(({ area }) => area === 'Move labels');
+  expect(labels.map(({ key }) => key)).toEqual(ALL_LABELS.map((label) => `label-${label}`));
+  expect(readValues({ 'label-book': false })).toEqual({ 'label-book': false });
 });
 
 it('drops saved values that no longer make sense', () => {

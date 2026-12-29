@@ -4,11 +4,14 @@ import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, SprintMo
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
+import { TableClock } from './clock/table.svelte';
 import { Course } from './learn/course.svelte';
 import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
+import { lineThrough } from './map/lines';
 import { people } from './people/people.svelte';
-import { BotGame, chosenStrength, type Match } from './play/game.svelte';
+import { chosenStrength, Game, sideName, type Match, type Versus } from './play/game.svelte';
+import { Nearby } from './play/nearby.svelte';
 import { Demo } from './review/demo.svelte';
 import { isBlunt, type Reviewed } from './review/judge';
 import { Replay } from './review/replay.svelte';
@@ -37,6 +40,7 @@ export type Page =
   | 'course'
   | 'train'
   | 'vision'
+  | 'clock'
   | 'games'
   | 'accounts'
   | 'prepare'
@@ -47,17 +51,41 @@ export type LearnTab = 'today' | 'openings' | 'puzzles' | 'endgames' | 'mistakes
 export type DownloadsTab = 'databases' | 'openings' | 'puzzles' | 'pictures';
 
 /** On a phone. They need a way back. */
-const PAGES_WITHOUT_MENU: Page[] = ['board', 'editor', 'picture', 'course', 'train', 'vision'];
+const PAGES_WITHOUT_MENU: Page[] = [
+  'board',
+  'editor',
+  'picture',
+  'course',
+  'train',
+  'vision',
+  'clock',
+];
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
   readonly study = new Study();
   readonly analysis = new Analysis((fen, found) => this.study.recordEval(fen, found));
-  readonly game = new BotGame(this.study);
+  readonly game = new Game(this.study);
+  /** The line to a player with another device. */
+  readonly nearby: Nearby = new Nearby(() => collection.person?.name ?? '', {
+    welcome: async () => (this.#isNearby ? this.game.goOn() : this.startGame()),
+    hear: (wish) => this.game.hear(wish),
+    follow: async (state) => {
+      const versus = { kind: 'nearby' as const, line: this.nearby, name: state.name };
+      const match = { versus, you: state.you, fen: state.fen ?? undefined, id: state.game };
+      if (this.game.isSame(state) || (await this.#startMatch(match))) await this.game.follow(state);
+    },
+    pause: () => {
+      if (this.#isNearby) this.game.pause();
+      return this.#isNearby && this.game.isPlaying;
+    },
+  });
   readonly review = new Review(this.study);
   readonly replay = new Replay(this.study);
   readonly demo = new Demo();
   readonly trainer = new Trainer();
+  /** Here, so it is still paused when you come back to its page. */
+  readonly clock = new TableClock();
 
   page = $state<Page>('home');
   dialog = $state<DialogName>();
@@ -75,7 +103,9 @@ export class Desk {
   #from: Page = 'home';
   #isFromCourse = false;
   #isFromBoard = false;
-  /** Where the next bot game starts, if not at the usual start. */
+  /** What the dialog to play shows. */
+  versus = $state<Versus['kind']>('bot');
+  /** Where the next game starts, if not at the usual start. */
   #start: string | undefined;
   /** The position from a picture that is set up now. */
   drawn: string | undefined;
@@ -93,12 +123,17 @@ export class Desk {
     return side === 'white' || side === 'black' ? side : undefined;
   });
   readonly yourSide = $derived<Color | undefined>(
-    this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
+    this.game.isOpen && !this.game.isShared
+      ? this.game.you
+      : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
   /** The side at the bottom of the board. */
   readonly orientation = $derived.by((): Color => {
     const { isOn, color } = this.replay;
-    const bottom = isOn ? color : (this.yourSide ?? settings.values.bottom);
+    const { game } = this;
+    const isTurning = game.isShared && game.isPlaying && settings.values.friendBoard === 'turn';
+    const usual = isTurning ? game.turn : (this.yourSide ?? settings.values.bottom);
+    const bottom = isOn ? color : usual;
     return this.isFlipped === (bottom === 'white') ? 'black' : 'white';
   });
 
@@ -121,6 +156,14 @@ export class Desk {
 
   show = (panel: PanelId) => {
     this.recent = [panel, ...this.recent.filter((id) => id !== panel)];
+  };
+
+  /** Forward or back in whatever the board shows. */
+  step = (by: 1 | -1) => {
+    if (this.page === 'course') this.course?.step(by);
+    else if (this.demo.isOn) this.demo.step(by);
+    else if (by > 0) this.study.forward();
+    else this.study.back();
   };
 
   toNextMoment(fromStart = false) {
@@ -199,9 +242,11 @@ export class Desk {
     this.go('editor');
   }
 
-  /** From an account or a database. Your own games are reviewed at once. */
-  async openFound(id: number): Promise<boolean> {
+  /** From an account or a database. Your own games are reviewed at once. `at`: moves to skip. */
+  async openFound(id: number, at?: number | null): Promise<boolean> {
     if (!(await this.open(() => api.openCollected(id)))) return false;
+    const node = at ? lineThrough(this.study.nodes, 0)[at - 1] : undefined;
+    if (node) await this.study.select(node.id, false);
     if (this.yourSide) {
       this.show('report');
       if (settings.values.reviewAuto !== 'off' && this.analysis.active) void this.report();
@@ -213,7 +258,7 @@ export class Desk {
   openMerged = (games: FoundGame[]) =>
     this.open(() => api.mergeCollected(games.map(({ id }) => id)));
 
-  /** During a bot game, this is the bot game. */
+  /** During a game, this is the game. */
   analyse() {
     if (this.game.isPlaying) this.go('board');
     else this.analyseGame();
@@ -222,7 +267,7 @@ export class Desk {
   play(fen?: string) {
     this.#start = fen;
     if (this.game.isPlaying && !fen) this.go('board');
-    else this.dialog = this.analysis.active || people.isInstalled ? 'play' : 'setup';
+    else this.dialog = 'play';
   }
 
   /** Also during a game. */
@@ -231,12 +276,14 @@ export class Desk {
     this.dialog = 'play';
   };
 
-  startGame = () =>
-    this.#startMatch({
-      engine: this.opponent,
-      strength: chosenStrength(settings.values),
-      fen: this.#start,
-    });
+  startGame = () => {
+    const versus: Record<Versus['kind'], Versus> = {
+      bot: { kind: 'bot', engine: this.opponent, strength: chosenStrength(settings.values) },
+      friend: { kind: 'friend' },
+      nearby: { kind: 'nearby', line: this.nearby, name: this.nearby.guest },
+    };
+    return this.#startMatch({ versus: versus[this.versus], fen: this.#start });
+  };
 
   /** Goes on from the end of an opening. */
   playOn({ side, path }: Exercise) {
@@ -245,8 +292,7 @@ export class Desk {
       ? ({ kind: 'person', value: values.yourRating } as const)
       : chosenStrength(values);
     return this.#startMatch({
-      engine: this.analysis.active,
-      strength,
+      versus: { kind: 'bot', engine: this.analysis.active, strength },
       you: side,
       opening: path,
     });
@@ -254,7 +300,7 @@ export class Desk {
 
   async #startMatch(match: Match): Promise<boolean> {
     this.dialog = undefined;
-    this.#clear();
+    this.#clear(match.versus.kind === 'nearby');
     this.isFlipped = false;
     if (!(await this.game.start(match))) return false;
     this.page = 'board';
@@ -272,8 +318,8 @@ export class Desk {
       void notices.attempt(() => api.recordAnswer({ ...answer, retention }));
     };
     const { fen } = drill;
-    if (await this.#startMatch({ engine, strength: { kind: 'full' }, you, fen, ondrill }))
-      this.drill = drill;
+    const versus: Versus = { kind: 'bot', engine, strength: { kind: 'full' } };
+    if (await this.#startMatch({ versus, you, fen, ondrill })) this.drill = drill;
   }
 
   /** An engine never offers a draw, so the score decides. */
@@ -381,6 +427,7 @@ export class Desk {
   /** Leaves the bot game but keeps its moves on the board. */
   analyseGame() {
     this.game.leave();
+    this.nearby.leave();
     this.go('board');
     if (!this.drill) return;
     this.drill = undefined;
@@ -466,6 +513,7 @@ export class Desk {
 
   nameOf(side: Color): string {
     // The game itself gets its names with the first move.
+    if (this.game.isShared) return sideName(side);
     if (this.game.isOpen) {
       return side === this.game.you ? (collection.person?.name ?? 'You') : this.game.opponent;
     }
@@ -508,13 +556,18 @@ export class Desk {
     if ((await this.report()) && session === this.study.session) this.replayMistakes(color);
   }
 
-  #clear() {
+  get #isNearby(): boolean {
+    return this.game.isOpen && this.game.kind === 'nearby';
+  }
+
+  #clear(keepsLine = false) {
     this.trainer.stop();
     this.demo.stop();
     this.replay.stop();
     if (this.review.progress) this.review.stop();
     tasks.stop('grow');
     this.game.leave();
+    if (!keepsLine) this.nearby.leave();
     this.drill = undefined;
   }
 }

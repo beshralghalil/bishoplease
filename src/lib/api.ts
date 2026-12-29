@@ -293,6 +293,8 @@ export interface GameQuery {
   outcome?: 'white' | 'black' | 'draw' | 'won' | 'lost';
   /** Games that reached this position. */
   fen?: string;
+  /** Pieces to look for. `placement` is the first part of a FEN. */
+  shown?: { placement: string; by: 'squares' | 'material' };
   skip?: number;
 }
 
@@ -325,6 +327,8 @@ export interface FoundGame {
   you: Color | null;
   /** Yours, if the game was reviewed. */
   accuracy: number | null;
+  /** After how many moves it shows the pieces you looked for. */
+  at: number | null;
 }
 
 /** A move people played in a position, and how their games ended. */
@@ -852,3 +856,45 @@ export const syncComputer = () => invoke<Round>('sync_computer');
 /** A phone was here. */
 export const onSynced = (handler: (round: Round) => void) =>
   listen<Round>('synced', ({ payload }) => handler(payload));
+
+/** A game with a player who has another device. */
+export interface Invitation {
+  code: string;
+  /** Of this device, with the port. The likely one is first. */
+  addresses: string[];
+}
+
+/** The guest only says what it wants. The host answers with everything there is to know. */
+export type NearbyMessage =
+  | { kind: 'hello'; name: string }
+  /** `at`: how many moves came before. */
+  | { kind: 'move'; at: number; uci: string }
+  /** `draw` offers one, or accepts it. */
+  | { kind: 'resign' | 'draw' | 'decline' }
+  | {
+      kind: 'state';
+      /** Another number is another game. */
+      game: number;
+      /** Of the host. */
+      name: string;
+      /** The side of the guest. */
+      you: Color;
+      fen: string | null;
+      moves: string[];
+      /** Milliseconds. */
+      time: Record<Color, number> | null;
+      /** Who offers a draw. */
+      offer: Color | null;
+      end: { winner: Color | 'draw'; reason: 'by resignation' | 'on time' | null } | null;
+    };
+
+export const inviteNearby = () => invoke<Invitation>('invite_nearby');
+export const joinNearby = (code: string, address: string) =>
+  invoke<void>('join_nearby', { code, address });
+export const sendNearby = (message: NearbyMessage) => invoke<void>('send_nearby', { message });
+export const leaveNearby = () => invoke<void>('leave_nearby');
+export const onNearby = (hear: (message: NearbyMessage) => void, lose: () => void) =>
+  Promise.all([
+    listen<NearbyMessage>('nearby', ({ payload }) => hear(payload)),
+    listen('nearby-lost', lose),
+  ]);

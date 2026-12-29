@@ -3,17 +3,24 @@ use chess::{Document, Game, Position};
 use crate::{Error, Link};
 
 /// Each game becomes a file. More of them belong in a database.
-const MAX_GAMES: usize = 200;
+pub(crate) const MAX_GAMES: usize = 200;
 
 /// Reads a link, a FEN or PGN, whichever the text is.
 pub fn read_text(text: &str) -> Result<Vec<Document>, Error> {
     let text = text.trim().trim_start_matches('\u{feff}');
     if let Some(link) = Link::parse(text) {
-        return Ok(vec![link.download()?]);
+        return link.download();
+    }
+    if ["https://", "http://"].iter().any(|start| text.starts_with(start)) {
+        return Err(Error::UnknownLink);
     }
     if let Ok(position) = Position::from_fen(text) {
         return Ok(vec![Document::new(Game::new(&position))]);
     }
+    read_pgn(text)
+}
+
+pub(crate) fn read_pgn(text: &str) -> Result<Vec<Document>, Error> {
     let games = chess::read_games(text, MAX_GAMES + 1)?;
     if games.len() > MAX_GAMES { Err(Error::TooMany(MAX_GAMES)) } else { Ok(games) }
 }
@@ -50,6 +57,13 @@ mod tests {
         let games = |count| "[White \"Ann\"]\n\n1. e4 *\n\n".repeat(count);
         assert_eq!(read_text(&games(MAX_GAMES)).unwrap().len(), MAX_GAMES);
         assert!(matches!(read_text(&games(MAX_GAMES + 1)), Err(Error::TooMany(_))));
+    }
+
+    #[test]
+    fn explains_links_without_a_game() {
+        for link in ["https://www.chess.com/events", "https://example.com/game/1"] {
+            assert!(matches!(read_text(link), Err(Error::UnknownLink)), "{link}");
+        }
     }
 
     #[test]

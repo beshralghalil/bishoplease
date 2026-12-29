@@ -4,12 +4,13 @@
   import IconButton from '../ui/IconButton.svelte';
   import { notices } from '../ui/notices.svelte';
   import { link } from './link.svelte';
-  import { drawQr, writeLink } from './qr';
+  import { writeLink } from './qr';
+  import QrCode from './QrCode.svelte';
 
   const code = $derived(link.state?.code);
   const addresses = $derived(link.state?.addresses ?? []);
   const qr = $derived(
-    link.isQrShown && code && addresses[0] ? drawQr(writeLink(code, addresses[0])) : undefined,
+    link.isQrShown && code && addresses[0] ? writeLink(code, addresses[0]) : undefined,
   );
 
   const copy = (text: string) =>
@@ -39,11 +40,7 @@
 {/if}
 {#if link.state?.isListening && code}
   <p>On your phone, open Settings, then Computer. Scan the QR code there, or type this code.</p>
-  {#if qr}
-    <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label="QR code for your phone">
-      <path d={qr.path} />
-    </svg>
-  {/if}
+  {#if qr}<QrCode text={qr} label="QR code for your phone" />{/if}
   {#if addresses.length}
     <button type="button" onclick={() => (link.isQrShown = !link.isQrShown)}>
       {qr ? 'Hide QR code' : 'Show QR code'}
@@ -103,17 +100,6 @@
     gap: 10px;
     align-items: center;
     margin-bottom: 16px;
-  }
-
-  /* Cameras want dark on light, whatever the colours of the app. */
-  svg {
-    display: block;
-    width: 220px;
-    margin-bottom: 8px;
-    background: #fff;
-    border-radius: 8px;
-    fill: #000;
-    shape-rendering: crispEdges;
   }
 
   .code {

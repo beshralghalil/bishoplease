@@ -18,6 +18,13 @@ pub enum Error {
     Human(#[from] human::Error),
     #[error(transparent)]
     Link(#[from] link::Error),
+    #[error(
+        "No game with this code was found. The other device has to show the code now, in the same network. If it is a computer with a firewall, port {} has to be open there.",
+        link::GAME_PORT
+    )]
+    NoGame,
+    #[error("Somebody is already in this game.")]
+    GameFull,
     #[error("No computer is connected.")]
     NoComputer,
     #[error("Choose a port from 1024 to 65535.")]

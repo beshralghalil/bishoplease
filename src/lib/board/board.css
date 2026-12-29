@@ -149,3 +149,20 @@ piece.black.knight {
 piece.black.pawn {
   background-image: var(--piece-bP);
 }
+
+/* Two players with the device between them. The library moves the piece itself, so its picture is
+   turned on a layer above it. */
+.reversed .orientation-white piece.black,
+.reversed .orientation-black piece.white {
+  background-size: 0;
+}
+
+.reversed .orientation-white piece.black::before,
+.reversed .orientation-black piece.white::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background-image: inherit;
+  background-size: cover;
+  rotate: 180deg;
+}

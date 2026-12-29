@@ -5,7 +5,14 @@
   import { notices } from '../ui/notices.svelte';
   import type { Analysis } from './analysis.svelte';
 
-  let { analysis, engine }: { analysis: Analysis; engine: InstalledEngine } = $props();
+  interface Props {
+    analysis: Analysis;
+    engine: InstalledEngine;
+    /** Only when to stop, and how many lines to show. */
+    isBrief?: boolean;
+  }
+
+  let { analysis, engine, isBrief = false }: Props = $props();
 
   const id = $props.id();
   /** Shown first, in plain words. The rest keep the engine's own names. */
@@ -18,7 +25,9 @@
   const HIDDEN = ['UCI_ShowWDL', 'UCI_LimitStrength', 'UCI_Elo', 'UCI_Chess960', 'Ponder'];
 
   const options = $derived.by(() => {
-    const shown = engine.available.filter(({ name }) => !HIDDEN.includes(name));
+    const shown = engine.available.filter(({ name }) =>
+      isBrief ? name === 'MultiPV' : !HIDDEN.includes(name),
+    );
     const common = Object.keys(COMMON);
     const rank = ({ name }: EngineOption) => common.indexOf(name) + 1 || common.length + 1;
     return shown.sort((a, b) => rank(a) - rank(b));
@@ -68,7 +77,7 @@
   }
 </script>
 
-{#if engine.id !== analysis.active?.id}
+{#if !isBrief && engine.id !== analysis.active?.id}
   <Field id="{id}-second" label="Second engine" help="Shows its lines too. Both share the threads.">
     <input
       id="{id}-second"
@@ -149,14 +158,16 @@
   </Field>
 {/each}
 
-<button
-  type="button"
-  class="reset"
-  disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
-  onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
->
-  Reset this engine
-</button>
+{#if !isBrief}
+  <button
+    type="button"
+    class="reset"
+    disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
+    onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
+  >
+    Reset this engine
+  </button>
+{/if}
 
 <style>
   input[type='number'] {

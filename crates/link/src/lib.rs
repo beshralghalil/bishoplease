@@ -1,5 +1,5 @@
-//! A private line between your phone and your computer, inside one network. Both know the code
-//! that you typed, and everything is encrypted with it (Noise, NNpsk0).
+//! A private line between two devices inside one network: your phone and your computer, or two
+//! players. Both know the code that you typed, and everything is encrypted with it (Noise, NNpsk0).
 
 mod code;
 mod find;
@@ -7,7 +7,7 @@ mod line;
 mod request;
 
 pub use code::Code;
-pub use find::{Computer, Listener, PORT, own_addresses};
+pub use find::{Computer, GAME_PORT, Listener, PORT, own_addresses};
 pub use line::{Input, Line, Output};
 pub use request::Request;
 
@@ -15,6 +15,8 @@ pub use request::Request;
 pub enum Error {
     #[error("A code has 16 letters and digits.")]
     Code,
+    #[error("The code of a game has 6 letters and digits.")]
+    ShortCode,
     #[error(
         "Your computer did not answer. Open Bishop, Please there, press “Start” in Settings under Phone, and use the same network. A firewall on the computer has to let the port in that you see there."
     )]

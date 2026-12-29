@@ -203,6 +203,13 @@
         </button>
       </div>
       <div class="actions">
+        <button
+          type="button"
+          disabled={setup.placement === EMPTY}
+          onclick={() => desk.findGames({ shown: { placement: setup.placement, by: 'squares' } })}
+        >
+          <span class="on-phone"><Icon name="search" /></span>Find games
+        </button>
         <button type="button" disabled={!isReady || isOver} onclick={() => desk.play(fen)}>
           <span class="on-phone"><Icon name="play" /></span>Play
           <span class="words">from here</span>

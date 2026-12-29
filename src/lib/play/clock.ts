@@ -14,16 +14,19 @@ export function chosenClock(
 export class Clock {
   readonly #left: Record<Color, number>;
   readonly #increment: number;
+  readonly #delay: number;
   #running: { color: Color; since: number } | undefined;
 
-  constructor(minutes: number, incrementSeconds: number) {
-    this.#left = { white: minutes * 60_000, black: minutes * 60_000 };
-    this.#increment = incrementSeconds * 1000;
+  /** The seconds are added after a move. As a delay, they pass before the clock runs. */
+  constructor(minutes: number, seconds: number, { isDelay = false, blackMinutes = minutes } = {}) {
+    this.#left = { white: minutes * 60_000, black: blackMinutes * 60_000 };
+    this.#increment = isDelay ? 0 : seconds * 1000;
+    this.#delay = isDelay ? seconds * 1000 : 0;
   }
 
   left(color: Color, now: number): number {
-    const spent = this.#running?.color === color ? now - this.#running.since : 0;
-    return Math.max(0, this.#left[color] - spent);
+    const since = this.#running?.color === color ? this.#running.since : now;
+    return Math.max(0, this.#left[color] - Math.max(0, now - since - this.#delay));
   }
 
   start(color: Color, now: number) {
