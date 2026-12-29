@@ -125,6 +125,17 @@ export function isAvailable(command: Command, { page, game, replay }: Desk): boo
   return !game.isOpen || WHILE_PLAYING.has(command);
 }
 
+/** The buttons at the side of many mice, as web pages count them. */
+const SIDE_BUTTONS: Record<number, Command> = { 3: 'keyBack', 4: 'keyForward' };
+
+export function runMouse(event: MouseEvent, desk: Desk, commands: Commands) {
+  const command = SIDE_BUTTONS[event.button];
+  if (!command) return;
+  // Or the web view would leave the page.
+  event.preventDefault();
+  if (!desk.dialog && isAvailable(command, desk)) void commands[command]();
+}
+
 export function runKeys(event: KeyboardEvent, desk: Desk, commands: Commands) {
   if (desk.dialog || event.defaultPrevented) return;
   const keys = readKey(event);

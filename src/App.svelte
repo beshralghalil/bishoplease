@@ -7,7 +7,7 @@
   import { prepareSounds } from './lib/board/sound';
   import ClockPage from './lib/clock/ClockPage.svelte';
   import CommandBox from './lib/commands/CommandBox.svelte';
-  import { commandsFor, isAvailable, runKeys } from './lib/commands/commands';
+  import { commandsFor, isAvailable, runKeys, runMouse } from './lib/commands/commands';
   import { Desk, setDesk } from './lib/desk.svelte';
   import { collection } from './lib/games/collection.svelte';
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
@@ -123,7 +123,10 @@
   const close = () => (desk.dialog = undefined);
 </script>
 
-<svelte:window onkeydown={(event) => runKeys(event, desk, commands)} />
+<svelte:window
+  onkeydown={(event) => runKeys(event, desk, commands)}
+  onmouseup={(event) => runMouse(event, desk, commands)}
+/>
 
 <div class={['app', { busy: isBusy }]}>
   {#if !isBusy}<Rail />{/if}

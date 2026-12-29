@@ -55,6 +55,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Explanations** say only what the engine's line proves. `crates/chess/src/explain.rs` finds what a line wins and how, `src/lib/review/reasons.ts` puts it into words. No sure fact means no sentence.
 
+**A line under the mouse** is shown on the board by `Peek` (`src/lib/engine/peek.svelte.ts`), and its list stands still meanwhile, or the moves would change under the mouse. Nothing of it reaches the game.
+
 **The second engine** is only shown. Its scores are never kept, because engines count depth in their own way.
 
 **Cloud engines** (`crates/games/src/cloud.rs`, `src/lib/engine/clouds.ts`) are off until the user adds them, because they are told every position. Only scores with a depth are kept.

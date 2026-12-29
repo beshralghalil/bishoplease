@@ -228,6 +228,13 @@ export const DEFINITIONS = [
     value: false,
   },
   {
+    key: 'linePreview',
+    area: 'Analysis',
+    label: 'Show an engine move on the board when pointing at it',
+    kind: 'toggle',
+    value: true,
+  },
+  {
     key: 'plan',
     area: 'Analysis',
     label: 'Arrows for the plan',

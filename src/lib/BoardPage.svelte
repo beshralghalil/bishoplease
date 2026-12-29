@@ -8,6 +8,7 @@
   import { getDesk } from './desk.svelte';
   import { planOf } from './engine/plan';
   import EnginePanel from './engine/EnginePanel.svelte';
+  import { Peek } from './engine/peek.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
   import DrillPanel from './learn/DrillPanel.svelte';
@@ -37,8 +38,9 @@
   const { study, analysis, game, review, replay, demo } = desk;
   const { values } = $derived(settings);
   const node = $derived(study.current);
+  const peek = new Peek(() => node);
   /** What the board shows. Not a move of the game while a line is being shown. */
-  const shown = $derived(demo.node ?? replay.node ?? node);
+  const shown = $derived(demo.node ?? replay.node ?? peek.node ?? node);
   const { orientation } = $derived(desk);
   const top = $derived<Color>(orientation === 'white' ? 'black' : 'white');
   const isFree = $derived(!game.isOpen && !replay.isOn);
@@ -47,7 +49,7 @@
 
   /** On the square the last move went to. */
   const label = $derived(
-    shown && values.boardLabels && !game.isOpen && !replay.isOn && !demo.isOn
+    shown && values.boardLabels && !game.isOpen && !replay.isOn && !demo.isOn && !peek.node
       ? review.labelOf(shown)
       : undefined,
   );
@@ -93,7 +95,7 @@
   const chances = $derived(values.evalStyle === 'chances' && !isThreat ? best?.chances : undefined);
   const arrows = $derived.by((): Shape[] => {
     const move = best?.moves[0];
-    if (!move || game.isPlaying || demo.isOn) return [];
+    if (!move || game.isPlaying || demo.isOn || peek.node) return [];
     // In check there is no threat to show, so Rust analyses the position itself.
     const isOfThreat = isThreat && analysis.target !== node?.fen;
     if (values.plan && !isSimple) return planOf(best.moves);
@@ -160,7 +162,7 @@
     >
       <div class="board parts">
         {@render player(top, shown.fen)}
-        <div class={['play', { side: isSideLine || demo.isOn }]}>
+        <div class={['play', { side: isSideLine || demo.isOn || peek.node }]}>
           {#if hasEvalBar}<EvalBar score={study.scoreOf(node)} {chances} {orientation} />{/if}
           <Board
             node={shown}
@@ -301,9 +303,11 @@
               <EnginePanel
                 {analysis}
                 {isSimple}
+                {peek}
                 fen={node.fen}
                 ending={study.position?.ending}
                 onplay={(moves) => study.play(...moves)}
+                onadd={study.add}
                 onsetup={() => (desk.dialog = 'setup')}
               />
             {:else if id === 'verdict'}
