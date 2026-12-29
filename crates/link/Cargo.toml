@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 getrandom = "0.4"
 if-addrs = "0.16"
+mdns-sd = { version = "0.23.1", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 snow = { version = "0.10.3", default-features = false, features = ["std", "use-chacha20poly1305", "use-curve25519", "use-getrandom", "use-sha2"] }

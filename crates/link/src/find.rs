@@ -39,7 +39,7 @@ const INSIDE: [&str; 7] = ["docker", "br-", "veth", "virbr", "rmnet", "ccmni", "
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Computer {
     pub code: Code,
-    /// Empty to look for it in the network.
+    /// Or several with commas between them. Empty to look for it in the network.
     pub address: String,
 }
 
@@ -53,10 +53,10 @@ impl Computer {
     }
 
     fn connect_to(&self, usual: u16) -> Result<Line, Error> {
-        let known = Some(self.address.trim()).filter(|address| !address.is_empty());
         let mut problem = Error::NoAnswer;
-        let known = known.and_then(|address| read_address(address, usual));
-        for address in known.into_iter().chain(Search::new(usual)) {
+        let known = self.address.split(',').map(str::trim).filter(|address| !address.is_empty());
+        let known = known.filter_map(|address| read_address(address, usual));
+        for address in known.chain(Search::new(usual)) {
             let Ok(stream) = TcpStream::connect_timeout(&address, CONNECT) else { continue };
             match Line::open(stream, &self.code, true) {
                 Ok(line) => return Ok(line),
@@ -211,6 +211,10 @@ impl Drop for Listener {
     }
 }
 
+pub(crate) fn is_inside(network: &str) -> bool {
+    INSIDE.iter().any(|name| network.starts_with(name))
+}
+
 /// Reaches everybody in each network of this device.
 fn broadcasts() -> impl Iterator<Item = Ipv4Addr> {
     let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
@@ -224,9 +228,7 @@ fn broadcasts() -> impl Iterator<Item = Ipv4Addr> {
 pub fn own_addresses() -> Vec<Ipv4Addr> {
     let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
     let found = networks.filter_map(|network| match network.addr {
-        IfAddr::V4(at) if !INSIDE.iter().any(|name| network.name.starts_with(name)) => {
-            Some((at.ip, at.prefixlen))
-        }
+        IfAddr::V4(at) if !is_inside(&network.name) => Some((at.ip, at.prefixlen)),
         _ => None,
     });
     likely_first(found.collect(), way_out())
@@ -276,7 +278,9 @@ mod tests {
     fn carries_messages_and_text() {
         let (code, port) = (Code::random().unwrap(), free_port());
         let _listener = Listener::start(code.clone(), port, echo).unwrap();
-        let mut line = Computer { code, address: format!("127.0.0.1:{port}") }.connect().unwrap();
+        // The first one does not exist.
+        let address = format!("nobody.invalid, 127.0.0.1:{port}");
+        let mut line = Computer { code, address }.connect().unwrap();
         // Longer than one piece.
         let message = "Bishop, please\n".repeat(20_000);
         line.send(&message).unwrap();

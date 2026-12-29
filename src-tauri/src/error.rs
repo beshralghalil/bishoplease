@@ -19,7 +19,7 @@ pub enum Error {
     #[error(transparent)]
     Link(#[from] link::Error),
     #[error(
-        "No game with this code was found. The other device has to show the code now, in the same network. If it is a computer with a firewall, port {} has to be open there.",
+        "The other device did not answer. It has to wait for a player now, in the same network. Its firewall may be in the way: then invite from this device instead, or open TCP port {} there.",
         link::GAME_PORT
     )]
     NoGame,
