@@ -305,6 +305,7 @@ dependencies = [
  "library",
  "link",
  "net",
+ "picture",
  "serde",
  "serde_json",
  "tauri",
@@ -3353,6 +3354,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "picture"
+version = "0.0.0"
+dependencies = [
+ "thiserror 2.0.24",
+ "tract-onnx",
 ]
 
 [[package]]

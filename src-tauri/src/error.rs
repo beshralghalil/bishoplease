@@ -25,6 +25,10 @@ pub enum Error {
     #[error(transparent)]
     Net(#[from] net::Error),
     #[error(transparent)]
+    Picture(#[from] picture::Error),
+    #[error("There is no picture to paste.")]
+    NoPicture,
+    #[error(transparent)]
     Training(#[from] training::Error),
     #[error("No engine is running. Install one in Settings, under Engines.")]
     NoEngine,

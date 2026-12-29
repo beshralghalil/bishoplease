@@ -10,6 +10,7 @@ mod error;
 mod openings;
 mod people;
 mod phone;
+mod pictures;
 mod reset;
 mod review;
 mod tasks;
@@ -24,6 +25,7 @@ use config::Configuration;
 use engines::Engines;
 use people::People;
 use phone::Phones;
+use pictures::Pictures;
 use review::{Judges, Keeping};
 use tasks::Stopping;
 use workspace::Workspace;
@@ -46,6 +48,7 @@ pub fn run() {
         .manage(Keeping::default())
         .manage(People::default())
         .manage(Phones::default())
+        .manage(Pictures::default())
         .manage(Syncing::default())
         .manage(Stopping::default())
         .setup(|app| {
@@ -172,6 +175,8 @@ pub fn run() {
             phone::connect_computer,
             phone::forget_computer,
             phone::sync_computer,
+            pictures::paste_picture,
+            pictures::read_squares,
             tasks::stop_task,
             config::load_settings,
             config::save_settings,

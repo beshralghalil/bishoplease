@@ -2,13 +2,23 @@
   import type { Color } from '../api';
   import { readPieces } from '../moves/notation';
 
-  let { fen, orientation }: { fen: string; orientation: Color } = $props();
+  interface Props {
+    fen: string;
+    orientation: Color;
+    /** Squares to mark, counted from a8. */
+    marked?: number[];
+  }
+
+  let { fen, orientation, marked = [] }: Props = $props();
 
   const pieces = $derived(readPieces(fen));
   const place = (index: number) => (orientation === 'white' ? index : 7 - index) * 12.5;
 </script>
 
 <div class="board squares" aria-hidden="true">
+  {#each marked as square (square)}
+    <b style:left="{place(square % 8)}%" style:top="{place(square >> 3)}%"></b>
+  {/each}
   {#each pieces as { letter, file, row } (`${file}${row}`)}
     <i
       style:left="{place(file)}%"
@@ -27,6 +37,11 @@
     border-radius: 4px;
   }
 
+  b {
+    box-shadow: inset 0 0 0 3px var(--mark-red);
+  }
+
+  b,
   i {
     position: absolute;
     width: 12.5%;

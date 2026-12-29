@@ -32,6 +32,7 @@ export type Page =
   | 'home'
   | 'board'
   | 'editor'
+  | 'picture'
   | 'learn'
   | 'course'
   | 'train'
@@ -44,6 +45,9 @@ export type Page =
 export type DialogName = 'play' | 'settings' | 'setup' | 'welcome' | 'search';
 export type LearnTab = 'today' | 'openings' | 'puzzles' | 'endgames' | 'mistakes';
 export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
+
+/** On a phone. They need a way back. */
+const PAGES_WITHOUT_MENU: Page[] = ['board', 'editor', 'picture', 'course', 'train', 'vision'];
 
 /** Everything that is open, and how to get from one thing to the next. */
 export class Desk {
@@ -73,6 +77,8 @@ export class Desk {
   #isFromBoard = false;
   /** Where the next bot game starts, if not at the usual start. */
   #start: string | undefined;
+  /** The position from a picture that is set up now. */
+  drawn: string | undefined;
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
@@ -124,7 +130,7 @@ export class Desk {
 
   go(page: Page) {
     if (page !== 'train') this.trainer.stop();
-    if (!['board', 'editor', 'course', 'train', 'vision'].includes(page)) this.#from = page;
+    if (!PAGES_WITHOUT_MENU.includes(page)) this.#from = page;
     this.gamesQuery = undefined;
     this.page = page;
   }
@@ -133,8 +139,9 @@ export class Desk {
   leave = () => {
     if (this.page === 'train' && this.#isFromCourse) this.go('course');
     else if (this.page === 'course') this.learn('openings');
+    else if (this.page === 'editor' && this.drawn) this.go('picture');
     else if (this.page === 'editor') this.go(this.#isFromBoard ? 'board' : this.#from);
-    else this.go(['board', 'train', 'vision'].includes(this.page) ? this.#from : 'home');
+    else this.go(PAGES_WITHOUT_MENU.includes(this.page) ? this.#from : 'home');
   };
 
   openSettings = (query = '') => {
@@ -181,8 +188,16 @@ export class Desk {
   /** Sets up a position, from the one you are looking at. */
   setUp = () => {
     if (this.page !== 'editor') this.#isFromBoard = this.page === 'board';
+    this.drawn = undefined;
     this.go('editor');
   };
+
+  /** Sets up what was read from a picture. */
+  correct(placement: string) {
+    // The editor drops the castling that the pieces do not allow.
+    this.drawn = `${placement} w KQkq`;
+    this.go('editor');
+  }
 
   /** From an account or a database. Your own games are reviewed at once. */
   async openFound(id: number): Promise<boolean> {

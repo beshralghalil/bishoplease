@@ -49,6 +49,7 @@
   <button type="button" disabled={isBusy} onclick={() => add(api.importFile)}>
     Choose a PGN file
   </button>
+  <button type="button" onclick={() => desk.go('picture')}>Read a picture</button>
   <button type="button" onclick={desk.setUp}>Set up a position</button>
 </form>
 

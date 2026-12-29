@@ -584,6 +584,14 @@ export const copyText = (text: string) => invoke<void>('copy_text', { text });
 /** Returns whether it was saved. */
 export const savePicture = (name: string, bytes: Uint8Array) =>
   invoke<boolean>('save_picture', { name, bytes });
+/** The copied picture. */
+export async function pastePicture(): Promise<ImageBitmap> {
+  const bytes = await invoke<ArrayBuffer>('paste_picture');
+  const width = new DataView(bytes).getUint32(0, true);
+  return createImageBitmap(new ImageData(new Uint8ClampedArray(bytes, 4), width));
+}
+/** 64 grey squares of 32 by 32 pixels, from a1 to h8. Gives 13 chances for each. */
+export const readSquares = (squares: Uint8Array) => invoke<number[]>('read_squares', { squares });
 export const exportPgn = () => invoke<boolean>('export_pgn');
 export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');

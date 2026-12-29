@@ -23,6 +23,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
 | `crates/book` | The opening book: openings, their variations and lines, and the Wikibooks pages about them | Engines, your games, Tauri |
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
+| `crates/picture` | Models that read chess from pictures | Finding the board, engines, Tauri |
 | `crates/training` | Repertoires, puzzles, sprint scores, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
 | `crates/link` | The encrypted line between a phone and a computer: code, search, messages | What is said on it |
@@ -36,6 +37,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
 | `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
 | `src/lib/editor` | Setting up a position | Chess rules |
+| `src/lib/picture` | Finding the board in a picture, and cutting it into squares | Direct `invoke` calls |
 | `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
 | `src/lib/updates` | Looking for a new version, as often as the settings say | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
@@ -87,6 +89,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **The map** is a graph: one lane per line, one row per half-move, and long quiet stretches folded. `src/lib/map/graph.ts` decides what goes where, `view.svelte.ts` what is open, `hints.ts` adds the better moves. A line has the colour of its move's label. `grow.ts` is the Explore button: the best moves for the side at the bottom, and the replies people play. All of it is one undo step.
 
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
+
+**A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
 
 **A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.
 

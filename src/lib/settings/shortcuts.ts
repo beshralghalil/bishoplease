@@ -17,6 +17,7 @@ export const SHORTCUTS = [
   shortcut('keyNew', 'New analysis', 'Ctrl+N'),
   shortcut('keyPrepare', 'Prepare against an opponent', ''),
   shortcut('keySetUp', 'Set up a position', ''),
+  shortcut('keyRead', 'Read a position from a picture', ''),
   shortcut('keyUndo', 'Undo', 'Ctrl+Z'),
   shortcut('keyRedo', 'Redo', 'Ctrl+Shift+Z'),
   shortcut('keyBack', 'Back', 'ArrowLeft'),
