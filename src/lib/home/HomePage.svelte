@@ -12,6 +12,7 @@
   import Today from '../train/Today.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { small } from '../ui/device';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { tasks } from '../ui/tasks.svelte';
@@ -90,6 +91,11 @@
       </li>
     {/each}
   </ul>
+  {#if small.current}
+    <button type="button" class="clock" onclick={() => desk.go('clock')}>
+      <Icon name="clock" />Chess clock <span class="muted">For a real board</span>
+    </button>
+  {/if}
 
   <div class="below">
     <section class="panel latest" aria-labelledby="latest">
@@ -219,6 +225,16 @@
 
   .rank button:hover b {
     color: var(--accent);
+  }
+
+  .clock {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .clock .muted {
+    margin-left: auto;
   }
 
   .below {

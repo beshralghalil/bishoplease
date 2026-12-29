@@ -18,9 +18,16 @@
   $effect(() => (clock.state === 'running' ? keepAwake() : undefined));
   $effect(() => () => clock.pause());
 
+  /** One key for both players. The left one starts. */
+  function next() {
+    if (clock.state === 'paused') clock.resume();
+    else clock.press(clock.state === 'ready' ? 'white' : clock.side);
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (desk.dialog || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code === 'Space' && clock.state !== 'ready') {
+    if (event.code === 'Space') next();
+    else if (event.code === 'Escape') {
       if (clock.state === 'running') clock.pause();
       else clock.resume();
     } else if (LEFT.test(event.code)) clock.press('black');
@@ -35,7 +42,8 @@
 {#snippet half(side: Color, name: string)}
   {const time = $derived(clock.time[side])}
   {const isTheirs = $derived(clock.state !== 'ready' && clock.side === side)}
-  <!-- A real clock reacts when it is hit, not when the finger leaves. -->
+  <!-- A real clock reacts when it is hit, not when the finger leaves. Both players share a mouse,
+       so it may be anywhere. -->
   <button
     type="button"
     class={[
@@ -43,7 +51,8 @@
       side,
       { theirs: isTheirs, short: time < 20_000, over: isTheirs && clock.state === 'over' },
     ]}
-    onpointerdown={() => clock.press(side)}
+    onpointerdown={({ pointerType }) =>
+      pointerType === 'mouse' && clock.state === 'running' ? next() : clock.press(side)}
     onclick={({ detail }) => detail === 0 && clock.press(side)}
   >
     <span class="visually-hidden">{name}</span>
@@ -80,7 +89,10 @@
   </div>
   {@render half('white', 'Second player')}
   {#if !isPhone}
-    <p class="muted">Keys: the left and the right half of the keyboard. Space to pause.</p>
+    <p>
+      Press Space or click after each move. Esc pauses. Each player can also use their half of the
+      keyboard.
+    </p>
   {/if}
 </main>
 
