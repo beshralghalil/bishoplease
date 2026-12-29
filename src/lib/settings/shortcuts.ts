@@ -5,7 +5,7 @@ const shortcut = <const K extends string>(key: K, label: string, value: string) 
 export const SHORTCUTS = [
   shortcut('keySearch', 'Search for anything', 'Ctrl+K'),
   shortcut('keyHome', 'Home', 'Ctrl+1'),
-  shortcut('keyPlay', 'Play a bot', 'Ctrl+2'),
+  shortcut('keyPlay', 'Play', 'Ctrl+2'),
   shortcut('keyAnalyse', 'Analyse', 'Ctrl+3'),
   shortcut('keyLearn', 'Learn', 'Ctrl+4'),
   shortcut('keyTrain', 'Start the daily training', 'Ctrl+T'),

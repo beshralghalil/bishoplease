@@ -1,6 +1,6 @@
 # Roadmap
 
-Bishop, Please is a free, open-source chess app for analysing, learning and playing against bots. No online play, no account, no ads.
+Bishop, Please is a free, open-source chess app for analysing, learning and playing, against bots or a friend beside you. No online play, no account, no ads.
 
 Plans can change. Ideas and bug reports are welcome in the issues.
 
@@ -77,7 +77,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: play together
 
-- [ ] Two players on one device
+- [x] Two players on one device
 - [ ] A chess clock for a real board, on your phone or computer
 - [ ] Play with someone near you, each on their own device, without the internet
 

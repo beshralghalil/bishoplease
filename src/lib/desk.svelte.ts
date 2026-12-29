@@ -8,7 +8,7 @@ import { Course } from './learn/course.svelte';
 import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
 import { people } from './people/people.svelte';
-import { BotGame, chosenStrength, type Match } from './play/game.svelte';
+import { chosenStrength, Game, sideName, type Match, type Versus } from './play/game.svelte';
 import { Demo } from './review/demo.svelte';
 import { isBlunt, type Reviewed } from './review/judge';
 import { Replay } from './review/replay.svelte';
@@ -49,7 +49,7 @@ export type DownloadsTab = 'databases' | 'openings' | 'puzzles';
 export class Desk {
   readonly study = new Study();
   readonly analysis = new Analysis((fen, found) => this.study.recordEval(fen, found));
-  readonly game = new BotGame(this.study);
+  readonly game = new Game(this.study);
   readonly review = new Review(this.study);
   readonly replay = new Replay(this.study);
   readonly demo = new Demo();
@@ -71,7 +71,9 @@ export class Desk {
   #from: Page = 'home';
   #isFromCourse = false;
   #isFromBoard = false;
-  /** Where the next bot game starts, if not at the usual start. */
+  /** What the dialog to play shows. */
+  versus = $state<Versus['kind']>('bot');
+  /** Where the next game starts, if not at the usual start. */
   #start: string | undefined;
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
@@ -87,12 +89,17 @@ export class Desk {
     return side === 'white' || side === 'black' ? side : undefined;
   });
   readonly yourSide = $derived<Color | undefined>(
-    this.game.isOpen ? this.game.you : (this.repertoire ?? collection.yourSide(this.study.headers)),
+    this.game.isOpen && !this.game.isShared
+      ? this.game.you
+      : (this.repertoire ?? collection.yourSide(this.study.headers)),
   );
   /** The side at the bottom of the board. */
   readonly orientation = $derived.by((): Color => {
     const { isOn, color } = this.replay;
-    const bottom = isOn ? color : (this.yourSide ?? settings.values.bottom);
+    const { game } = this;
+    const isTurning = game.isShared && game.isPlaying && settings.values.friendBoard === 'turn';
+    const usual = isTurning ? game.turn : (this.yourSide ?? settings.values.bottom);
+    const bottom = isOn ? color : usual;
     return this.isFlipped === (bottom === 'white') ? 'black' : 'white';
   });
 
@@ -198,7 +205,7 @@ export class Desk {
   openMerged = (games: FoundGame[]) =>
     this.open(() => api.mergeCollected(games.map(({ id }) => id)));
 
-  /** During a bot game, this is the bot game. */
+  /** During a game, this is the game. */
   analyse() {
     if (this.game.isPlaying) this.go('board');
     else this.analyseGame();
@@ -207,7 +214,7 @@ export class Desk {
   play(fen?: string) {
     this.#start = fen;
     if (this.game.isPlaying && !fen) this.go('board');
-    else this.dialog = this.analysis.active || people.isInstalled ? 'play' : 'setup';
+    else this.dialog = 'play';
   }
 
   /** Also during a game. */
@@ -218,8 +225,10 @@ export class Desk {
 
   startGame = () =>
     this.#startMatch({
-      engine: this.opponent,
-      strength: chosenStrength(settings.values),
+      versus:
+        this.versus === 'bot'
+          ? { kind: 'bot', engine: this.opponent, strength: chosenStrength(settings.values) }
+          : { kind: 'friend' },
       fen: this.#start,
     });
 
@@ -230,8 +239,7 @@ export class Desk {
       ? ({ kind: 'person', value: values.yourRating } as const)
       : chosenStrength(values);
     return this.#startMatch({
-      engine: this.analysis.active,
-      strength,
+      versus: { kind: 'bot', engine: this.analysis.active, strength },
       you: side,
       opening: path,
     });
@@ -257,8 +265,8 @@ export class Desk {
       void notices.attempt(() => api.recordAnswer({ ...answer, retention }));
     };
     const { fen } = drill;
-    if (await this.#startMatch({ engine, strength: { kind: 'full' }, you, fen, ondrill }))
-      this.drill = drill;
+    const versus: Versus = { kind: 'bot', engine, strength: { kind: 'full' } };
+    if (await this.#startMatch({ versus, you, fen, ondrill })) this.drill = drill;
   }
 
   /** An engine never offers a draw, so the score decides. */
@@ -451,6 +459,7 @@ export class Desk {
 
   nameOf(side: Color): string {
     // The game itself gets its names with the first move.
+    if (this.game.isShared) return sideName(side);
     if (this.game.isOpen) {
       return side === this.game.you ? (collection.person?.name ?? 'You') : this.game.opponent;
     }

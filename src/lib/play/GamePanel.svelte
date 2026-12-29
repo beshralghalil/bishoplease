@@ -1,38 +1,47 @@
 <script lang="ts">
   import { settings } from '../settings/settings.svelte';
   import Icon from '../ui/Icon.svelte';
-  import type { BotGame } from './game.svelte';
+  import { sideName, type Game } from './game.svelte';
 
   interface Props {
-    game: BotGame;
+    game: Game;
     onnew: () => void;
     onanalyse: () => void;
   }
 
   let { game, onnew, onanalyse }: Props = $props();
 
-  /** One slip of the thumb must not lose a game. */
-  let isAsking = $state(false);
+  /** One slip of the thumb must not end a game. */
+  let asked = $state<'resign' | 'draw'>();
+  const title = $derived(game.isShared ? 'Two players' : `Playing ${game.opponent}`);
+  const loser = $derived(game.isShared ? `${sideName(game.turn)} resigns` : 'Really resign');
+
+  function confirm() {
+    if (asked === 'draw') void game.agreeDraw();
+    else void game.resign();
+    asked = undefined;
+  }
 </script>
 
-<section class="panel parts" aria-label="Game against {game.opponent}">
+<section class="panel parts" aria-label={title}>
   <div class="ask">
-    <h2 class={{ words: game.isPlaying }}>{game.outcome ?? `Playing ${game.opponent}`}</h2>
+    <h2 class={{ words: game.isPlaying }}>{game.outcome ?? title}</h2>
     {#if game.isPlaying}
       <p class="muted" aria-live="polite">
-        {#if game.isThinking}The bot is thinking…{:else if game.isYourTurn}Your move{:else}Go to the
-          last move to play on{/if}
+        {#if game.isThinking}The bot is thinking…{:else if !game.isYourTurn}Go to the last move to
+          play on{:else if game.isShared}{sideName(game.turn)} to move{:else}Your move{/if}
       </p>
     {/if}
   </div>
   {#if game.isPlaying}
     <div class="actions">
-      {#if isAsking}
-        <button type="button" onclick={() => (isAsking = false)}>
+      {#if asked}
+        <button type="button" onclick={() => (asked = undefined)}>
           <span class="on-phone"><Icon name="play" /></span>Play on
         </button>
-        <button type="button" class="danger" onclick={() => ((isAsking = false), game.resign())}>
-          <span class="on-phone"><Icon name="flag" /></span>Really resign
+        <button type="button" class="danger" onclick={confirm}>
+          <span class="on-phone"><Icon name={asked === 'draw' ? 'done' : 'flag'} /></span>
+          {asked === 'draw' ? 'Both agree' : loser}
         </button>
       {:else}
         {#if settings.values.takebacks}
@@ -40,7 +49,12 @@
             <span class="on-phone"><Icon name="undo" /></span>Take back
           </button>
         {/if}
-        <button type="button" onclick={() => (isAsking = true)}>
+        {#if game.isShared}
+          <button type="button" onclick={() => (asked = 'draw')}>
+            <span class="on-phone"><Icon name="done" /></span>Draw
+          </button>
+        {/if}
+        <button type="button" onclick={() => (asked = 'resign')}>
           <span class="on-phone"><Icon name="flag" /></span>Resign
         </button>
       {/if}

@@ -27,6 +27,7 @@
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
+  import { keepAwake } from './ui/awake';
   import { compact, isPhone, small } from './ui/device';
   import Icon from './ui/Icon.svelte';
   import IconButton from './ui/IconButton.svelte';
@@ -72,15 +73,20 @@
     return game.isOpen ? game.movable : study.position?.turn;
   });
 
+  /** People play without help. */
+  const hasGameBar = $derived(values.botEvalBar && game.kind === 'bot');
+  /** The device lies between the players. */
+  const isTable = $derived(game.isShared && values.friendBoard === 'table');
+
   /** An engine in the background would only empty the battery. */
   let isAway = $state(false);
   const isAnalysing = $derived.by(() => {
     if (isAway || replay.isOn || review.progress) return false;
-    return game.isPlaying ? values.botEvalBar : values.engineOn && !study.position?.ending;
+    return game.isPlaying ? hasGameBar : values.engineOn && !study.position?.ending;
   });
   /** It may not appear above the board of a phone when a game ends, or the board would move. */
   const isInGame = $derived(small.current ? game.isOpen : game.isPlaying);
-  const hasEvalBar = $derived(!replay.isOn && (isInGame ? values.botEvalBar : values.evalBar));
+  const hasEvalBar = $derived(!replay.isOn && (isInGame ? hasGameBar : values.evalBar));
   const isThreat = $derived(values.threat && !game.isPlaying && !isSimple);
   const best = $derived(analysis.thinking?.lines[0]);
   const chances = $derived(values.evalStyle === 'chances' && !isThreat ? best?.chances : undefined);
@@ -100,6 +106,8 @@
     if (isAnalysing) void analysis.look(node.fen, isThreat);
     else analysis.stop();
   });
+  // People think longer than a phone waits.
+  $effect(() => (game.isPlaying && game.kind !== 'bot' ? keepAwake() : undefined));
   $effect(() => () => {
     analysis.stop();
     demo.stop();
@@ -125,6 +133,7 @@
     {fen}
     time={game.isOpen ? game.time?.[side] : undefined}
     isActive={game.isPlaying && turnOf(fen) === side}
+    isReversed={isTable && side === top}
   />
 {/snippet}
 
@@ -157,7 +166,8 @@
             position={shown === node ? study.position : undefined}
             {orientation}
             {movable}
-            premoves={game.isPlaying && values.premoves}
+            premoves={game.isPlaying && !game.isShared && values.premoves}
+            isReversed={isTable}
             {arrows}
             {label}
             isWrong={replay.isOn && replay.state === 'wrong'}

@@ -462,6 +462,18 @@ export const DEFINITIONS = [
   },
   { key: 'takebacks', area: 'Bot games', label: 'Allow takebacks', kind: 'toggle', value: true },
   {
+    key: 'friendBoard',
+    area: 'Board',
+    label: 'Board for two players',
+    kind: 'choice',
+    value: 'turn',
+    options: [
+      option('turn', 'Turns after each move'),
+      option('table', 'Top pieces upside down'),
+      option('stay', 'Never turns'),
+    ],
+  },
+  {
     key: 'botEvalBar',
     area: 'Bot games',
     label: 'Evaluation bar during the game',

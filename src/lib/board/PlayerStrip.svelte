@@ -15,15 +15,17 @@
     time?: number;
     /** It is their move in a game that is being played. */
     isActive?: boolean;
+    /** For a player on the other side of the device. */
+    isReversed?: boolean;
   }
 
-  let { name, title, rating, side, fen, time, isActive }: Props = $props();
+  let { name, title, rating, side, fen, time, isActive, isReversed }: Props = $props();
 
   const taken = $derived(captured(fen, side));
   const enemy = $derived(side === 'white' ? 'black' : 'white');
 </script>
 
-<div class={['strip', { active: isActive }]}>
+<div class={['strip', { active: isActive, reversed: isReversed }]}>
   {#if title}<b class="title">{title}</b>{/if}
   <span class="name">{name}</span>
   {#if rating}<span class="muted numbers">({rating})</span>{/if}
@@ -50,6 +52,10 @@
     gap: 8px;
     align-items: center;
     height: 28px;
+  }
+
+  .reversed {
+    rotate: 180deg;
   }
 
   .name {

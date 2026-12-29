@@ -28,6 +28,8 @@
     label?: Label;
     /** Marks the last move in red. */
     isWrong?: boolean;
+    /** The pieces of the side at the top face a player who sits there. */
+    isReversed?: boolean;
     onmove: (uci: string) => void;
     ondraw: (shapes: Shape[]) => void;
   }
@@ -41,6 +43,7 @@
     arrows,
     label,
     isWrong = false,
+    isReversed = false,
     onmove,
     ondraw,
   }: Props = $props();
@@ -200,7 +203,7 @@
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && promotion && choose()} />
 
-<div class={['frame', { wrong: isWrong }]}>
+<div class={['frame', { wrong: isWrong, reversed: isReversed }]}>
   <div class="board" {@attach chessground}></div>
   {#if isWrong && node.uci}
     <div
@@ -301,6 +304,10 @@
     top: auto;
     bottom: 0;
     flex-direction: column-reverse;
+  }
+
+  .reversed .promotion.bottom button {
+    rotate: 180deg;
   }
 
   .promotion button {
