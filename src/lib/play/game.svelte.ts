@@ -193,8 +193,7 @@ export class Game {
     if (wish.kind !== 'move') {
       this.offer = undefined;
     } else if (this.turn === guest && wish.at === this.#moves().length) {
-      // You may be looking at an earlier move.
-      await this.#study.select(this.#tip, false);
+      await this.#catchUp();
       if (await this.#move({ kind: 'play', node: this.#tip, moves: [wish.uci] })) return;
     }
     this.#tell();
@@ -207,7 +206,7 @@ export class Game {
   async follow(state: State) {
     const moves = state.moves.slice(this.#moves().length);
     if (moves.length) {
-      await this.#study.select(this.#tip, false);
+      await this.#catchUp();
       const move: Edit = { kind: 'play', node: this.#tip, moves };
       await this.#study.edit([...(this.#tip === 0 ? this.#headers() : []), move]);
     } else if (this.#isSent) this.#study.refresh();
@@ -230,6 +229,14 @@ export class Game {
     this.#clock.start(this.turn, performance.now());
     this.#timer = setInterval(() => this.#tick(), TICK);
     this.#tick();
+  }
+
+  /**
+   * You may be looking at an earlier move. If not, the board stays as it is, because it already
+   * shows a move that the host has not confirmed.
+   */
+  async #catchUp() {
+    if (!this.#isAtTip) await this.#study.select(this.#tip, false);
   }
 
   readonly #moves = () => lineThrough(this.#study.nodes, 0).map(({ uci }) => uci);
@@ -355,8 +362,7 @@ export class Game {
     if (turn !== this.#turn) return;
     this.isThinking = false;
     if (uci) {
-      // You may be looking at an earlier move.
-      await this.#study.select(this.#tip, false);
+      await this.#catchUp();
       await this.#move({ kind: 'play', node: this.#tip, moves: [uci] });
     } else {
       await this.#finish('draw', t('The bot could not move'));
