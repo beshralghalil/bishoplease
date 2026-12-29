@@ -19,7 +19,7 @@ pub enum Error {
     #[error(transparent)]
     Link(#[from] link::Error),
     #[error(
-        "The other device did not answer. It has to wait for a player now, in the same network. Its firewall may be in the way: then invite from this device instead, or open TCP port {} there.",
+        "The other device did not answer. It has to wait for a player now, in the same network. Its firewall may be in the way: then create the game on this device instead, or open TCP port {} there.",
         link::GAME_PORT
     )]
     NoGame,
