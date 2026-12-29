@@ -17,10 +17,13 @@
 
   function choose(event: Event & { currentTarget: HTMLInputElement }) {
     const [file] = event.currentTarget.files ?? [];
-    if (file) void notices.attempt(async () => onpicture(await fromFile(file)));
+    if (file) void notices.attempt(async () => onpicture(await read(file)));
     // The same file can be chosen again.
     event.currentTarget.value = '';
   }
+
+  /** The camera leaves its photo in the folder of the app, where nothing else deletes it. */
+  const read = (file: File) => fromFile(file).finally(() => window.PhoneScreen?.deletePhotos());
 
   const paste = () => notices.attempt(async () => onpicture(await api.pastePicture()));
 </script>

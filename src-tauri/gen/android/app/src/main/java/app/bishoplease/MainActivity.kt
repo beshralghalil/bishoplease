@@ -2,6 +2,7 @@ package app.bishoplease
 
 import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.Environment.DIRECTORY_PICTURES
 import android.view.View
 import android.view.WindowManager.LayoutParams
 import android.webkit.JavascriptInterface
@@ -49,6 +50,12 @@ class MainActivity : TauriActivity() {
     fun keepOn(isOn: Boolean) = runOnUiThread {
       if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
       else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Those the web view took for the app, not those of the person. */
+    @JavascriptInterface
+    fun deletePhotos() {
+      getExternalFilesDir(DIRECTORY_PICTURES)?.listFiles()?.forEach { it.delete() }
     }
   }
 }
