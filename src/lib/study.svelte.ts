@@ -93,6 +93,12 @@ export class Study {
 
   play = (...moves: string[]) => this.edit([{ kind: 'play', node: this.#goesOnFrom(), moves }]);
 
+  /** Adds a line, and stays where you are. */
+  add = async (moves: string[]) => {
+    const worked = await this.edit([{ kind: 'play', node: this.#goesOnFrom(), moves }], false);
+    if (worked) notices.tell('Added the line.', { label: 'Undo', run: () => void this.undo() });
+  };
+
   type = (text: string) => this.edit([{ kind: 'type', node: this.#goesOnFrom(), text }]);
 
   async delete(id: number) {
