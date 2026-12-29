@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/beshralghalil/bishoplease/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* a simpler way to play nearby: pick a game from the list, or create one ([3d61891](https://github.com/beshralghalil/bishoplease/commit/3d61891113ef339d42d795ff2463304f09bf5f7f))
+* phones find your computer through most firewalls ([006e5ee](https://github.com/beshralghalil/bishoplease/commit/006e5ee05738a6a470fb7d69b988fdb2c094d8e9))
+* read a picture right from the downloads for it ([be1a222](https://github.com/beshralghalil/bishoplease/commit/be1a2227ec54b1a5324030a72354fcb9bf906b6a))
+* see who waits for a player nearby and join with one tap, also through most firewalls ([41078dd](https://github.com/beshralghalil/bishoplease/commit/41078ddfee76d3981d345f2cf74db822a3edfb2d))
+* take a photo of a board, and read pictures right from the board editor ([64e0eef](https://github.com/beshralghalil/bishoplease/commit/64e0eef69dd57c987e3be10102ce121c270b5e85))
+
+
+### Bug Fixes
+
+* a move no longer jumps back and forth on the device that joined a nearby game ([1aadedb](https://github.com/beshralghalil/bishoplease/commit/1aadedb3e9dd5dc6ade7348908caf02f388efea5))
+* a photo taken for reading a board is deleted from the phone afterwards ([3b9beaf](https://github.com/beshralghalil/bishoplease/commit/3b9beafd13c47a87eaf4ce0c78dee4a72c707104))
+
 ## [1.0.0](https://github.com/beshralghalil/bishoplease/compare/v0.2.0...v1.0.0) (2026-12-29)
 
 
