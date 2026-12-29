@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.0.0](https://github.com/beshralghalil/bishoplease/compare/v0.2.0...v1.0.0) (2026-12-29)
+
+
+### Features
+
+* a chess clock for a real board ([55c6c48](https://github.com/beshralghalil/bishoplease/commit/55c6c487e211b2e381a38009451ea13e467919f2))
+* Arabic with the words chess players know ([0079f03](https://github.com/beshralghalil/bishoplease/commit/0079f03f1ff25d1d1d8cde430da3cfdf6a9510a6))
+* change settings right at the board, and choose which move labels to see ([5089d77](https://github.com/beshralghalil/bishoplease/commit/5089d77b73d6f0a37c1a03696e3e10c76c1e3c50))
+* clearer arrows and marked squares on the board ([#5](https://github.com/beshralghalil/bishoplease/issues/5)) ([2e7a9af](https://github.com/beshralghalil/bishoplease/commit/2e7a9afbdf0f00fa444b065d12196fa43639b391))
+* connect a phone with a QR code, and only while you want it ([80e88b8](https://github.com/beshralghalil/bishoplease/commit/80e88b8f95c876636adc8d8cc3e36422ea58705b))
+* drag along the graph of a review to go through the game ([ca2e26e](https://github.com/beshralghalil/bishoplease/commit/ca2e26e666965bd6529e6054ca3ae7c1bad23910))
+* find the chess clock in the menu, and use it with the space bar ([4dd59ce](https://github.com/beshralghalil/bishoplease/commit/4dd59ce4961b3ab285a7e8e943969c2932e173ee))
+* look through the engine's lines with the mouse ([03ee38b](https://github.com/beshralghalil/bishoplease/commit/03ee38b02609e4c8b7cb97fa397b7e6368900531))
+* new ways to play, read and find games ([2225d74](https://github.com/beshralghalil/bishoplease/commit/2225d7437061591ca838d5948ef255270d0fb669))
+* play against a friend on one device ([fd27eb3](https://github.com/beshralghalil/bishoplease/commit/fd27eb36cff9774fbeb278ddf68317ad0ba7cfdd))
+* play with someone near you, each on their own device ([278f574](https://github.com/beshralghalil/bishoplease/commit/278f574118a433df12e8c5875ef8d9ac6072396b))
+* read a position from a photo of a real board ([8848466](https://github.com/beshralghalil/bishoplease/commit/8848466c60693db9d80147e21c4da2d88e9bae08))
+* read a position from a screenshot ([3249561](https://github.com/beshralghalil/bishoplease/commit/32495619201687f409b9383a3b4351288ff595cb))
+* scroll on the board to go through the moves ([4a2220a](https://github.com/beshralghalil/bishoplease/commit/4a2220a9c3b58a8d327f58f10e4c2698cf354a68))
+* search games by pieces or by material ([385bf08](https://github.com/beshralghalil/bishoplease/commit/385bf08c94dc5bba2c76bc6ee4e570813fde02dd))
+* support for more languages, starting with Arabic ([e4f4ec0](https://github.com/beshralghalil/bishoplease/commit/e4f4ec07181eb4659e9f665d1a0461172a347fbf))
+* turn a photo of a scoresheet into a game ([1185687](https://github.com/beshralghalil/bishoplease/commit/1185687544fadbe29e35661d9eb21f7107841105))
+
+
+### Bug Fixes
+
+* keep the sync code private, and kept evaluations in the cache folder ([ad77128](https://github.com/beshralghalil/bishoplease/commit/ad771287945c7dca19001a83a3655b937d288081))
+* keep the sync code private, and kept evaluations in the cache folder ([a17327b](https://github.com/beshralghalil/bishoplease/commit/a17327b203e9bfaa10d62feadba9d7df74ffd038))
+* open links to tournament games, studies and broadcasts ([4e13f89](https://github.com/beshralghalil/bishoplease/commit/4e13f890f6beda3bb8514e467bc11521fbbb5ce0))
+* the engine no longer crashes when a game ends in stalemate or checkmate ([#3](https://github.com/beshralghalil/bishoplease/issues/3)) ([9275cd2](https://github.com/beshralghalil/bishoplease/commit/9275cd2207b210ef0c96050c144891d07499722f))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([e9e8956](https://github.com/beshralghalil/bishoplease/commit/e9e89567eaa112dd562f60e454b738056941927e))
+
 ## [0.2.0](https://github.com/beshralghalil/bishoplease/compare/v0.1.0...v0.2.0) (2026-12-28)
 
 
