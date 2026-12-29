@@ -1,4 +1,5 @@
 <script lang="ts" generics="Id extends string">
+  import { isRightToLeft } from '../language/language.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
@@ -38,7 +39,8 @@
   function change(event: KeyboardEvent) {
     onkey?.(event, value);
     if (event.defaultPrevented) return;
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const right = isRightToLeft() ? -1 : 1;
+    const step = { ArrowLeft: -right, ArrowRight: right }[event.key];
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();

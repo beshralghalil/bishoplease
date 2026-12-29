@@ -1,0 +1,6 @@
+# Its own model runner is not needed: ours is in crates/picture.
+packageExtensions:
+  '@scoriiu/fenshot':
+    peerDependenciesMeta:
+      onnxruntime-web:
+        optional: true

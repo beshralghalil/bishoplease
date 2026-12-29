@@ -1,3 +1,4 @@
+import { isolate, t } from '../language/language.svelte';
 const shortcut = <const K extends string>(key: K, label: string, value: string) =>
   ({ key, area: 'Shortcuts', label, kind: 'shortcut', value }) as const;
 
@@ -5,8 +6,9 @@ const shortcut = <const K extends string>(key: K, label: string, value: string) 
 export const SHORTCUTS = [
   shortcut('keySearch', 'Search for anything', 'Ctrl+K'),
   shortcut('keyHome', 'Home', 'Ctrl+1'),
-  shortcut('keyPlay', 'Play a bot', 'Ctrl+2'),
+  shortcut('keyPlay', 'Play', 'Ctrl+2'),
   shortcut('keyAnalyse', 'Analyse', 'Ctrl+3'),
+  shortcut('keyClock', 'Chess clock', ''),
   shortcut('keyLearn', 'Learn', 'Ctrl+4'),
   shortcut('keyTrain', 'Start the daily training', 'Ctrl+T'),
   shortcut('keyGames', 'Games', 'Ctrl+O'),
@@ -17,6 +19,7 @@ export const SHORTCUTS = [
   shortcut('keyNew', 'New analysis', 'Ctrl+N'),
   shortcut('keyPrepare', 'Prepare against an opponent', ''),
   shortcut('keySetUp', 'Set up a position', ''),
+  shortcut('keyRead', 'Read a position from a picture', ''),
   shortcut('keyUndo', 'Undo', 'Ctrl+Z'),
   shortcut('keyRedo', 'Redo', 'Ctrl+Shift+Z'),
   shortcut('keyBack', 'Back', 'ArrowLeft'),
@@ -63,8 +66,16 @@ export function readKey({ key, ctrlKey, metaKey, altKey, shiftKey }: Press): str
     .join('+');
 }
 
+const ARROWS: Record<string, string> = {
+  Left: 'Left arrow',
+  Right: 'Right arrow',
+  Up: 'Up arrow',
+  Down: 'Down arrow',
+};
+
 /** `ArrowLeft` becomes `Left arrow`. */
-export const showKey = (keys: string) => keys.replace(/Arrow(\w+)/, '$1 arrow');
+export const showKey = (keys: string) =>
+  keys && isolate(keys.replace(/Arrow(\w+)/, (all, way: string) => t(ARROWS[way] ?? all)));
 
 /** Keys that text boxes need for themselves. */
 export const isEditingKey = (keys: string) =>

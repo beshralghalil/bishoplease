@@ -7,11 +7,13 @@
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
   import { outcomeOf } from '../games/found';
+  import { t } from '../language/language.svelte';
   import { lineThrough } from '../map/lines';
   import { settings } from '../settings/settings.svelte';
   import Today from '../train/Today.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { small } from '../ui/device';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { tasks } from '../ui/tasks.svelte';
@@ -23,21 +25,31 @@
   const FORM = 12;
 
   const LEARN = [
-    { piece: 'wN', title: 'Play a bot', go: () => desk.play() },
-    { piece: 'bQ', title: 'Puzzles', go: () => desk.learn('puzzles') },
-    { piece: 'wB', title: 'Openings', go: () => desk.learn('openings') },
-    { piece: 'bR', title: 'Mistakes', go: () => desk.learn('mistakes') },
+    { piece: 'wN', title: t('Play'), go: () => desk.play() },
+    { piece: 'bQ', title: t('Puzzles'), go: () => desk.learn('puzzles') },
+    { piece: 'wB', title: t('Openings'), go: () => desk.learn('openings') },
+    { piece: 'bR', title: t('Mistakes'), go: () => desk.learn('mistakes') },
   ];
   const ACTIONS = [
-    { piece: 'wN', title: 'Play', about: 'A bot at your level', go: () => desk.play() },
-    { piece: 'bQ', title: 'Analyse', about: 'Try ideas with an engine', go: () => desk.openNew() },
+    { piece: 'wN', title: t('Play'), about: t('A bot, or a friend'), go: () => desk.play() },
+    {
+      piece: 'bQ',
+      title: t('Analyse'),
+      about: t('Try ideas with an engine'),
+      go: () => desk.openNew(),
+    },
     {
       piece: 'wB',
-      title: 'Learn',
-      about: 'Openings, puzzles, mistakes',
+      title: t('Learn'),
+      about: t('Openings, puzzles, mistakes'),
       go: () => desk.go('learn'),
     },
-    { piece: 'bR', title: 'Games', about: 'Open, search and sort', go: () => desk.go('games') },
+    {
+      piece: 'bR',
+      title: t('Games'),
+      about: t('Open, search and sort'),
+      go: () => desk.go('games'),
+    },
   ];
 
   /** The menu of a phone already has the pages. */
@@ -61,18 +73,18 @@
 </script>
 
 {#snippet review({ id }: FoundGame)}
-  <button type="button" onclick={() => desk.openFound(id)}>Review</button>
+  <button type="button" onclick={() => desk.openFound(id)}>{t('Review')}</button>
 {/snippet}
 
 <main class="page home">
   <div class="top">
-    <h1>{game.isPlaying ? 'Your game is waiting' : 'Your move'}</h1>
+    <h1>{game.isPlaying ? t('Your game is waiting') : t('Your move')}</h1>
     {#if small.current}
-      <IconButton icon="search" label="Search" onclick={() => (desk.dialog = 'search')} />
-      <IconButton icon="person" label="Accounts" onclick={() => desk.go('accounts')} />
-      <IconButton icon="engine" label="Engines" onclick={() => desk.go('engines')} />
-      <IconButton icon="download" label="Downloads" onclick={() => desk.go('downloads')} />
-      <IconButton icon="settings" label="Settings" onclick={() => desk.openSettings()} />
+      <IconButton icon="search" label={t('Search')} onclick={() => (desk.dialog = 'search')} />
+      <IconButton icon="person" label={t('Accounts')} onclick={() => desk.go('accounts')} />
+      <IconButton icon="engine" label={t('Engines')} onclick={() => desk.go('engines')} />
+      <IconButton icon="download" label={t('Downloads')} onclick={() => desk.go('downloads')} />
+      <IconButton icon="settings" label={t('Settings')} onclick={() => desk.openSettings()} />
     {/if}
   </div>
   {#if small.current && tasks.downloads[0]}<TaskBar task={tasks.downloads[0]} isTitled />{/if}
@@ -90,17 +102,25 @@
       </li>
     {/each}
   </ul>
+  {#if small.current}
+    <button type="button" class="clock" onclick={() => desk.go('clock')}>
+      <Icon name="clock" />{t('Chess clock')} <span class="muted">{t('For a real board')}</span>
+    </button>
+  {/if}
 
   <div class="below">
     <section class="panel latest" aria-labelledby="latest">
       <header>
-        <h2 id="latest">Your latest games</h2>
+        <h2 id="latest">{t('Your latest games')}</h2>
         {#if form.length}
-          <ol class="form" aria-label="Your last {form.length} results, the newest last">
+          <ol
+            class="form"
+            aria-label={t('Your last {n} results, the newest last', { n: form.length })}
+          >
             {#each form as { id, outcome } (id)}
-              <li class={outcome.toLowerCase()} title={outcome}>
-                <span aria-hidden="true">{outcome.charAt(0)}</span>
-                <span class="visually-hidden">{outcome}</span>
+              <li class={outcome.toLowerCase()} title={t(outcome)}>
+                <span aria-hidden="true">{t(outcome).charAt(0)}</span>
+                <span class="visually-hidden">{t(outcome)}</span>
               </li>
             {/each}
           </ol>
@@ -115,10 +135,10 @@
             actions={small.current ? undefined : review}
           />
           <button type="button" class="link" onclick={() => desk.findGames({ scope: 'accounts' })}>
-            All your games
+            {t('All your games')}
           </button>
         {:else if !collection.syncing}
-          <p class="muted">No games yet.</p>
+          <p class="muted">{t('No games yet.')}</p>
         {/if}
       {:else if collection.isLoaded}
         <NoAccount />
@@ -128,11 +148,11 @@
     <div class="side">
       <div class="panel"><Today /></div>
       {#if hasLast && last}
-        <section class="panel resume" aria-label="Last game">
+        <section class="panel resume" aria-label={t('Last game')}>
           <button type="button" class="last" onclick={() => desk.go('board')}>
             <MiniBoard fen={last.fen} orientation={desk.yourSide ?? settings.values.bottom} />
             <span>
-              <b>Go on where you stopped</b>
+              <b>{t('Go on where you stopped')}</b>
               <span class="muted">
                 {study.name?.split('/').at(-1) ??
                   `${desk.nameOf('white')} – ${desk.nameOf('black')}`}
@@ -171,7 +191,7 @@
     gap: 2px;
     width: 100%;
     padding: 0 0 8px;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
   }
@@ -185,11 +205,13 @@
   }
 
   li:first-child .square {
-    border-radius: 8px 0 0 8px;
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
   }
 
   li:last-child .square {
-    border-radius: 0 8px 8px 0;
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
   }
 
   .dark {
@@ -219,6 +241,16 @@
 
   .rank button:hover b {
     color: var(--accent);
+  }
+
+  .clock {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .clock .muted {
+    margin-inline-start: auto;
   }
 
   .below {
@@ -288,7 +320,7 @@
     align-items: center;
     width: 100%;
     padding: 0;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
   }

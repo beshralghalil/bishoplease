@@ -2,6 +2,7 @@
   import * as api from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import Icon from '../ui/Icon.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { DRILLS, sideOf } from './drills';
@@ -12,17 +13,17 @@
 
 {#each DRILLS as { group, drills } (group)}
   <section>
-    <h2>{group}</h2>
+    <h2>{t(group)}</h2>
     <ul>
       {#each drills as drill (drill.id)}
         {const isDone = $derived(solved.answer?.includes(drill.id))}
         <li>
           <button type="button" onclick={() => desk.startDrill(drill)}>
             <MiniBoard fen={drill.fen} orientation={sideOf(drill)} />
-            <b>{drill.name}</b>
+            <b>{t(drill.name)}</b>
             <small class="muted">
-              {drill.goal === 'win' ? 'Win' : 'Hold the draw'}{#if isDone}<span class="done">
-                  <Icon name="done" />Solved
+              {drill.goal === 'win' ? t('Win') : t('Hold the draw')}{#if isDone}<span class="done">
+                  <Icon name="done" />{t('Solved')}
                 </span>{/if}
             </small>
           </button>
@@ -44,7 +45,7 @@
     gap: 2px;
     width: 100%;
     padding: 0;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
   }

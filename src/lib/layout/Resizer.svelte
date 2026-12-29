@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   /** The border between two panels. `share`: how much of both the first one has. */
   interface Props {
     /** Panels next to each other, not above each other. */
@@ -35,7 +36,7 @@
 <div
   class={{ beside: isBeside }}
   role="separator"
-  aria-label="Resize"
+  aria-label={t('Resize')}
   aria-orientation={isBeside ? 'vertical' : 'horizontal'}
   aria-valuenow={Math.round(share * 100)}
   tabindex="0"

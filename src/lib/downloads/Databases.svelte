@@ -4,6 +4,7 @@
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
   import { showDay } from '../games/found';
+  import { locale, t } from '../language/language.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { notices } from '../ui/notices.svelte';
   import { tasks } from '../ui/tasks.svelte';
@@ -13,24 +14,27 @@
   const COLLECTIONS = [
     {
       id: 'broadcasts',
-      title: 'Tournaments',
-      about:
+      title: t('Tournaments'),
+      about: t(
         'Games of masters from tournaments all over the world, collected by Lichess (CC BY-SA 4.0). About 25 MB and 100 MB on your disk for each month.',
+      ),
     },
     {
       id: 'twic',
-      title: 'The Week in Chess',
-      about:
+      title: t('The Week in Chess'),
+      about: t(
         'Tournament games of each week with ratings and titles, collected by Mark Crowther. Free for personal use. About 3 MB and 40 MB on your disk for each week.',
+      ),
     },
     {
       id: 'elite',
-      title: 'Lichess Elite',
-      about:
+      title: t('Lichess Elite'),
+      about: t(
         'Online games between players rated 2300 and higher, without bullet, picked by Nikonoel (CC0). About 100 MB for each month, and 800 MB on your disk.',
+      ),
     },
   ] as const;
-  const MONTH = new Intl.DateTimeFormat(undefined, { month: 'long' });
+  const MONTH = new Intl.DateTimeFormat(locale(), { month: 'long' });
   const found = new Lookup(() => true, api.databaseOffers);
 
   let removing = $state<number>();
@@ -59,53 +63,53 @@
 </script>
 
 <section>
-  <h2>Installed</h2>
+  <h2>{t('Installed')}</h2>
   <ul>
     {#each collection.databases as { id, name, games } (id)}
-      <Row title={name} about="{games.toLocaleString()} games">
+      <Row title={name} about={t('{n} games', { n: games })}>
         <button type="button" onclick={() => desk.findGames({ scope: 'databases', source: id })}>
-          Search <span class="visually-hidden">{name}</span>
+          {t('Search')} <span class="visually-hidden">{name}</span>
         </button>
         {#if removing === id}
           <button type="button" class="danger" onclick={() => collection.remove(id)}>
-            Remove {games.toLocaleString()} games
+            {t('Remove {n} games', { n: games })}
           </button>
         {:else}
           <button type="button" onclick={() => (removing = id)}>
-            Remove <span class="visually-hidden">{name}</span>
+            {t('Remove')} <span class="visually-hidden">{name}</span>
           </button>
         {/if}
       </Row>
     {:else}
       <li class="muted">
-        No database yet. They power the openings and the search, and work offline.
+        {t('No database yet. They power the openings and the search, and work offline.')}
       </li>
     {/each}
   </ul>
   <div class="row">
     <button type="button" disabled={isBusy} onclick={() => collection.importFile()}>
-      Add your own PGN file
+      {t('Add your own PGN file')}
     </button>
     {#if collection.databases.length}
       <button type="button" disabled={isBusy || isCleaning} onclick={clean}>
         {#if isCleaning}
-          Looking through the games…
+          {t('Looking through the games…')}
         {:else if duplicates}
-          Remove {duplicates.toLocaleString()} duplicates
+          {t('Remove {n} duplicates', { n: duplicates })}
         {:else}
-          Find duplicates
+          {t('Find duplicates')}
         {/if}
       </button>
-      {#if duplicates === 0}<span class="muted" role="status">No duplicates.</span>{/if}
+      {#if duplicates === 0}<span class="muted" role="status">{t('No duplicates.')}</span>{/if}
     {/if}
   </div>
-  <p class="muted">Any PGN file works. A million games need about 3 GB.</p>
+  <p class="muted">{t('Any PGN file works. A million games need about 3 GB.')}</p>
 </section>
 
 {#if found.problem}
   <p role="alert">{found.problem}</p>
 {:else if !found.answer}
-  <p class="muted">Looking for databases…</p>
+  <p class="muted">{t('Looking for databases…')}</p>
 {:else}
   {#each COLLECTIONS as { id, title, about } (id)}
     <section>
@@ -115,7 +119,9 @@
         <details open={index === 0}>
           <summary>
             <b>{year}</b>
-            <span class="muted">{offers.length} {id === 'twic' ? 'weeks' : 'months'}</span>
+            <span class="muted">
+              {t(id === 'twic' ? '{n} weeks' : '{n} months', { n: offers.length })}
+            </span>
           </summary>
           <ul class="months">
             {#each offers as offer (offer.id)}
@@ -123,27 +129,30 @@
               <li>
                 <span>{name}</span>
                 <small class="muted numbers">
-                  {offer.games ? `${offer.games.toLocaleString()} games` : ''}
+                  {offer.games ? t('{n} games', { n: offer.games }) : ''}
                 </small>
                 {#if collection.adding?.title === offer.title}
                   <button
                     type="button"
-                    aria-label="Cancel: {offer.title}"
+                    aria-label={t('Cancel: {title}', { title: offer.title })}
                     disabled={collection.adding.isStopping}
                     onclick={() => tasks.stop('database')}
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 {:else if isInstalled(offer)}
-                  <b class="on">Added</b>
+                  <b class="on">{t('Added')}</b>
                 {:else}
                   <button
                     type="button"
-                    aria-label="Add {title}, {name}{id === 'twic' ? '' : ` ${year}`}"
+                    aria-label={t('Add {title}, {name}', {
+                      title,
+                      name: id === 'twic' ? name : `${name} ${year}`,
+                    })}
                     disabled={isBusy}
                     onclick={() => collection.install(offer.id, offer.title)}
                   >
-                    Add
+                    {t('Add')}
                   </button>
                 {/if}
               </li>
@@ -151,7 +160,7 @@
           </ul>
         </details>
       {:else}
-        <p class="muted">Not available right now.</p>
+        <p class="muted">{t('Not available right now.')}</p>
       {/each}
     </section>
   {/each}

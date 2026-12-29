@@ -19,6 +19,8 @@ use crate::{Code, Error, Line};
 
 /// The usual one. Phones always ask here for computers, whatever port those use.
 pub const PORT: u16 = 17877;
+/// For a game, so a computer can wait for a player and for phones.
+pub const GAME_PORT: u16 = 17878;
 const QUESTION: &[u8] = b"bishoplease?";
 /// The port follows, in two bytes.
 const ANSWER: &[u8] = b"bishoplease!";
@@ -29,10 +31,11 @@ const SEARCH: Duration = Duration::from_secs(1);
 const PAUSE: Duration = Duration::from_millis(200);
 /// Lines at once. An engine keeps one open.
 const LINES: usize = 32;
-/// How Linux names the networks inside a computer. No phone is in them.
-const INSIDE: [&str; 4] = ["docker", "br-", "veth", "virbr"];
+/// How Linux names the networks inside a computer, and Android the mobile ones. Nobody nearby is in
+/// them.
+const INSIDE: [&str; 7] = ["docker", "br-", "veth", "virbr", "rmnet", "ccmni", "v4-rmnet"];
 
-/// The computer that a phone belongs to.
+/// Where to connect: the computer that a phone belongs to, or the other player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Computer {
     pub code: Code,
@@ -42,9 +45,18 @@ pub struct Computer {
 
 impl Computer {
     pub fn connect(&self) -> Result<Line, Error> {
+        self.connect_to(PORT)
+    }
+
+    pub fn connect_to_game(&self) -> Result<Line, Error> {
+        self.connect_to(GAME_PORT)
+    }
+
+    fn connect_to(&self, usual: u16) -> Result<Line, Error> {
         let known = Some(self.address.trim()).filter(|address| !address.is_empty());
         let mut problem = Error::NoAnswer;
-        for address in known.and_then(read_address).into_iter().chain(Search::default()) {
+        let known = known.and_then(|address| read_address(address, usual));
+        for address in known.into_iter().chain(Search::new(usual)) {
             let Ok(stream) = TcpStream::connect_timeout(&address, CONNECT) else { continue };
             match Line::open(stream, &self.code, true) {
                 Ok(line) => return Ok(line),
@@ -55,24 +67,31 @@ impl Computer {
     }
 }
 
-fn read_address(text: &str) -> Option<SocketAddr> {
+fn read_address(text: &str, usual: u16) -> Option<SocketAddr> {
     let with_port = text.to_socket_addrs().ok().and_then(|mut found| found.next());
-    with_port.or_else(|| (text, PORT).to_socket_addrs().ok()?.next())
+    with_port.or_else(|| (text, usual).to_socket_addrs().ok()?.next())
 }
 
 /// Asks the whole network, but only once somebody wants to know.
-#[derive(Default)]
 struct Search {
+    port: u16,
     asked: Option<(UdpSocket, Instant)>,
     found: HashSet<SocketAddr>,
 }
 
 impl Search {
+    fn new(port: u16) -> Self {
+        Self { port, asked: None, found: HashSet::new() }
+    }
+
     fn next_answer(&mut self) -> io::Result<SocketAddr> {
         if self.asked.is_none() {
             let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
             socket.set_broadcast(true)?;
-            socket.send_to(QUESTION, (Ipv4Addr::BROADCAST, PORT))?;
+            // The general one leaves only through the usual way out, which may be a VPN.
+            for everyone in broadcasts().chain([Ipv4Addr::BROADCAST]) {
+                let _ = socket.send_to(QUESTION, (everyone, self.port));
+            }
             self.asked = Some((socket, Instant::now() + SEARCH));
         }
         let Some((socket, end)) = &self.asked else { return Err(io::ErrorKind::NotFound.into()) };
@@ -84,7 +103,7 @@ impl Search {
             let (length, from) = socket.recv_from(&mut answer)?;
             let Some(port) = answer[..length].strip_prefix(ANSWER) else { continue };
             // Before version 0.3, computers did not say it and had only this one.
-            let port = port.try_into().map_or(PORT, u16::from_be_bytes);
+            let port = port.try_into().map_or(self.port, u16::from_be_bytes);
             let address = SocketAddr::new(from.ip(), port);
             if self.found.insert(address) {
                 return Ok(address);
@@ -114,11 +133,29 @@ impl Listener {
         port: u16,
         on_line: impl Fn(Line) + Send + Sync + 'static,
     ) -> Result<Self, Error> {
+        Self::start_on(code, port, PORT, on_line)
+    }
+
+    /// Waits for another player.
+    pub fn for_game(
+        code: Code,
+        on_line: impl Fn(Line) + Send + Sync + 'static,
+    ) -> Result<Self, Error> {
+        Self::start_on(code, GAME_PORT, GAME_PORT, on_line)
+    }
+
+    /// `usual` is where others ask who is there.
+    fn start_on(
+        code: Code,
+        port: u16,
+        usual: u16,
+        on_line: impl Fn(Line) + Send + Sync + 'static,
+    ) -> Result<Self, Error> {
         let listener =
             TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).map_err(|_| Error::Port(port))?;
         listener.set_nonblocking(true)?;
         // Without it, a phone still connects with the address.
-        let questions = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, PORT)).ok();
+        let questions = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, usual)).ok();
         if let Some(questions) = &questions {
             questions.set_nonblocking(true)?;
         }
@@ -174,6 +211,15 @@ impl Drop for Listener {
     }
 }
 
+/// Reaches everybody in each network of this device.
+fn broadcasts() -> impl Iterator<Item = Ipv4Addr> {
+    let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
+    networks.filter_map(|network| match network.addr {
+        IfAddr::V4(at) => at.broadcast,
+        IfAddr::V6(_) => None,
+    })
+}
+
 /// Where phones find this computer: cable, Wi-Fi, VPN. The likely one is first.
 pub fn own_addresses() -> Vec<Ipv4Addr> {
     let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
@@ -216,7 +262,7 @@ mod tests {
     fn echo(mut line: Line) {
         let message: String = line.receive().unwrap();
         line.send(&message).unwrap();
-        let (input, mut output) = line.split().unwrap();
+        let (input, mut output) = line.split(None).unwrap();
         for text in input.lines().map_while(Result::ok) {
             writeln!(output, "{text}").unwrap();
         }
@@ -235,7 +281,7 @@ mod tests {
         let message = "Bishop, please\n".repeat(20_000);
         line.send(&message).unwrap();
         assert_eq!(line.receive::<String>().unwrap(), message);
-        let (mut input, mut output) = line.split().unwrap();
+        let (mut input, mut output) = line.split(None).unwrap();
         for word in ["uci", "isready"] {
             writeln!(output, "{word}").unwrap();
             let mut answer = String::new();
@@ -244,6 +290,16 @@ mod tests {
         }
         drop(output);
         assert_eq!(input.read_line(&mut String::new()).unwrap(), 0);
+    }
+
+    #[test]
+    #[ignore = "needs a network, and nobody else who waits for a player"]
+    fn finds_a_game_without_an_address() {
+        let code = Code::short().unwrap();
+        let _listener = Listener::for_game(code.clone(), echo).unwrap();
+        let mut line = Computer { code, address: String::new() }.connect_to_game().unwrap();
+        line.send(&"Bishop").unwrap();
+        assert_eq!(line.receive::<String>().unwrap(), "Bishop");
     }
 
     #[test]

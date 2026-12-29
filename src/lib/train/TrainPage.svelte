@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { showList, t } from '../language/language.svelte';
+  import Words from '../ui/Words.svelte';
+  import Say from '../language/Say.svelte';
   import type { Step } from '../api';
   import Board from '../board/Board.svelte';
   import PieceIcon from '../board/PieceIcon.svelte';
@@ -21,7 +24,7 @@
 
   const san = (text = '') => showSan(text, values.notation === 'symbols');
   const side = $derived(exercise?.side ?? 'white');
-  const sideName = $derived(side === 'white' ? 'White' : 'Black');
+
   const orientation = $derived(
     desk.isFlipped === (side === 'white') ? ('black' as const) : ('white' as const),
   );
@@ -45,7 +48,9 @@
     <h1>{trainer.title}</h1>
     {#if exercise && !sprint}
       <span class="muted numbers">
-        {trainer.at + 1}{trainer.total ? ` of ${trainer.total}` : ''}
+        {trainer.total
+          ? t('{at} of {total}', { at: trainer.at + 1, total: trainer.total })
+          : trainer.at + 1}
       </span>
       {#if trainer.total}
         <progress class="on-phone" max={trainer.total} value={trainer.at} aria-hidden="true"
@@ -58,7 +63,7 @@
       onclick={() => (sprint && !sprint.isOver ? sprint.finish() : desk.leave())}
     >
       <span class="on-phone"><Icon name="close" /></span>
-      <span class="words">{state === 'done' ? 'Back' : 'Stop'}</span>
+      <span class="words">{state === 'done' ? t('Back') : t('Stop')}</span>
     </button>
   </header>
 
@@ -68,21 +73,26 @@
     <section class="panel end">
       <h2>
         {#if trainer.solved + trainer.failed}
-          {trainer.solved} of {trainer.solved + trainer.failed} right the first time
+          {t('{solved} of {total} right the first time', {
+            solved: trainer.solved,
+            total: trainer.solved + trainer.failed,
+          })}
         {:else}
-          All skipped
+          {t('All skipped')}
         {/if}
       </h2>
       <p>
         {#if trainer.failed}
-          The ones you missed come back soon.
+          {t('The ones you missed come back soon.')}
         {:else if trainer.solved}
-          They come back just before you would forget them.
+          {t('They come back just before you would forget them.')}
         {:else}
-          They wait for another time.
+          {t('They wait for another time.')}
         {/if}
       </p>
-      <button type="button" class="primary" onclick={desk.leave} {@attach focus}> Done </button>
+      <button type="button" class="primary" onclick={desk.leave} {@attach focus}>
+        {t('Done')}
+      </button>
     </section>
   {:else if exercise && node}
     <main class="board-screen" style:--board-size={values.boardSize / 100}>
@@ -100,8 +110,8 @@
         <div class="controls">
           <IconButton
             icon="flip"
-            label="Turn the board"
-            caption="Turn"
+            label={t('Turn the board')}
+            caption={t('Turn')}
             shortcut={showKey(values.keyFlip)}
             onclick={() => (desk.isFlipped = !desk.isFlipped)}
           />
@@ -115,7 +125,7 @@
 
       {#if sprint}
         <SprintPanel {sprint} />
-      {:else}<section class="panel parts" aria-label="Exercise">
+      {:else}<section class="panel parts" aria-label={t('Exercise')}>
           <div
             class={[
               'ask',
@@ -124,51 +134,66 @@
           >
             <h2>
               <PieceIcon letter="K" color={side} />
-              {exercise.mistake ? 'Your mistake' : `${sideName} to move`}
+              {exercise.mistake
+                ? t('Your mistake')
+                : t(side === 'white' ? 'White to move' : 'Black to move')}
             </h2>
             {#if exercise.mistake}
               <p>
-                In <GameTitle title={exercise.title} />, you played
-                <b class="move">{san(exercise.mistake.san)}</b>. Find something better.
+                <Say text={'In {game}, you played {move}. Find something better.'}>
+                  {#snippet game()}<GameTitle title={exercise.title} />{/snippet}
+                  {#snippet move()}<b class="move">{san(exercise.mistake?.san)}</b>{/snippet}
+                </Say>
               </p>
             {:else if exercise.kind === 'opening'}
               <p>
-                {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What do you play in “{exercise.title
-                  .split('/')
-                  .at(-1)}”?
+                {#if last && state !== 'solved'}<bdi>{showLast(last)}</bdi>.{/if}
+                {t('What do you play in “{name}”?', {
+                  name: exercise.title.split('/').at(-1) ?? '',
+                })}
               </p>
             {:else if exercise.kind === 'master'}
               <p>
-                {last && state !== 'solved' ? `${showLast(last)}. ` : ''}What did the master play in
-                <GameTitle title={exercise.title} />?
+                {#if last && state !== 'solved'}<bdi>{showLast(last)}</bdi>.{/if}
+                <Say text={'What did the master play in {game}?'}>
+                  {#snippet game()}<GameTitle title={exercise.title} />{/snippet}
+                </Say>
               </p>
-              <p class="muted numbers">Found {trainer.found} of {trainer.asked}</p>
+              <p class="muted numbers">
+                {t('Found {found} of {asked}', { found: trainer.found, asked: trainer.asked })}
+              </p>
             {:else}
-              <p>Find the best move.</p>
+              <p>{t('Find the best move.')}</p>
             {/if}
 
             <p class="answer" aria-live="polite" {@attach showAnswer}>
               {#if state === 'checking'}
-                Analysing…
+                {t('Analysing…')}
               {:else if state === 'wrong'}
-                {san(tried?.san)} is not it.
+                {t('{move} is not it.', { move: san(tried?.san) })}
               {:else if state === 'shown'}
-                {san(last?.san)} was the move.
+                {t('{move} was the move.', { move: san(last?.san) })}
               {:else if tried}
                 {#if exercise.kind === 'opening'}
-                  {san(tried.san)} is right too. This line goes on with another move.
+                  {t('{move} is right too. This line goes on with another move.', {
+                    move: san(tried.san),
+                  })}
                 {:else if exercise.kind === 'master'}
-                  {san(tried.san)} is good too. The master chose another move.
+                  {t('{move} is good too. The master chose another move.', {
+                    move: san(tried.san),
+                  })}
                 {:else}
-                  {san(tried.san)} works too.
-                  {#if exercise.kind === 'mistake'}The engine likes {san(exercise.steps[0]?.san)} most.{/if}
+                  {t('{move} works too.', { move: san(tried.san) })}
+                  {#if exercise.kind === 'mistake'}{t('The engine likes {move} most.', {
+                      move: san(exercise.steps[0]?.san),
+                    })}{/if}
                 {/if}
               {:else if state === 'solved' && exercise.kind === 'master'}
-                That was the last move.
+                {t('That was the last move.')}
               {:else if state === 'solved'}
-                {trainer.hasFailed ? 'That is all of it. It comes back soon.' : 'Right.'}
+                {trainer.hasFailed ? t('That is all of it. It comes back soon.') : t('Right.')}
               {:else if trainer.ply > exercise.from && state === 'try'}
-                Right. Go on.
+                {t('Right. Go on.')}
               {/if}
             </p>
 
@@ -182,9 +207,8 @@
               {/if}
               {#if themes.length || exercise.rating}
                 <p class="muted">
-                  {themes.join(', ')}{exercise.rating
-                    ? `${themes.length ? '. ' : ''}Rated ${exercise.rating}.`
-                    : ''}
+                  {themes.length ? `${showList(themes)}.` : ''}
+                  {exercise.rating ? t('Rated {rating}.', { rating: String(exercise.rating) }) : ''}
                 </p>
               {/if}
             {/if}
@@ -193,28 +217,30 @@
           <div class="actions">
             {#if state === 'solved'}
               <button type="button" class="primary" onclick={trainer.next} {@attach focus}>
-                {trainer.isLast ? 'Finish' : 'Next'}
+                {trainer.isLast ? t('Finish') : t('Next')}
               </button>
               {#if exercise.path.length}
                 <button type="button" onclick={() => desk.playOn(exercise)}>
-                  <span class="on-phone"><Icon name="play" /></span>Play on
-                  <span class="words">from here</span>
+                  <span class="on-phone"><Icon name="play" /></span><Words
+                    long={t('Play on from here')}
+                    short={t('Play on')}
+                  />
                 </button>
               {/if}
               {#if exercise.mistake}
                 {const { game } = $derived(exercise.mistake)}
                 <button type="button" onclick={() => desk.openFound(game)}>
-                  <span class="on-phone"><Icon name="open" /></span>Open the game
+                  <span class="on-phone"><Icon name="open" /></span>{t('Open the game')}
                 </button>
               {/if}
             {:else if state === 'shown'}
               <button type="button" class="primary" onclick={trainer.goOn} {@attach focus}>
-                Go on
+                {t('Go on')}
               </button>
             {:else}
               {#if state === 'wrong'}
                 <button type="button" class="primary" onclick={trainer.retry} {@attach focus}>
-                  Retry
+                  {t('Retry')}
                 </button>
               {/if}
               <button
@@ -223,10 +249,10 @@
                 onclick={() => trainer.giveUp()}
               >
                 <span class="on-phone"><Icon name="show" /></span>
-                <span>Show <span class="words">the</span> move</span>
+                <Words long={t('Show the move')} short={t('Show move')} />
               </button>
               <button type="button" onclick={trainer.skip}>
-                <span class="on-phone"><Icon name="skip" /></span>Skip
+                <span class="on-phone"><Icon name="skip" /></span>{t('Skip')}
               </button>
             {/if}
           </div>
@@ -243,7 +269,7 @@
   }
 
   header button {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   main {

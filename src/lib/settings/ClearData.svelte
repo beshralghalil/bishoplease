@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from '../api';
+  import { t } from '../language/language.svelte';
   import { isPhone } from '../ui/device';
   import Dialog from '../ui/Dialog.svelte';
   import { notices } from '../ui/notices.svelte';
@@ -10,14 +11,15 @@
   let withGames = $state(false);
 </script>
 
-<Dialog title="Clear app data" {onclose}>
+<Dialog title={t('Clear app data')} {onclose}>
   <p>
-    Removes your accounts, reviews, training, engines, downloads and settings from this device. You
-    cannot undo it.
+    {t(
+      'Removes your accounts, reviews, training, engines, downloads and settings from this device. You cannot undo it.',
+    )}
   </p>
   <label>
     <input type="checkbox" bind:checked={withGames} />
-    <span>Also delete my saved games <small class="muted">{folder}</small></span>
+    <span>{t('Also delete my saved games')} <small class="muted"><bdi>{folder}</bdi></small></span>
   </label>
   <div class="row">
     <button
@@ -25,9 +27,9 @@
       class="danger"
       onclick={() => notices.attempt(() => api.clearData(withGames))}
     >
-      {isPhone ? 'Clear and close' : 'Clear and restart'}
+      {isPhone ? t('Clear and close') : t('Clear and restart')}
     </button>
-    <button type="button" onclick={onclose}>Cancel</button>
+    <button type="button" onclick={onclose}>{t('Cancel')}</button>
   </div>
 </Dialog>
 

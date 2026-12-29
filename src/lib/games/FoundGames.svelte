@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
+  import Words from '../ui/Words.svelte';
   import * as api from '../api';
   import type { GameQuery, Scope, Source } from '../api';
   import { getDesk } from '../desk.svelte';
@@ -27,9 +29,10 @@
   let minRating = $state<number | null>(null);
   let outcome = $state<GameQuery['outcome'] | ''>('');
   let fen = $derived(first?.fen);
+  let shown = $derived(first?.shown);
   /** A small screen shows the other filters when asked. */
   let isFiltering = $state(false);
-  const count = $derived([event, opening, minRating, outcome, fen].filter(Boolean).length);
+  const count = $derived([event, opening, minRating, outcome, fen, shown].filter(Boolean).length);
 
   const filters = $derived({
     scope,
@@ -40,6 +43,7 @@
     minRating: minRating || undefined,
     outcome: outcome || undefined,
     fen,
+    shown,
   });
   /** Any other filter starts from the first page again. */
   let skip = $derived.by(() => {
@@ -60,7 +64,7 @@
 </script>
 
 <header>
-  <input type="search" aria-label="Player" placeholder="Player" bind:value={player} />
+  <input type="search" aria-label={t('Player')} placeholder={t('Player')} bind:value={player} />
   {#if small.current}
     <button
       type="button"
@@ -68,42 +72,63 @@
       aria-expanded={isFiltering}
       onclick={() => (isFiltering = !isFiltering)}
     >
-      <Icon name="filter" />Filters{count ? ` (${count})` : ''}
+      <Icon name="filter" />{t('Filters')}{count ? ` (${count})` : ''}
     </button>
   {/if}
   {#if isFiltering || !small.current}
-    <input type="search" aria-label="Opening" placeholder="Opening" bind:value={opening} />
-    <input type="search" aria-label="Event" placeholder="Event" bind:value={event} />
+    <input
+      type="search"
+      aria-label={t('Opening')}
+      placeholder={t('Opening')}
+      bind:value={opening}
+    />
+    <input type="search" aria-label={t('Event')} placeholder={t('Event')} bind:value={event} />
     <input
       type="number"
-      aria-label="Lowest rating"
-      placeholder="Rating from"
+      aria-label={t('Lowest rating')}
+      placeholder={t('Rating from')}
       min="0"
       max="4000"
       step="100"
       bind:value={minRating}
     />
-    <select aria-label="Result" bind:value={outcome}>
-      <option value="">Any result</option>
+    <select aria-label={t('Result')} bind:value={outcome}>
+      <option value="">{t('Any result')}</option>
       {#if isYours}
-        <option value="won">You won</option>
-        <option value="lost">You lost</option>
+        <option value="won">{t('You won')}</option>
+        <option value="lost">{t('You lost')}</option>
       {:else}
-        <option value="white">White won</option>
-        <option value="black">Black won</option>
+        <option value="white">{t('White won')}</option>
+        <option value="black">{t('Black won')}</option>
       {/if}
-      <option value="draw">Draw</option>
+      <option value="draw">{t('Draw')}</option>
     </select>
-    {#if fen}
-      <button type="button" onclick={() => (fen = undefined)}>Any position</button>
+    {#if shown}
+      <select
+        aria-label={t('The pieces')}
+        bind:value={() => shown?.by, (by) => shown && by && (shown = { ...shown, by })}
+      >
+        <option value="squares">{t('On these squares')}</option>
+        <option value="material">{t('Exactly these pieces, anywhere')}</option>
+      </select>
+    {/if}
+    {#if fen || shown}
+      <button type="button" onclick={() => (fen = shown = undefined)}>{t('Any position')}</button>
     {:else}
       <button
         type="button"
-        title="Only games that reached the position on the board"
+        title={t('Only games that reached the position on the board')}
         disabled={!desk.study.current}
         onclick={() => (fen = desk.study.current?.fen)}
       >
-        Position on the board
+        {t('Position on the board')}
+      </button>
+      <button
+        type="button"
+        title={t('Games with some pieces that you put on a board')}
+        onclick={desk.setUp}
+      >
+        {t('Pieces…')}
       </button>
     {/if}
   {/if}
@@ -113,31 +138,36 @@
   {#if found.problem}
     <p role="alert">{found.problem}</p>
   {:else if found.answer?.games.length}
-    <GameList games={found.answer.games} onopen={({ id }) => desk.openFound(id)} />
+    <GameList games={found.answer.games} onopen={({ id, at }) => desk.openFound(id, at)} />
   {:else if found.answer}
-    <p class="muted">No game matches.</p>
+    <p class="muted">{t('No game matches.')}</p>
   {/if}
 </div>
 
 <footer>
   <span class="muted numbers" role="status">
     {#if total}
-      {(skip + 1).toLocaleString()} to {Math.min(skip + PAGE, total).toLocaleString()} of
-      {total.toLocaleString()}
-      {fen ? 'that reached the position' : ''}
+      {t(
+        fen
+          ? '{first} to {last} of {total} that reached the position'
+          : shown
+            ? '{first} to {last} of {total} with these pieces'
+            : '{first} to {last} of {total}',
+        { first: skip + 1, last: Math.min(skip + PAGE, total), total },
+      )}
     {/if}
   </span>
   <button
     type="button"
-    title="Puts the games of this page into one map, so you see where they split"
+    title={t('Puts the games of this page into one map, so you see where they split')}
     disabled={(found.answer?.games.length ?? 0) < 2}
     onclick={() => desk.openMerged(found.answer?.games ?? [])}
   >
-    Merge <span class="words">into one map</span>
+    <Words long={t('Merge into one map')} short={t('Merge')} />
   </button>
-  <button type="button" disabled={skip === 0} onclick={() => (skip -= PAGE)}>Newer</button>
+  <button type="button" disabled={skip === 0} onclick={() => (skip -= PAGE)}>{t('Newer')}</button>
   <button type="button" disabled={skip + PAGE >= total} onclick={() => (skip += PAGE)}>
-    Older
+    {t('Older')}
   </button>
 </footer>
 
@@ -197,6 +227,6 @@
   }
 
   footer span {
-    margin-right: auto;
+    margin-inline-end: auto;
   }
 </style>

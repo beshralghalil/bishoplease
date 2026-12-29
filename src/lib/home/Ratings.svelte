@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { FoundGame } from '../api';
+  import { nameSpeed } from '../accounts/rules';
   import { collection, SITES } from '../games/collection.svelte';
   import { ratingTrends } from '../games/found';
+  import { t } from '../language/language.svelte';
 
   let { games }: { games: FoundGame[] } = $props();
 
@@ -28,13 +30,13 @@
 
 {#if trends.length}
   <section class="panel" aria-labelledby="ratings">
-    <h2 id="ratings">Your ratings</h2>
+    <h2 id="ratings">{t('Your ratings')}</h2>
     <ul>
       {#each trends as { source, speed, ratings } (`${source} ${speed}`)}
         {const change = $derived(ratings.at(-1)! - ratings[0]!)}
         <li>
           <span class="speed">
-            <b>{speed}</b>
+            <b>{nameSpeed(speed)}</b>
             <small class="muted">{siteOf(source)}</small>
           </span>
           <svg
@@ -49,7 +51,10 @@
           <span class="rating numbers">
             <b>{ratings.at(-1)}</b>
             <small class={change < 0 ? 'down' : 'up'}>
-              {change < 0 ? '−' : '+'}{Math.abs(change)} in {ratings.length} games
+              {t('{change} in {n} games', {
+                change: `${change < 0 ? '−' : '+'}${Math.abs(change)}`,
+                n: ratings.length,
+              })}
             </small>
           </span>
         </li>
@@ -86,7 +91,7 @@
   }
 
   .rating {
-    text-align: right;
+    text-align: end;
   }
 
   .rating b {

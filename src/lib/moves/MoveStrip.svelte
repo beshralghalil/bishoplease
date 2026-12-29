@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { tick } from 'svelte';
   import { lineThrough } from '../map/lines';
   import type { Study } from '../study.svelte';
@@ -22,7 +23,7 @@
   }
 </script>
 
-<ol aria-label="Moves" {@attach follow}>
+<ol dir={line.length ? 'ltr' : undefined} aria-label={t('Moves')} {@attach follow}>
   {#each line as { id, fen, san }, index (id)}
     {const { number, color } = $derived(moveNumber(fen))}
     <li>
@@ -39,7 +40,7 @@
       </button>
     </li>
   {:else}
-    <li class="muted">The moves show up here.</li>
+    <li class="muted">{t('The moves show up here.')}</li>
   {/each}
 </ol>
 
@@ -65,7 +66,7 @@
   }
 
   .numbers {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     font-size: 0.875rem;
   }
 

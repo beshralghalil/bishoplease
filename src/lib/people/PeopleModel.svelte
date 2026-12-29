@@ -1,19 +1,22 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import TaskBar from '../ui/TaskBar.svelte';
   import { people } from './people.svelte';
 </script>
 
 {#if !people.isInstalled}
   <div>
-    <p>Plays like people of any rating, and knows what they would find.</p>
+    <p>{t('Plays like people of any rating, and knows what they would find.')}</p>
     {#if people.task}
       <TaskBar task={people.task} />
     {:else}
       <button type="button" onclick={() => people.install()}>
-        Get the model of people (21 MB)
+        {t('Get the model of people (21 MB)')}
       </button>
     {/if}
-    <p class="muted">Maia-3 by the University of Toronto, AGPL-3.0. Works offline after that.</p>
+    <p class="muted">
+      {t('Maia-3 by the University of Toronto, AGPL-3.0. Works offline after that.')}
+    </p>
   </div>
 {/if}
 

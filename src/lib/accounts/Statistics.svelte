@@ -3,14 +3,16 @@
   import type { Period, Tally } from '../api';
   import { getDesk } from '../desk.svelte';
   import { collection } from '../games/collection.svelte';
+  import { showNumber, t } from '../language/language.svelte';
+  import { nameSpeed } from './rules';
   import { Lookup } from '../ui/lookup.svelte';
   import ShareBar from '../ui/ShareBar.svelte';
 
   const desk = getDesk();
   const PERIODS: { value: Period; label: string }[] = [
-    { value: 'all', label: 'All time' },
-    { value: 'year', label: 'Last 12 months' },
-    { value: 'quarter', label: 'Last 3 months' },
+    { value: 'all', label: t('All time') },
+    { value: 'year', label: t('Last 12 months') },
+    { value: 'quarter', label: t('Last 3 months') },
   ];
 
   let period = $state<Period>('all');
@@ -32,7 +34,6 @@
   const count = ({ won, drawn, lost }: Tally) => won + drawn + lost;
   const score = (tally: Tally) =>
     count(tally) ? Math.round(((tally.won + tally.drawn / 2) / count(tally)) * 100) : 0;
-  const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 </script>
 
 {#snippet row(name: string, tally: Tally, side = '')}
@@ -40,10 +41,13 @@
     <th scope="row">
       {name}{#if side}<small>{side}</small>{/if}
     </th>
-    <td>{count(tally).toLocaleString()}</td>
+    <td>{showNumber(count(tally))}</td>
     <td>{score(tally)}%</td>
     <td class="bar">
-      <ShareBar parts={[tally.won, tally.drawn, tally.lost]} labels={['Won', 'Drawn', 'Lost']} />
+      <ShareBar
+        parts={[tally.won, tally.drawn, tally.lost]}
+        labels={[t('Won'), t('Drawn'), t('Lost')]}
+      />
     </td>
   </tr>
 {/snippet}
@@ -52,22 +56,24 @@
   <thead>
     <tr>
       <th scope="col">{title}</th>
-      <th scope="col">Games</th>
-      <th scope="col">Score</th>
-      <th scope="col" class="bar">Won, drawn, lost</th>
+      <th scope="col">{t('Games')}</th>
+      <th scope="col">{t('Score')}</th>
+      <th scope="col" class="bar">{t('Won, drawn, lost')}</th>
     </tr>
   </thead>
 {/snippet}
 
-<section aria-label="Statistics">
+<section aria-label={t('Statistics')}>
   <header>
-    <h2>{collection.person?.name}’s results</h2>
-    <select aria-label="Period" bind:value={period}>
+    <h2>{t('Results of {name}', { name: collection.person?.name ?? '' })}</h2>
+    <select aria-label={t('Period')} bind:value={period}>
       {#each PERIODS as { value, label } (value)}<option {value}>{label}</option>{/each}
     </select>
-    <select aria-label="Speed" bind:value={speed}>
-      <option value="">Every speed</option>
-      {#each speeds.answer ?? [] as name (name)}<option value={name}>{capital(name)}</option>{/each}
+    <select aria-label={t('Speed')} bind:value={speed}>
+      <option value="">{t('Every speed')}</option>
+      {#each speeds.answer ?? [] as name (name)}<option value={name}>
+          {nameSpeed(name)}
+        </option>{/each}
     </select>
   </header>
 
@@ -78,34 +84,34 @@
     <div class="columns numbers">
       <div>
         <table class="panel">
-          {@render head('Overall')}
+          {@render head(t('Overall'))}
           <tbody>
-            {@render row('All games', total)}
-            {@render row('As White', white)}
-            {@render row('As Black', black)}
+            {@render row(t('All games'), total)}
+            {@render row(t('As White'), white)}
+            {@render row(t('As Black'), black)}
           </tbody>
         </table>
         <table class="panel">
-          {@render head('Speed')}
+          {@render head(t('Speed'))}
           <tbody>
-            {#each speeds as tally (tally.name)}{@render row(capital(tally.name), tally)}{/each}
+            {#each speeds as tally (tally.name)}{@render row(nameSpeed(tally.name), tally)}{/each}
           </tbody>
         </table>
       </div>
       <table class="panel">
-        {@render head('Openings you play most')}
+        {@render head(t('Openings you play most'))}
         <tbody>
           {#each openings as tally (`${tally.name} ${tally.you}`)}
-            {@render row(tally.name, tally, tally.you === 'white' ? 'as White' : 'as Black')}
+            {@render row(tally.name, tally, t(tally.you === 'white' ? 'as White' : 'as Black'))}
           {/each}
         </tbody>
       </table>
     </div>
   {:else if found.answer}
     <p class="muted">
-      {collection.syncing ? 'Getting your games…' : 'No games in this period.'}
+      {collection.syncing ? t('Getting your games…') : t('No games in this period.')}
     </p>
-    <p><button type="button" onclick={() => desk.go('games')}>Go to your games</button></p>
+    <p><button type="button" onclick={() => desk.go('games')}>{t('Go to your games')}</button></p>
   {/if}
 </section>
 
@@ -124,7 +130,7 @@
   }
 
   h2 {
-    margin-right: auto;
+    margin-inline-end: auto;
     font-size: 1.25rem;
   }
 
@@ -148,13 +154,14 @@
 
   th,
   td {
-    padding: 6px 0 6px 12px;
-    text-align: right;
+    padding-block: 6px;
+    padding-inline: 12px 0;
+    text-align: end;
   }
 
   th:first-child {
-    padding-left: 0;
-    text-align: left;
+    padding-inline-start: 0;
+    text-align: start;
   }
 
   thead th {
@@ -174,7 +181,7 @@
   }
 
   small {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     color: var(--muted);
   }
 

@@ -7,9 +7,11 @@ mod collection;
 mod config;
 mod engines;
 mod error;
+mod nearby;
 mod openings;
 mod people;
 mod phone;
+mod pictures;
 mod reset;
 mod review;
 mod tasks;
@@ -22,8 +24,10 @@ use bot::Opponent;
 use collection::Syncing;
 use config::Configuration;
 use engines::Engines;
+use nearby::Nearby;
 use people::People;
 use phone::Phones;
+use pictures::Pictures;
 use review::{Judges, Keeping};
 use tasks::Stopping;
 use workspace::Workspace;
@@ -46,6 +50,8 @@ pub fn run() {
         .manage(Keeping::default())
         .manage(People::default())
         .manage(Phones::default())
+        .manage(Pictures::default())
+        .manage(Nearby::default())
         .manage(Syncing::default())
         .manage(Stopping::default())
         .setup(|app| {
@@ -172,6 +178,19 @@ pub fn run() {
             phone::connect_computer,
             phone::forget_computer,
             phone::sync_computer,
+            pictures::paste_picture,
+            pictures::read_squares,
+            pictures::has_photos,
+            pictures::install_photos,
+            pictures::read_photo,
+            pictures::has_sheets,
+            pictures::install_sheets,
+            pictures::read_sheet,
+            pictures::correct_sheet,
+            nearby::invite_nearby,
+            nearby::join_nearby,
+            nearby::send_nearby,
+            nearby::leave_nearby,
             tasks::stop_task,
             config::load_settings,
             config::save_settings,

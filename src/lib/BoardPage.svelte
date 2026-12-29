@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from './language/language.svelte';
+  import Words from './ui/Words.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Color, Shape } from './api';
   import Board from './board/Board.svelte';
@@ -8,6 +10,7 @@
   import { getDesk } from './desk.svelte';
   import { planOf } from './engine/plan';
   import EnginePanel from './engine/EnginePanel.svelte';
+  import { Peek } from './engine/peek.svelte';
   import ExplorerPanel from './explorer/ExplorerPanel.svelte';
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
   import DrillPanel from './learn/DrillPanel.svelte';
@@ -24,9 +27,11 @@
   import ReplayPanel from './review/ReplayPanel.svelte';
   import ReportPanel from './review/ReportPanel.svelte';
   import VerdictStrip from './review/VerdictStrip.svelte';
+  import QuickSettings, { QUICK_SETTINGS } from './settings/QuickSettings.svelte';
   import { settings } from './settings/settings.svelte';
   import { showKey } from './settings/shortcuts';
   import TopBar from './TopBar.svelte';
+  import { keepAwake } from './ui/awake';
   import { compact, isPhone, small } from './ui/device';
   import Icon from './ui/Icon.svelte';
   import IconButton from './ui/IconButton.svelte';
@@ -35,8 +40,9 @@
   const { study, analysis, game, review, replay, demo } = desk;
   const { values } = $derived(settings);
   const node = $derived(study.current);
+  const peek = new Peek(() => node);
   /** What the board shows. Not a move of the game while a line is being shown. */
-  const shown = $derived(demo.node ?? replay.node ?? node);
+  const shown = $derived(demo.node ?? replay.node ?? peek.node ?? node);
   const { orientation } = $derived(desk);
   const top = $derived<Color>(orientation === 'white' ? 'black' : 'white');
   const isFree = $derived(!game.isOpen && !replay.isOn);
@@ -45,7 +51,7 @@
 
   /** On the square the last move went to. */
   const label = $derived(
-    shown && values.boardLabels && !game.isOpen && !replay.isOn && !demo.isOn
+    shown && values.boardLabels && !game.isOpen && !replay.isOn && !demo.isOn && !peek.node
       ? review.labelOf(shown)
       : undefined,
   );
@@ -72,21 +78,26 @@
     return game.isOpen ? game.movable : study.position?.turn;
   });
 
+  /** People play without help. */
+  const hasGameBar = $derived(values.botEvalBar && game.kind === 'bot');
+  /** The device lies between the players. */
+  const isTable = $derived(game.isShared && values.friendBoard === 'table');
+
   /** An engine in the background would only empty the battery. */
   let isAway = $state(false);
   const isAnalysing = $derived.by(() => {
     if (isAway || replay.isOn || review.progress) return false;
-    return game.isPlaying ? values.botEvalBar : values.engineOn && !study.position?.ending;
+    return game.isPlaying ? hasGameBar : values.engineOn && !study.position?.ending;
   });
   /** It may not appear above the board of a phone when a game ends, or the board would move. */
   const isInGame = $derived(small.current ? game.isOpen : game.isPlaying);
-  const hasEvalBar = $derived(!replay.isOn && (isInGame ? values.botEvalBar : values.evalBar));
+  const hasEvalBar = $derived(!replay.isOn && (isInGame ? hasGameBar : values.evalBar));
   const isThreat = $derived(values.threat && !game.isPlaying && !isSimple);
   const best = $derived(analysis.thinking?.lines[0]);
   const chances = $derived(values.evalStyle === 'chances' && !isThreat ? best?.chances : undefined);
   const arrows = $derived.by((): Shape[] => {
     const move = best?.moves[0];
-    if (!move || game.isPlaying || demo.isOn) return [];
+    if (!move || game.isPlaying || demo.isOn || peek.node) return [];
     // In check there is no threat to show, so Rust analyses the position itself.
     const isOfThreat = isThreat && analysis.target !== node?.fen;
     if (values.plan && !isSimple) return planOf(best.moves);
@@ -100,6 +111,8 @@
     if (isAnalysing) void analysis.look(node.fen, isThreat);
     else analysis.stop();
   });
+  // People think longer than a phone waits.
+  $effect(() => (game.isPlaying && game.kind !== 'bot' ? keepAwake() : undefined));
   $effect(() => () => {
     analysis.stop();
     demo.stop();
@@ -125,6 +138,7 @@
     {fen}
     time={game.isOpen ? game.time?.[side] : undefined}
     isActive={game.isPlaying && turnOf(fen) === side}
+    isReversed={isTable && side === top}
   />
 {/snippet}
 
@@ -133,8 +147,8 @@
 <div class="desk">
   {#if replay.isOn && compact.current}
     <header>
-      <IconButton icon="back" label="Back to the game" onclick={() => replay.stop()} />
-      <h1>Your mistakes</h1>
+      <IconButton icon="back" label={t('Back to the game')} onclick={() => replay.stop()} />
+      <h1>{t('Your mistakes')}</h1>
     </header>
   {:else if !game.isOpen}<TopBar />{/if}
 
@@ -150,29 +164,36 @@
     >
       <div class="board parts">
         {@render player(top, shown.fen)}
-        <div class={['play', { side: isSideLine || demo.isOn }]}>
+        <div class={['play', { side: isSideLine || demo.isOn || peek.node }]} dir="ltr">
           {#if hasEvalBar}<EvalBar score={study.scoreOf(node)} {chances} {orientation} />{/if}
           <Board
             node={shown}
             position={shown === node ? study.position : undefined}
             {orientation}
             {movable}
-            premoves={game.isPlaying && values.premoves}
+            premoves={game.isPlaying && !game.isShared && values.premoves}
+            isReversed={isTable}
             {arrows}
             {label}
             isWrong={replay.isOn && replay.state === 'wrong'}
             onmove={play}
+            onstep={replay.isOn ? undefined : desk.step}
             ondraw={(shapes) => shown === node && isFree && study.annotate(node.id, { shapes })}
           />
         </div>
         {@render player(orientation, shown.fen)}
         {#if demo.isOn}
-          <div class="controls bar" role="group" aria-label={demo.title}>
-            <IconButton icon="back" label="Back" caption="Back" onclick={() => demo.step(-1)} />
+          <div class="controls bar" dir="ltr" role="group" aria-label={demo.title}>
+            <IconButton
+              icon="back"
+              label={t('Back')}
+              caption={t('Back')}
+              onclick={() => demo.step(-1)}
+            />
             <IconButton
               icon="forward"
-              label="Forward"
-              caption="Next"
+              label={t('Forward')}
+              caption={t('Next')}
               onclick={() => demo.step(1)}
             />
             <p class="line">
@@ -184,42 +205,42 @@
               {/each}
             </p>
             <button type="button" onclick={() => desk.addDemo()}>
-              <span class="on-phone"><Icon name="add" /></span>Add to the game
+              <span class="on-phone"><Icon name="add" /></span>{t('Add to the game')}
             </button>
-            <button type="button" class="primary" onclick={() => demo.stop()}>Done</button>
+            <button type="button" class="primary" onclick={() => demo.stop()}>{t('Done')}</button>
           </div>
         {:else}
-          <div class="controls bar">
+          <div class="controls bar" dir="ltr">
             {#if game.isOpen && compact.current}<GameMenu />{/if}
             {#if !replay.isOn}
               {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="first"
-                  caption="Start"
-                  label="Go to the start"
+                  caption={t('Start')}
+                  label={t('Go to the start')}
                   shortcut={showKey(values.keyStart)}
                   onclick={() => study.toStart()}
                 />
               {/if}
               <IconButton
                 icon="back"
-                label="Back"
-                caption="Back"
+                label={t('Back')}
+                caption={t('Back')}
                 shortcut={showKey(values.keyBack)}
                 onclick={() => study.back()}
               />
               <IconButton
                 icon="forward"
-                label="Forward"
-                caption="Next"
+                label={t('Forward')}
+                caption={t('Next')}
                 shortcut={showKey(values.keyForward)}
                 onclick={() => study.forward()}
               />
               {#if !(compact.current && game.isOpen)}
                 <IconButton
                   icon="last"
-                  caption="End"
-                  label="Go to the end"
+                  caption={t('End')}
+                  label={t('Go to the end')}
                   shortcut={showKey(values.keyEnd)}
                   onclick={() => study.toEnd()}
                 />
@@ -229,23 +250,26 @@
             {#if !(compact.current && (game.isOpen || back != null))}
               <IconButton
                 icon="flip"
-                label="Turn the board"
-                caption="Turn"
+                label={t('Turn the board')}
+                caption={t('Turn')}
                 shortcut={showKey(values.keyFlip)}
                 onclick={() => (desk.isFlipped = !desk.isFlipped)}
               />
             {/if}
+            {#if game.isOpen && !compact.current}
+              <IconButton icon="settings" label={t('Settings')} popovertarget={QUICK_SETTINGS} />
+            {/if}
             {#if back != null}
               <button type="button" class="return" onclick={() => study.select(back)}>
                 <span class="on-phone"><Icon name="undo" /></span>
-                <span class="words">Side line. Back to the</span> <span>game</span>
+                <Words long={t('Side line. Back to the game')} short={t('Back to the game')} />
               </button>
             {/if}
             <TypedMove onmove={type} />
           </div>
         {/if}
         <div class="visually-hidden">
-          <p aria-live="polite">{shown.san ? speakSan(shown.san) : 'Start of the game'}</p>
+          <p aria-live="polite">{shown.san ? speakSan(shown.san) : t('Start of the game')}</p>
           <p>{speakPosition(shown.fen)}</p>
         </div>
       </div>
@@ -260,6 +284,7 @@
             <GamePanel
               {game}
               onnew={() => desk.play()}
+              onleave={() => desk.analyseGame()}
               onanalyse={() => {
                 desk.analyseGame();
                 void desk.report();
@@ -285,9 +310,11 @@
               <EnginePanel
                 {analysis}
                 {isSimple}
+                {peek}
                 fen={node.fen}
                 ending={study.position?.ending}
                 onplay={(moves) => study.play(...moves)}
+                onadd={study.add}
                 onsetup={() => (desk.dialog = 'setup')}
               />
             {:else if id === 'verdict'}
@@ -307,6 +334,7 @@
         </Dock>
       {/if}
     </main>
+    {#if !replay.isOn}<QuickSettings />{/if}
   {/if}
 </div>
 
@@ -380,17 +408,17 @@
   }
 
   .controls > :global(form) {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .controls > button {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     white-space: nowrap;
   }
 
   .line {
     flex: 1;
-    margin-left: 6px;
+    margin-inline-start: 6px;
   }
 
   .now {

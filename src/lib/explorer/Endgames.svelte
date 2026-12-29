@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import type { Endgame, EndgameVerdict } from '../api';
+  import { t } from '../language/language.svelte';
   import { turnOf } from '../moves/notation';
   import San from '../moves/San.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -10,26 +11,32 @@
   /** Lichess asks for few requests. */
   const PAUSE = 400;
   const NAMES: Record<EndgameVerdict, string> = {
-    win: 'Wins',
-    draw: 'Draws',
-    loss: 'Loses',
-    unknown: 'Unknown',
+    win: t('Wins'),
+    draw: t('Draws'),
+    loss: t('Loses'),
+    unknown: t('Unknown'),
+  };
+
+  const SENTENCES = {
+    win: '{side} wins',
+    draw: '{side} draws',
+    loss: '{side} loses',
   };
 
   const found = new Lookup(() => fen, api.endgame, PAUSE);
-  const side = $derived(turnOf(fen) === 'white' ? 'White' : 'Black');
+  const side = $derived(turnOf(fen) === 'white' ? t('White') : t('Black'));
 
-  const mateIn = (mate: number | null) => (mate ? `, mate in ${Math.abs(mate)}` : '');
+  const mateIn = (mate: number | null) => (mate ? t(', mate in {n}', { n: Math.abs(mate) }) : '');
   const sentence = ({ verdict, mate }: Endgame) =>
     verdict === 'unknown'
-      ? 'Not in the tablebase.'
-      : `${side} ${NAMES[verdict].toLowerCase()}${mateIn(mate)}.`;
+      ? t('Not in the tablebase.')
+      : `${t(SENTENCES[verdict], { side })}${mateIn(mate)}.`;
 </script>
 
 {#if found.problem}
   <p role="alert">{found.problem}</p>
 {:else if found.answer}
-  <h3>{sentence(found.answer)} <span class="muted">Perfect play</span></h3>
+  <h3>{sentence(found.answer)} <span class="muted">{t('Perfect play')}</span></h3>
   <ul>
     {#each found.answer.moves as { san, verdict, mate } (san)}
       <li>
@@ -41,7 +48,7 @@
     {/each}
   </ul>
 {:else}
-  <p class="muted">Looking up the endgame…</p>
+  <p class="muted">{t('Looking up the endgame…')}</p>
 {/if}
 
 <style>
@@ -64,7 +71,7 @@
     grid-template-columns: 4rem 1fr;
     width: 100%;
     padding: 4px 6px;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }

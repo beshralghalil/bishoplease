@@ -23,6 +23,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
 | `crates/book` | The opening book: openings, their variations and lines, and the Wikibooks pages about them | Engines, your games, Tauri |
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
+| `crates/picture` | Models that read chess from pictures, and the game that fits a scoresheet best | Finding the board or the cells, engines, Tauri |
 | `crates/training` | Repertoires, puzzles, sprint scores, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
 | `crates/link` | The encrypted line between a phone and a computer: code, search, messages | What is said on it |
@@ -34,12 +35,15 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/downloads` | One page for everything that can be downloaded, except engines | Direct `invoke` calls |
 | `src/lib/engine` | The engine panel, and the page to add engines and change their settings | Direct `invoke` calls |
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
+| `src/lib/clock` | The chess clock for a real board | Chess rules |
 | `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
 | `src/lib/editor` | Setting up a position | Chess rules |
+| `src/lib/picture` | Finding the board in a picture, and cutting pictures up | Direct `invoke` calls |
 | `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
 | `src/lib/updates` | Looking for a new version, as often as the settings say | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
 | `src/lib/share` | Pictures, animations and links | Direct `invoke` calls |
+| `src/lib/language` | Every translation, plurals, dates and numbers | Other logic |
 | `src/lib/settings/definitions.ts` | Every setting. The settings screen is built from it | Markup |
 | `src/schemes.css` | Every colour scheme, for light and dark | Layout |
 | `src/lib/<feature>` | Components and their pure helpers | Direct `invoke` calls |
@@ -51,6 +55,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **Evaluations are kept** per position in `evals.db` (`crates/games/src/cache.rs`), so no position is worked out twice. The settings limit its age and size. The second-best score is kept too, so many tried moves are judged without the engine (`knownDrop` in `judge.ts`).
 
 **Explanations** say only what the engine's line proves. `crates/chess/src/explain.rs` finds what a line wins and how, `src/lib/review/reasons.ts` puts it into words. No sure fact means no sentence.
+
+**A line under the mouse** is shown on the board by `Peek` (`src/lib/engine/peek.svelte.ts`), and its list stands still meanwhile, or the moves would change under the mouse. Nothing of it reaches the game.
 
 **The second engine** is only shown. Its scores are never kept, because engines count depth in their own way.
 
@@ -64,11 +70,19 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Syncing** happens in `src-tauri/src/phone.rs`. A computer listens only after Start, until Stop or the end of the app. The setting `linkStart` presses Start by itself. The phone connects, compares both sides and tells the computer what to change. Each crate has a `sync.rs` for its own data. Accounts, reviews and training only grow. Saved games are compared with the last time, so deleting works too, and a game that changed on both sides is kept twice. Raise `VERSION` in `crates/link/src/request.rs` when the messages change.
 
+**A nearby game** (`src/lib/play/nearby.svelte.ts`) uses the same line with a port and a short code of its own, new for each invitation. The host has the game and the clock. The guest only says what it wants and shows the state that comes back. `src-tauri/src/nearby.rs` carries the messages and knows no chess. When the line breaks, the clock waits and the guest comes back by itself.
+
 **The QR code** is drawn and read by `qr`, and the phone looks through the camera of the web view. The scanner plugin of Tauri needs Google Play Services, which F-Droid does not allow.
 
 **A borrowed engine** gets the commands of the phone after a check in `crates/engine/src/lent.rs`. A phone may never set a file or a folder.
 
 **Openings** are never written into the code. Names come from the Lichess list in `crates/chess/assets`, plans and main lines from the downloaded Wikibooks pages (CC BY-SA 4.0, so the source is always shown).
+
+**Every text** is written in English in the code and goes through `t()`, or `Say.svelte` when a part of it is not plain text. Write whole sentences with `{names}`, never glued pieces. A number called `n` picks the plural. Lists such as `definitions.ts` stay English and are translated where they are shown. So do names inside PGN files, opening names and the Wikibooks pages. Errors from Rust are translated by `translateError`, with `{0}` for each value. A new text needs its line in every JSON file, a missing one is shown in English.
+
+**A new language** is a JSON file and an entry in `LANGUAGES` (`language.svelte.ts`), and an option in `definitions.ts`.
+
+**Right to left**: use `margin-inline-start` and `text-align: start`, never left and right. Boards, moves and engine lines have `dir="ltr"`, names from outside have `dir="auto"` or a `<bdi>`.
 
 **Sounds** are plain WAV files in `src/assets/sounds`, read by `src/lib/board/sound.ts` itself, because the Linux web view has no decoder of its own. It also needs `gst-plugins-good` to be heard, so the packages ask for it.
 
@@ -86,11 +100,21 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **The map** is a graph: one lane per line, one row per half-move, and long quiet stretches folded. `src/lib/map/graph.ts` decides what goes where, `view.svelte.ts` what is open, `hints.ts` adds the better moves. A line has the colour of its move's label. `grow.ts` is the Explore button: the best moves for the side at the bottom, and the replies people play. All of it is one undo step.
 
+**The settings button at the board** opens `src/lib/settings/QuickSettings.svelte`. It only lists keys from `definitions.ts`, so a setting is still described once.
+
+**Hidden labels** (`label-…` settings) are left out in `review.svelte.ts`. Reports and explanations still name them.
+
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
+
+**A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. For a photo of a real board the person sets the corners, and ChessLens, an optional download, reads bigger pictures of the squares that also show the tops of the pieces (`overSquares`). What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
+
+**A scoresheet** is cut into cells between the corners a person sets (`cell.ts`). A model, an optional download, says how well each text fits a cell, and `find_game` in `crates/picture/src/sheet.rs` follows the 100 best games through all cells, so the rules correct what was misread. A corrected move changes those after it, without a new look at the picture.
 
 **A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.
 
 **Account rules** (`crates/games/src/rules.rs`) say which games of an account count. The others are hidden, never deleted, so every query about your games must leave out `hidden`.
+
+**Searching by pieces** (`crates/chess/src/pattern.rs`) plays through every game that matches the other filters, on all cores. A million games take a second or two, so there is no index for it. Pieces in the middle of an exchange do not count.
 
 **Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept. Coordinates and the questions without a board are sprints without puzzles.
 

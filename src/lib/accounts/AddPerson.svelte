@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Source } from '../api';
   import { collection } from '../games/collection.svelte';
+  import { t } from '../language/language.svelte';
 
   interface Props {
     /** Somebody to prepare against. The statistics stay about you. */
@@ -34,9 +35,9 @@
 </script>
 
 <form onsubmit={add}>
-  <label for="{id}-name">Name</label>
+  <label for="{id}-name">{t('Name')}</label>
   <input id="{id}-name" type="text" maxlength="60" autocomplete="off" bind:value={name} />
-  <label for="{id}-lichess">Lichess username</label>
+  <label for="{id}-lichess">{t('Lichess username')}</label>
   <input
     id="{id}-lichess"
     type="text"
@@ -45,7 +46,7 @@
     spellcheck="false"
     bind:value={lichess}
   />
-  <label for="{id}-chesscom">Chess.com username</label>
+  <label for="{id}-chesscom">{t('Chess.com username')}</label>
   <input
     id="{id}-chesscom"
     type="text"
@@ -57,10 +58,10 @@
 
   <div>
     <button type="submit" class="primary" disabled={isBusy || !accounts.length}>
-      {isBusy ? 'Linking…' : 'Link accounts'}
+      {isBusy ? t('Linking…') : t('Link accounts')}
     </button>
     {#if ondone && collection.people.length > (isRival ? 1 : 0)}
-      <button type="button" onclick={ondone}>Cancel</button>
+      <button type="button" onclick={ondone}>{t('Cancel')}</button>
     {/if}
   </div>
 </form>

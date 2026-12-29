@@ -1,6 +1,7 @@
 /** Every setting the app has. The settings screen is built from this list. */
 
 import type { LayoutKey } from '../layout/layout';
+import { ALL_LABELS, LABELS, type Label } from '../review/judge';
 import { isPhone } from '../ui/device';
 import { SHORTCUTS } from './shortcuts';
 
@@ -11,8 +12,10 @@ interface Base {
   area: string;
   label: string;
   help?: string;
+  /** Drawn before the name. */
+  badge?: Label;
   /** Hidden unless another setting is shown and has this value, or another one. */
-  onlyIf?: { key: string; value: string } | { key: string; not: string };
+  onlyIf?: { key: string; value: string | boolean } | { key: string; not: string };
 }
 export type Definition = Base &
   (
@@ -42,6 +45,19 @@ export type Definition = Base &
   );
 
 const option = <const T extends string>(value: T, label: string) => ({ value, label });
+
+/** One switch for each label. */
+type LabelSwitch = {
+  [L in Label]: Base & { key: `label-${L}`; kind: 'toggle'; value: true; badge: L };
+}[Label];
+const LABEL_SWITCHES = ALL_LABELS.map((badge) => ({
+  key: `label-${badge}`,
+  area: 'Move labels',
+  label: LABELS[badge].name,
+  kind: 'toggle',
+  value: true,
+  badge,
+})) as LabelSwitch[];
 
 export const DEFINITIONS = [
   {
@@ -97,6 +113,13 @@ export const DEFINITIONS = [
     kind: 'choice',
     value: 'white',
     options: [option('white', 'White'), option('black', 'Black')],
+  },
+  {
+    key: 'scrollSteps',
+    area: 'Board',
+    label: 'Scroll on the board to go through the moves',
+    kind: 'toggle',
+    value: true,
   },
   { key: 'legalDots', area: 'Board', label: 'Show legal moves', kind: 'toggle', value: true },
   {
@@ -203,6 +226,13 @@ export const DEFINITIONS = [
     label: 'Arrow for the best move',
     kind: 'toggle',
     value: false,
+  },
+  {
+    key: 'linePreview',
+    area: 'Analysis',
+    label: 'Show an engine move on the board when pointing at it',
+    kind: 'toggle',
+    value: true,
   },
   {
     key: 'plan',
@@ -462,11 +492,77 @@ export const DEFINITIONS = [
   },
   { key: 'takebacks', area: 'Bot games', label: 'Allow takebacks', kind: 'toggle', value: true },
   {
+    key: 'friendBoard',
+    area: 'Board',
+    label: 'Board for two players',
+    kind: 'choice',
+    value: 'turn',
+    options: [
+      option('turn', 'Turns after each move'),
+      option('table', 'Top pieces upside down'),
+      option('stay', 'Never turns'),
+    ],
+  },
+  {
     key: 'botEvalBar',
     area: 'Bot games',
     label: 'Evaluation bar during the game',
     kind: 'toggle',
     value: false,
+  },
+
+  {
+    key: 'clockMinutes',
+    area: 'Chess clock',
+    label: 'Minutes for each player',
+    kind: 'range',
+    value: 10,
+    min: 1,
+    max: 120,
+    step: 1,
+    unit: ' min',
+  },
+  {
+    key: 'clockSeconds',
+    area: 'Chess clock',
+    label: 'Seconds for each move',
+    kind: 'range',
+    value: 5,
+    min: 0,
+    max: 60,
+    step: 1,
+    unit: ' s',
+  },
+  {
+    key: 'clockMode',
+    area: 'Chess clock',
+    label: 'What the seconds do',
+    kind: 'choice',
+    value: 'increment',
+    options: [
+      option('increment', 'Are added after each move'),
+      option('delay', 'Pass before the clock runs'),
+    ],
+  },
+  {
+    key: 'clockUneven',
+    area: 'Chess clock',
+    label: 'Less or more time for one player',
+    help: 'For the one on the left, or at the top.',
+    kind: 'toggle',
+    value: false,
+  },
+  {
+    key: 'clockOtherMinutes',
+    area: 'Chess clock',
+    label: 'Minutes for that player',
+    onlyIf: { key: 'clockUneven', value: true },
+    kind: 'range',
+    value: 5,
+    min: 1,
+    max: 120,
+    step: 1,
+    unit: ' min',
   },
 
   {
@@ -718,6 +814,14 @@ export const DEFINITIONS = [
   },
   { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
   {
+    key: 'language',
+    area: 'General',
+    label: 'Language',
+    kind: 'choice',
+    value: 'auto',
+    options: [option('auto', 'Same as system'), option('en', 'English'), option('ar', 'العربية')],
+  },
+  {
     key: 'linkStart',
     area: isPhone ? 'Computer' : 'Phone',
     label: isPhone ? 'Sync when the app opens' : 'Start with the app',
@@ -739,6 +843,7 @@ export const DEFINITIONS = [
     ],
   },
 
+  ...LABEL_SWITCHES,
   ...SHORTCUTS,
 ] as const satisfies readonly Definition[];
 

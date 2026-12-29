@@ -21,6 +21,10 @@ pub enum Error {
     #[error("No finished game was found at this link.")]
     NoGameAtLink,
     #[error(
+        "This link does not lead to a game. Open the game on Lichess or Chess.com and copy the link from there."
+    )]
+    UnknownLink,
+    #[error(
         "There are more than {0} games in it. Add it in Downloads, Databases, to search them all."
     )]
     TooMany(usize),

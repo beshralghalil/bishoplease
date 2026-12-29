@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import { getDesk } from '../desk.svelte';
+  import { isolate, t } from '../language/language.svelte';
   import { people } from '../people/people.svelte';
   import { settings } from '../settings/settings.svelte';
   import { notices } from '../ui/notices.svelte';
@@ -14,7 +15,8 @@
 
   const MAIA = 'Maia-3';
   const engines = $derived(analysis.list?.engines ?? []);
-  const aboutOf = (id: string) => analysis.list?.offers.find((offer) => offer.id === id)?.about;
+  const aboutOf = (id: string) =>
+    analysis.list?.offers.find((offer) => offer.id === id)?.about ?? '';
   /** The engine whose settings are open. */
   let open = $state<string>();
 
@@ -30,21 +32,21 @@
 </script>
 
 <main class="page">
-  <h1>Engines</h1>
+  <h1>{t('Engines')}</h1>
   <div class="content">
     {#if engines.length || people.isInstalled}
       <section aria-labelledby="your-engines">
-        <h2 id="your-engines">Your engines</h2>
+        <h2 id="your-engines">{t('Your engines')}</h2>
         <ul>
           {#each engines as engine (engine.id)}
             {const { id, name, program } = $derived(engine)}
-            <Row title={name} about={aboutOf(id) ?? program}>
+            <Row title={name} about={t(aboutOf(id)) || isolate(program)}>
               {#if id === analysis.active?.id}
-                <b class="on">In use</b>
+                <b class="on">{t('In use')}</b>
               {:else}
-                {#if id === analysis.second?.active?.id}<b class="on">Second engine</b>{/if}
+                {#if id === analysis.second?.active?.id}<b class="on">{t('Second engine')}</b>{/if}
                 <button type="button" onclick={() => run(() => api.useEngine(id))}>
-                  Use <span class="visually-hidden">{name}</span>
+                  {t('Use')} <span class="visually-hidden">{name}</span>
                 </button>
               {/if}
               <button
@@ -52,10 +54,10 @@
                 aria-expanded={open === id}
                 onclick={() => (open = open === id ? undefined : id)}
               >
-                Settings <span class="visually-hidden">of {name}</span>
+                {t('Settings')} <span class="visually-hidden">{name}</span>
               </button>
               <button type="button" onclick={() => run(() => api.removeEngine(id))}>
-                Remove <span class="visually-hidden">{name}</span>
+                {t('Remove')} <span class="visually-hidden">{name}</span>
               </button>
             </Row>
             {#if open === id}
@@ -63,9 +65,9 @@
             {/if}
           {/each}
           {#if people.isInstalled}
-            <Row title={MAIA} about="Plays like people of any rating.">
+            <Row title={MAIA} about={t('Plays like people of any rating.')}>
               <button type="button" onclick={playMaia}>
-                Play <span class="visually-hidden">against {MAIA}</span>
+                {t('Play')} <span class="visually-hidden">{MAIA}</span>
               </button>
             </Row>
           {/if}
@@ -74,15 +76,15 @@
     {/if}
 
     <section aria-labelledby="cloud-engines">
-      <h2 id="cloud-engines">Cloud engines</h2>
-      <p class="muted">Nothing to install.</p>
+      <h2 id="cloud-engines">{t('Cloud engines')}</h2>
+      <p class="muted">{t('Nothing to install.')}</p>
       <ul>
         {#each CLOUDS as { id, setting, name, about } (id)}
           {const isAdded = $derived(settings.values[setting])}
-          <Row title={name} {about}>
-            {#if isAdded}<b class="on">In use</b>{/if}
+          <Row title={name} about={t(about)}>
+            {#if isAdded}<b class="on">{t('In use')}</b>{/if}
             <button type="button" onclick={() => settings.set(setting, !isAdded)}>
-              {isAdded ? 'Remove' : 'Add'} <span class="visually-hidden">{name}</span>
+              {isAdded ? t('Remove') : t('Add')} <span class="visually-hidden">{name}</span>
             </button>
           </Row>
         {/each}
@@ -90,16 +92,16 @@
     </section>
 
     <section aria-labelledby="more-engines">
-      <h2 id="more-engines">Get more engines</h2>
+      <h2 id="more-engines">{t('Get more engines')}</h2>
       {#if !people.isInstalled}
         <ul>
           <Row
             title={MAIA}
-            about="Plays like people of any rating. University of Toronto, AGPL-3.0, 21 MB."
+            about={t('Plays like people of any rating. University of Toronto, AGPL-3.0, 21 MB.')}
             task={people.task}
           >
             <button type="button" onclick={() => people.install()}>
-              Install <span class="visually-hidden">{MAIA}</span>
+              {t('Install')} <span class="visually-hidden">{MAIA}</span>
             </button>
           </Row>
         </ul>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from '../api';
   import { getDesk } from '../desk.svelte';
+  import { isRightToLeft, t } from '../language/language.svelte';
   import Icon from '../ui/Icon.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import { collection } from './collection.svelte';
@@ -14,7 +15,7 @@
 
   let isOpen = $state(false);
   let text = $state('');
-  let place = $state({ left: 0, top: 0 });
+  let place = $state({ start: 0, top: 0 });
   let button: HTMLButtonElement;
   let popover: HTMLElement;
 
@@ -37,8 +38,8 @@
     isOpen = newState === 'open';
     if (!isOpen) return;
     text = '';
-    const { left, bottom } = button.getBoundingClientRect();
-    place = { left, top: bottom + 6 };
+    const { left, right, bottom } = button.getBoundingClientRect();
+    place = { start: isRightToLeft() ? innerWidth - right : left, top: bottom + 6 };
   }
 
   function choose(open: () => unknown) {
@@ -61,18 +62,18 @@
 </script>
 
 <button type="button" class="open" popovertarget={menu} bind:this={button}>
-  <span class="on-phone"><Icon name="open" /></span><span class="words">Choose a game</span><Icon
-    name="down"
-  />
+  <span class="on-phone"><Icon name="open" /></span><span class="words">
+    {t('Choose a game')}
+  </span><Icon name="down" />
 </button>
 <div
   id={menu}
   class="sheet"
   popover
   role="dialog"
-  aria-label="Choose a game"
+  aria-label={t('Choose a game')}
   tabindex="-1"
-  style:left="{place.left}px"
+  style:inset-inline-start="{place.start}px"
   style:top="{place.top}px"
   bind:this={popover}
   {ontoggle}
@@ -81,24 +82,24 @@
   {#if isOpen}
     <input
       type="search"
-      aria-label="Search your games"
-      placeholder="Player, opening, event or date"
+      aria-label={t('Search your games')}
+      placeholder={t('Player, opening, event or date')}
       bind:value={text}
       {@attach focus}
     />
     <div class="results" aria-busy={own.isBusy}>
       {#if own.problem}<p role="alert">{own.problem}</p>{/if}
       {#if games.length}
-        <h3>Your games</h3>
+        <h3>{t('Your games')}</h3>
         <GameList {games} onopen={({ id }) => choose(() => desk.openFound(id))} />
         {#if total > SHOWN}
           <p class="muted">
-            The newest {SHOWN} of {total.toLocaleString()}. Type to find older ones.
+            {t('The newest {shown} of {total}. Type to find older ones.', { shown: SHOWN, total })}
           </p>
         {/if}
       {/if}
       {#if files.length}
-        <h3>Saved games</h3>
+        <h3>{t('Saved games')}</h3>
         <ul>
           {#each files as { name, result } (name)}
             <li>
@@ -110,16 +111,16 @@
         </ul>
       {/if}
       {#if !games.length && !files.length && !own.isBusy && saved.answer}
-        <p class="muted">{text ? 'No game matches.' : 'No games yet.'}</p>
+        <p class="muted">{text ? t('No game matches.') : t('No games yet.')}</p>
       {/if}
     </div>
     <footer>
       <button type="button" class="link" onclick={() => choose(() => desk.go('games'))}>
-        All games and databases
+        {t('All games and databases')}
       </button>
       {#if !collection.own.length}
         <button type="button" class="link" onclick={() => choose(() => desk.go('accounts'))}>
-          Link an account
+          {t('Link an account')}
         </button>
       {/if}
     </footer>
@@ -180,7 +181,7 @@
     justify-content: space-between;
     width: 100%;
     padding: 7px 10px;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }

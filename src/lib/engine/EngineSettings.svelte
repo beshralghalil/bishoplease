@@ -1,24 +1,34 @@
 <script lang="ts">
   import * as api from '../api';
   import type { EngineOption, InstalledEngine, Limit } from '../api';
+  import { t } from '../language/language.svelte';
   import Field from '../settings/Field.svelte';
   import { notices } from '../ui/notices.svelte';
   import type { Analysis } from './analysis.svelte';
 
-  let { analysis, engine }: { analysis: Analysis; engine: InstalledEngine } = $props();
+  interface Props {
+    analysis: Analysis;
+    engine: InstalledEngine;
+    /** Only when to stop, and how many lines to show. */
+    isBrief?: boolean;
+  }
+
+  let { analysis, engine, isBrief = false }: Props = $props();
 
   const id = $props.id();
   /** Shown first, in plain words. The rest keep the engine's own names. */
   const COMMON: Record<string, { label: string; help: string }> = {
-    MultiPV: { label: 'Lines', help: 'How many candidate moves to show.' },
-    Threads: { label: 'Threads', help: 'More is faster, but slows down the computer.' },
-    Hash: { label: 'Memory (MB)', help: 'Helps in long analyses.' },
+    MultiPV: { label: t('Lines'), help: t('How many candidate moves to show.') },
+    Threads: { label: t('Threads'), help: t('More is faster, but slows down the computer.') },
+    Hash: { label: t('Memory (MB)'), help: t('Helps in long analyses.') },
   };
   /** The app sets these itself. */
   const HIDDEN = ['UCI_ShowWDL', 'UCI_LimitStrength', 'UCI_Elo', 'UCI_Chess960', 'Ponder'];
 
   const options = $derived.by(() => {
-    const shown = engine.available.filter(({ name }) => !HIDDEN.includes(name));
+    const shown = engine.available.filter(({ name }) =>
+      isBrief ? name === 'MultiPV' : !HIDDEN.includes(name),
+    );
     const common = Object.keys(COMMON);
     const rank = ({ name }: EngineOption) => common.indexOf(name) + 1 || common.length + 1;
     return shown.sort((a, b) => rank(a) - rank(b));
@@ -47,7 +57,13 @@
       return set(target, option.name, String(value));
     }
     input.value = valueOf(target, option);
-    notices.fail(`${option.name} must be between ${option.min} and ${option.max}.`);
+    notices.fail(
+      t('{name} must be between {min} and {max}.', {
+        name: option.name,
+        min: option.min,
+        max: option.max,
+      }),
+    );
   }
 
   function setLimit(target: InstalledEngine, limit: Limit) {
@@ -68,8 +84,12 @@
   }
 </script>
 
-{#if engine.id !== analysis.active?.id}
-  <Field id="{id}-second" label="Second engine" help="Shows its lines too. Both share the threads.">
+{#if !isBrief && engine.id !== analysis.active?.id}
+  <Field
+    id="{id}-second"
+    label={t('Second engine')}
+    help={t('Shows its lines too. Both share the threads.')}
+  >
     <input
       id="{id}-second"
       type="checkbox"
@@ -84,14 +104,14 @@
 {const { limit } = $derived(engine)}
 <Field
   id="{id}-limit"
-  label="Stop thinking"
+  label={t('Stop thinking')}
   onreset={limit.kind === 'never' ? undefined : () => setLimit(engine, LIMITS.never)}
 >
   {#if limit.kind !== 'never'}
     <input
       type="number"
       min="1"
-      aria-label={limit.kind === 'depth' ? 'Depth' : 'Seconds'}
+      aria-label={limit.kind === 'depth' ? t('Depth') : t('Seconds')}
       value={limit.kind === 'depth' ? limit.value : limit.value / 1000}
       onchange={(event) => setLimitValue(engine, event.currentTarget)}
     />
@@ -100,9 +120,9 @@
     id="{id}-limit"
     bind:value={() => limit.kind, (kind) => void setLimit(engine, LIMITS[kind])}
   >
-    <option value="never">Never</option>
-    <option value="depth">At a depth</option>
-    <option value="milliseconds">After some seconds</option>
+    <option value="never">{t('Never')}</option>
+    <option value="depth">{t('At a depth')}</option>
+    <option value="milliseconds">{t('After some seconds')}</option>
   </select>
 </Field>
 
@@ -114,7 +134,7 @@
   <Field
     id={field}
     label={COMMON[name]?.label ?? name}
-    help={[COMMON[name]?.help, isAutomatic && 'Set automatically.'].filter(Boolean).join(' ')}
+    help={[COMMON[name]?.help, isAutomatic && t('Set automatically.')].filter(Boolean).join(' ')}
     onreset={name in engine.options ? () => set(engine, name, undefined) : undefined}
   >
     {#if option.kind === 'check'}
@@ -149,14 +169,16 @@
   </Field>
 {/each}
 
-<button
-  type="button"
-  class="reset"
-  disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
-  onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
->
-  Reset this engine
-</button>
+{#if !isBrief}
+  <button
+    type="button"
+    class="reset"
+    disabled={!Object.keys(engine.options).length && engine.limit.kind === 'never'}
+    onclick={() => run(() => api.configureEngine(engine.id, {}, { kind: 'never' }))}
+  >
+    {t('Reset this engine')}
+  </button>
+{/if}
 
 <style>
   input[type='number'] {

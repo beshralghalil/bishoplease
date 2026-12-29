@@ -2,6 +2,7 @@
   const ICONS = {
     add: 'M12 5v14M5 12h14',
     back: 'm14 6-6 6 6 6',
+    clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M12 8v4l3 2',
     close: 'm6 6 12 12M18 6 6 18',
     compare: 'M4 5h6v14H4zM14 5h6v14h-6z',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
@@ -25,6 +26,7 @@
     name: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01',
     open: 'M3 6h6l2 2h10v11H3z',
     person: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',
+    pause: 'M8 5v14M16 5v14',
     phone: 'M7 3h10v18H7zM11 18h2',
     play: 'M8 5v14l11-7z',
     promote: 'M12 20V5M6 11l6-6 6 6',
@@ -44,12 +46,21 @@
 </script>
 
 <script lang="ts">
+  const TURNS: IconName[] = ['back', 'forward', 'right', 'undo', 'redo', 'skip'];
+
   let { name }: { name: IconName } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" class={{ turns: TURNS.includes(name) }}>
+  <path d={ICONS[name]} />
+</svg>
 
 <style>
+  /* Arrows point the way you read. What stays left to right, such as a board, has its own `dir`. */
+  .turns:dir(rtl) {
+    scale: -1 1;
+  }
+
   svg {
     display: block;
     flex: none;

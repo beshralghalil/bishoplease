@@ -1,4 +1,5 @@
 import * as api from '../api';
+import { t } from '../language/language.svelte';
 import { settings } from '../settings/settings.svelte';
 import { notices } from '../ui/notices.svelte';
 import { isDue } from './due';
@@ -22,13 +23,16 @@ class Updates {
       return;
     }
     if (!this.newer) return;
-    notices.tell(`Version ${this.newer} is out.`, { label: 'Download', run: this.download });
+    notices.tell(t('Version {version} is out.', { version: this.newer }), {
+      label: t('Download'),
+      run: this.download,
+    });
   }
 
   look = () =>
     notices.attempt(async () => {
       await this.#look();
-      if (!this.newer) notices.tell('You have the newest version.');
+      if (!this.newer) notices.tell(t('You have the newest version.'));
     });
 
   download = () => void notices.attempt(api.openDownloads);

@@ -9,8 +9,6 @@ pub use model::{Guess, Human, RATINGS, install, is_installed, pick};
 pub enum Error {
     #[error(transparent)]
     Net(#[from] net::Error),
-    #[error("The human model could not be saved: {0}.")]
-    Io(#[from] std::io::Error),
     #[error("The human model is not installed.")]
     Missing,
     #[error("The human model could not be used: {0}.")]

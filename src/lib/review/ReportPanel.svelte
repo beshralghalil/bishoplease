@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Color } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { moveNumber } from '../moves/notation';
   import San from '../moves/San.svelte';
   import { settings } from '../settings/settings.svelte';
@@ -30,16 +31,18 @@
     moves={report.moves}
     {total}
     currentId={study.currentId}
-    onselect={(id) => study.select(id)}
+    onselect={(id) => study.select(id, false)}
   />
 {/snippet}
 
-<section aria-label="Game review">
+<section aria-label={t('Game review')}>
   {#if progress}
-    <p role="status">Looking at move {progress.done} of {progress.total}…</p>
-    <progress max={progress.total} value={progress.done} aria-label="Review"></progress>
+    <p role="status">
+      {t('Looking at move {done} of {total}…', { done: progress.done, total: progress.total })}
+    </p>
+    <progress max={progress.total} value={progress.done} aria-label={t('Review')}></progress>
     {@render graph(progress.total)}
-    <button type="button" onclick={() => review.stop()}>Stop</button>
+    <button type="button" onclick={() => review.stop()}>{t('Stop')}</button>
   {:else if review.isComplete}
     {#if result}<p><b>{result}</b></p>{/if}
     {@render graph(report.moves.length)}
@@ -54,14 +57,14 @@
       <tbody>
         <tr class="accuracy">
           <td><span class="white">{percent(report.accuracy.white)}</span></td>
-          <th scope="row">Accuracy</th>
+          <th scope="row">{t('Accuracy')}</th>
           <td><span class="black">{percent(report.accuracy.black)}</span></td>
         </tr>
         {#each ALL_LABELS as label (label)}
           {const { white, black } = $derived(report.counts)}
           <tr style:color={white[label] + black[label] ? `var(--${label})` : 'var(--muted)'}>
             <td>{white[label]}</td>
-            <th scope="row"><Badge {label} isSilent />{LABELS[label].name}</th>
+            <th scope="row"><Badge {label} isSilent />{t(LABELS[label].name)}</th>
             <td>{black[label]}</td>
           </tr>
         {/each}
@@ -70,21 +73,22 @@
     <div class="actions">
       {#if report.moments.length}
         <button type="button" class="primary" onclick={() => desk.toNextMoment(true)}>
-          Go through the key moves
+          {t('Go through the key moves')}
         </button>
       {/if}
       {#each sides as side (side)}
         {#if mistakes(side)}
           <button type="button" onclick={() => desk.replayMistakes(side)}>
-            Replay {side === desk.yourSide ? 'my' : `${side === 'white' ? 'White' : 'Black'}’s`}
-            mistakes
+            {side === desk.yourSide
+              ? t('Replay my mistakes')
+              : t(side === 'white' ? 'Replay White’s mistakes' : 'Replay Black’s mistakes')}
           </button>
         {/if}
       {/each}
-      <button type="button" onclick={() => desk.report(true)}>Review again</button>
+      <button type="button" onclick={() => desk.report(true)}>{t('Review again')}</button>
     </div>
     {#if report.moments.length}
-      <h3>Key moves</h3>
+      <h3>{t('Key moves')}</h3>
       <ol>
         {#each report.moments as { node, color, verdict } (node.id)}
           <li>
@@ -99,10 +103,13 @@
                 <San san={node.san} {color} />
               </b>
               {#if verdict}
-                <span style:color="var(--{verdict.label})">{LABELS[verdict.label].name}</span>
+                <span style:color="var(--{verdict.label})">{t(LABELS[verdict.label].name)}</span>
                 {#if verdict.drop >= 1}
                   <span class="muted numbers drop">
-                    {Math.round(verdict.before)}% to {Math.round(verdict.after)}%
+                    {t('{before} to {after}', {
+                      before: `${Math.round(verdict.before)}%`,
+                      after: `${Math.round(verdict.after)}%`,
+                    })}
                   </span>
                 {/if}
               {/if}
@@ -112,12 +119,16 @@
       </ol>
     {/if}
   {:else if review.isEmpty}
-    <p class="muted">Play some moves or open a game to review it.</p>
+    <p class="muted">{t('Play some moves or open a game to review it.')}</p>
   {:else}
     <p>
-      Takes about {seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`}.
+      {seconds < 90
+        ? t('Takes about {n} seconds.', { n: seconds })
+        : t('Takes about {n} minutes.', { n: Math.round(seconds / 60) })}
     </p>
-    <button type="button" class="primary" onclick={() => desk.report()}>Review the game</button>
+    <button type="button" class="primary" onclick={() => desk.report()}>
+      {t('Review the game')}
+    </button>
   {/if}
 </section>
 
@@ -165,7 +176,7 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    padding-left: 18%;
+    padding-inline-start: 18%;
   }
 
   .accuracy > * {
@@ -201,7 +212,7 @@
     align-items: center;
     width: 100%;
     padding: 5px 8px;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }
@@ -211,7 +222,7 @@
   }
 
   .drop {
-    margin-left: auto;
+    margin-inline-start: auto;
     font-size: 0.875rem;
   }
 

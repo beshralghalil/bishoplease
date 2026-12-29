@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import { untrack } from 'svelte';
   import type { Color, MoveNode } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
@@ -176,43 +177,47 @@
   const focus = (input: HTMLInputElement) => input.select();
 </script>
 
-<section aria-label="Analysis map">
+<section aria-label={t('Analysis map')}>
   <header>
     <button type="button" class="quiet all" aria-pressed={showsAll} onclick={toggleAll}>
-      Unfold all
+      {t('Unfold all')}
     </button>
     <button
       type="button"
       class="quiet all explore"
-      title="Adds the best moves for {orientation === 'white'
-        ? 'White'
-        : 'Black'} from here on, and what players rated {values.yourRating} reply"
+      title={t(
+        'Adds the best moves for {side} from here on, and what players rated {rating} reply',
+        {
+          side: t(orientation === 'white' ? 'White' : 'Black'),
+          rating: String(values.yourRating),
+        },
+      )}
       disabled={growing !== undefined || review.progress !== undefined}
       onclick={() => desk.grow(orientation)}
     >
-      Explore
+      {t('Explore')}
     </button>
     <IconButton
       icon="compare"
-      label="Compare two lines"
+      label={t('Compare two lines')}
       disabled={!splitOf(study.nodes, study.currentId)}
       onclick={() => (comparing = true)}
     />
     <IconButton
       icon="name"
-      label={study.branch ? 'Name this side line' : 'Name this move'}
+      label={study.branch ? t('Name this side line') : t('Name this move')}
       disabled={!study.currentId}
       onclick={() => (naming = !naming)}
     />
     <IconButton
       icon="promote"
-      label="Make this the main line"
+      label={t('Make this the main line')}
       disabled={!study.branch}
       onclick={() => study.promote(study.currentId)}
     />
     <IconButton
       icon="trash"
-      label="Delete from this move on"
+      label={t('Delete from this move on')}
       shortcut="Delete"
       disabled={!study.currentId}
       onclick={() => study.delete(study.currentId)}
@@ -226,18 +231,19 @@
         name="name"
         maxlength="80"
         value={named.name}
-        aria-label="Name for {named.san}"
-        placeholder="Such as: Fried Liver Attack"
+        aria-label={t('Name for {san}', { san: named.san })}
+        placeholder={t('Such as: Fried Liver Attack')}
         onkeydown={(event) => event.key === 'Escape' && (naming = false)}
         {@attach focus}
       />
-      <button type="submit" class="primary">Save name</button>
+      <button type="submit" class="primary">{t('Save name')}</button>
     </form>
   {/if}
   <!-- Only shows a picture of what is already in the text. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="lines"
+    dir={isEmpty ? undefined : 'ltr'}
     bind:this={list}
     bind:clientHeight={height}
     bind:clientWidth={width}
@@ -251,7 +257,7 @@
     onclickcapture={hidePreview}
   >
     {#if isEmpty}
-      <p class="muted">Play a move, go back and try another.</p>
+      <p class="muted">{t('Play a move, go back and try another.')}</p>
     {:else}
       <div
         class="graph"
@@ -279,11 +285,11 @@
                 class="quiet fold"
                 tabindex="-1"
                 style:left="{lefts[quiet.lane]}px"
-                title="Show these moves"
+                title={t('Show these moves')}
                 onclick={() => view.openPlies(quiet.plies)}
               >
                 <span aria-hidden="true">⋮</span>
-                {Math.ceil(quiet.plies.length / 2)} quiet moves
+                {t('{n} quiet moves', { n: Math.ceil(quiet.plies.length / 2) })}
               </button>
             {/if}
             {#each dots.filter(isInView) as { node, lane, isBranch } (node.id)}
@@ -301,7 +307,7 @@
                   aria-current={isCurrent}
                   tabindex={isCurrent ? 0 : -1}
                   title={view.hints.has(node.id)
-                    ? 'The engine likes this more. Click to try it.'
+                    ? t('The engine likes this more. Click to try it.')
                     : undefined}
                   onclick={() => choose(node.id)}
                 >
@@ -309,14 +315,14 @@
                     {#if label}<Badge {label} isSilent />{:else}<i></i>{/if}
                   </span>
                   {#if node.parent === null}
-                    Start
+                    {t('Start')}
                   {:else}
                     <span>
                       <San san={node.san} color={moveNumber(node.fen).color} />{node.symbols
                         .map(symbolText)
                         .join('')}
                     </span>
-                    {#if label}<span class="visually-hidden">{LABELS[label].name}</span>{/if}
+                    {#if label}<span class="visually-hidden">{t(LABELS[label].name)}</span>{/if}
                   {/if}
                   {#if values.mapComments && node.comment}
                     <span class="comment" title={node.comment}>✎</span>
@@ -328,8 +334,8 @@
                     type="button"
                     class="quiet close"
                     tabindex="-1"
-                    aria-label="Fold {node.name || node.san}"
-                    title="Fold"
+                    aria-label={t('Fold {name}', { name: node.name || node.san })}
+                    title={t('Fold')}
                     onclick={() => view.toggle(node.id)}
                   >
                     <Icon name="down" />
@@ -349,7 +355,10 @@
                   <button
                     type="button"
                     class="quiet more"
-                    aria-label="Unfold {last.name || last.san}, {view.count(folded) - 1} more moves"
+                    aria-label={t('Unfold {name}, {n} more moves', {
+                      name: last.name || last.san,
+                      n: view.count(folded) - 1,
+                    })}
                     onclick={() => view.toggle(folded)}
                   >
                     +{view.count(folded) - 1}
@@ -359,13 +368,13 @@
                   <button
                     type="button"
                     class="quiet more"
-                    title="Goes on there: same position"
+                    title={t('Goes on there: same position')}
                     onclick={() => study.select(twin.id)}
                   >
                     = {moveNumber(twin.fen).number}{moveNumber(twin.fen).color === 'white'
                       ? '.'
                       : '…'}
-                    {twin.san || 'start'}
+                    {twin.san || t('Start')}
                   </button>
                 {:else if score && values.mapScores}
                   <ScoreChip {score} />

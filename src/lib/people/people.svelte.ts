@@ -1,4 +1,5 @@
 import * as api from '../api';
+import { t } from '../language/language.svelte';
 import { notices } from '../ui/notices.svelte';
 import { tasks } from '../ui/tasks.svelte';
 
@@ -13,7 +14,7 @@ class People {
 
   async install() {
     await notices.attempt(() =>
-      tasks.run('people', 'Maia-3, a model of people', api.installPeople),
+      tasks.run('people', t('Maia-3, a model of people'), api.installPeople),
     );
     await this.refresh();
   }
@@ -23,5 +24,5 @@ export const people = new People();
 
 export function showShare(share: number): string {
   const percent = Math.round(share * 100);
-  return percent < 1 ? 'fewer than 1%' : `${percent}%`;
+  return percent < 1 ? t('fewer than 1%') : `${percent}%`;
 }

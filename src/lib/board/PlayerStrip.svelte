@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Color } from '../api';
+  import { t } from '../language/language.svelte';
   import { formatTime } from '../play/clock';
   import { settings } from '../settings/settings.svelte';
   import PieceIcon from './PieceIcon.svelte';
@@ -15,20 +16,26 @@
     time?: number;
     /** It is their move in a game that is being played. */
     isActive?: boolean;
+    /** For a player on the other side of the device. */
+    isReversed?: boolean;
   }
 
-  let { name, title, rating, side, fen, time, isActive }: Props = $props();
+  let { name, title, rating, side, fen, time, isActive, isReversed }: Props = $props();
 
   const taken = $derived(captured(fen, side));
   const enemy = $derived(side === 'white' ? 'black' : 'white');
 </script>
 
-<div class={['strip', { active: isActive }]}>
+<div class={['strip', { active: isActive, reversed: isReversed }]}>
   {#if title}<b class="title">{title}</b>{/if}
-  <span class="name">{name}</span>
+  <span class="name" dir="auto">{name}</span>
   {#if rating}<span class="muted numbers">({rating})</span>{/if}
   {#if settings.values.captured}
-    <span class="captured" role="img" aria-label="{taken.pieces.length} pieces captured">
+    <span
+      class="captured"
+      role="img"
+      aria-label={t('{n} pieces captured', { n: taken.pieces.length })}
+    >
       {#each taken.pieces as piece, index (index)}
         <span class={{ first: piece !== taken.pieces[index - 1] }}>
           <PieceIcon letter={piece.toUpperCase()} color={enemy} />
@@ -52,6 +59,10 @@
     height: 28px;
   }
 
+  .reversed {
+    rotate: 180deg;
+  }
+
   .name {
     overflow: hidden;
     font-weight: 600;
@@ -69,21 +80,21 @@
 
   .captured {
     display: flex;
-    padding-left: 8px;
+    padding-inline-start: 8px;
   }
 
   .captured span {
     --piece-size: 20px;
     display: flex;
-    margin-left: -8px;
+    margin-inline-start: -8px;
   }
 
   .captured .first {
-    margin-left: 1px;
+    margin-inline-start: 1px;
   }
 
   .clock {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 0 8px;
     font-size: 1.125rem;
     font-weight: 650;

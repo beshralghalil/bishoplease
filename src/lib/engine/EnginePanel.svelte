@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Color, EngineLine, Ending } from '../api';
+  import { t } from '../language/language.svelte';
+  import { wheelSteps } from '../board/wheel';
   import ScoreChip from '../map/ScoreChip.svelte';
   import { moveNumber, turnOf } from '../moves/notation';
   import San from '../moves/San.svelte';
@@ -8,6 +10,7 @@
   import { Lookup } from '../ui/lookup.svelte';
   import type { Analysis } from './analysis.svelte';
   import { CLOUDS } from './clouds';
+  import type { Peek } from './peek.svelte';
 
   interface Props {
     analysis: Analysis;
@@ -16,11 +19,14 @@
     ending: Ending | null | undefined;
     /** Only the best line, without numbers about the search. */
     isSimple: boolean;
+    peek: Peek;
     onplay: (moves: string[]) => void;
+    /** Keeps a line without going there. */
+    onadd: (moves: string[]) => void;
     onsetup: () => void;
   }
 
-  let { analysis, fen, ending, isSimple, onplay, onsetup }: Props = $props();
+  let { analysis, fen, ending, isSimple, peek, onplay, onadd, onsetup }: Props = $props();
 
   const isOn = $derived(settings.values.engineOn);
   const isThreat = $derived(analysis.active !== undefined && settings.values.threat);
@@ -59,6 +65,40 @@
     });
   }
 
+  const wheel = wheelSteps();
+  /** Where the mouse was when it last scrolled. */
+  let scrolledAt = '';
+  const placeOf = ({ clientX, clientY }: MouseEvent) => `${clientX} ${clientY}`;
+
+  function point(
+    event: PointerEvent,
+    list: string,
+    lines: EngineLine[],
+    line: number,
+    step: number,
+  ) {
+    if (event.pointerType === 'touch' || isThreat || !settings.values.linePreview) return;
+    // Scrolling moves the line under a mouse that stands still.
+    if (placeOf(event) === scrolledAt) return;
+    peek.hold({ list, fen, lines, line, step });
+  }
+
+  function scroll(event: WheelEvent) {
+    if (!peek.held || event.ctrlKey) return;
+    event.preventDefault();
+    scrolledAt = placeOf(event);
+    const by = wheel(event);
+    if (by) peek.turn(by);
+  }
+
+  /** Keeps the move that is shown in sight. */
+  const follow = (step: number | undefined) => (line: HTMLElement) => {
+    const move = line.children[Math.max(step ?? 0, 0)];
+    if (!(move instanceof HTMLElement)) return;
+    const end = move.offsetLeft - line.offsetLeft + move.offsetWidth;
+    line.scrollLeft = step === undefined ? 0 : end - line.clientWidth;
+  };
+
   function toggle() {
     const isStopped = !analysis.isRunning;
     settings.set('engineOn', isStopped || !isOn);
@@ -66,36 +106,36 @@
   }
 </script>
 
-<section class="panel" aria-label="Engine">
+<section class="panel" aria-label={t('Engine')}>
   <header>
-    <h2>{analysis.active?.name ?? 'Engine'}</h2>
+    <h2>{analysis.active?.name ?? t('Engine')}</h2>
     {#if analysis.active}
       {#if !isSimple}<button
           type="button"
           class="quiet"
           aria-pressed={isThreat}
-          title="What the other side would do now (T)"
+          title={t('What the other side would do now (T)')}
           onclick={() => settings.set('threat', !isThreat)}
         >
-          Threat
+          {t('Threat')}
         </button>{/if}
       <button
         type="button"
         class="quiet"
         aria-pressed={hasArrow}
-        title="Show the best move on the board"
+        title={t('Show the best move on the board')}
         onclick={() => settings.set('engineArrows', !hasArrow)}
       >
-        Arrow
+        {t('Arrow')}
       </button>
       {#if !isSimple}<button
           type="button"
           class="quiet"
           aria-pressed={hasPlan}
-          title="Show where the pieces want to go"
+          title={t('Show where the pieces want to go')}
           onclick={() => settings.set('plan', !hasPlan)}
         >
-          Plan
+          {t('Plan')}
         </button>{/if}
       <label>
         <input
@@ -104,37 +144,42 @@
           checked={isOn && analysis.isRunning}
           onchange={toggle}
         />
-        On
+        {t('On')}
       </label>
     {/if}
   </header>
 
   {#if !analysis.active}
-    <p>No engine installed. <button type="button" onclick={onsetup}>Install one</button></p>
+    <p>
+      {t('No engine installed.')}
+      <button type="button" onclick={onsetup}>{t('Install one')}</button>
+    </p>
   {:else if ending}
     <p>{describeEnding(ending)}</p>
   {:else if !isOn || !analysis.isRunning}
-    <p class="muted">The engine is off.</p>
+    <p class="muted">{t('The engine is off.')}</p>
   {:else}
     {#if !isSimple}<p class="muted numbers">
         {#if thinking}
-          {isThreat ? 'Threat, depth' : 'Depth'}
-          {thinking.depth}{#if analysis.isFinished}, finished{:else}, {(
-              thinking.nps / 1_000_000
-            ).toFixed(1)} million positions per second{/if}
+          {isThreat ? t('Threat, depth') : t('Depth')}
+          {thinking.depth}{analysis.isFinished
+            ? t(', finished')
+            : t(', {speed} million positions per second', {
+                speed: (thinking.nps / 1_000_000).toFixed(1),
+              })}
         {:else}
-          Thinking…
+          {t('Thinking…')}
         {/if}
       </p>{/if}
-    {@render ranked(thinking?.fen ?? '', lines)}
+    {@render ranked('own', thinking?.fen ?? '', lines)}
     {#if second?.active}
       <h3>
         {second.active.name}
         {#if second.thinking}
-          <span class="muted numbers">Depth {second.thinking.depth}</span>
+          <span class="muted numbers">{t('Depth {depth}', { depth: second.thinking.depth })}</span>
         {/if}
       </h3>
-      {@render ranked(second.thinking?.fen ?? '', second.thinking?.lines ?? [])}
+      {@render ranked('second', second.thinking?.fen ?? '', second.thinking?.lines ?? [])}
     {/if}
   {/if}
   {#each clouds.filter(({ isShown }) => isShown()) as { id, name, lookup } (id)}
@@ -142,37 +187,54 @@
     <h3>
       {name}
       {#if answer?.known?.depth}
-        <span class="muted numbers">Depth {answer.known.depth}</span>
+        <span class="muted numbers">{t('Depth {depth}', { depth: answer.known.depth })}</span>
       {/if}
     </h3>
     {#if answer?.known}
-      {@render ranked(fen, answer.known.lines.slice(0, isSimple ? 1 : undefined))}
+      {@render ranked(id, fen, answer.known.lines.slice(0, isSimple ? 1 : undefined))}
     {:else}
       <p class="muted">
-        {lookup.problem ?? (answer ? 'It does not know this position.' : 'Asking…')}
+        {lookup.problem ?? (answer ? t('It does not know this position.') : t('Asking…'))}
       </p>
     {/if}
   {/each}
 </section>
 
-{#snippet ranked(fen: string, lines: EngineLine[])}
-  <ol class={{ simple: isSimple }}>
+{#snippet ranked(list: string, from: string, newest: EngineLine[])}
+  {const held = $derived(peek.held?.list === list ? peek.held : undefined)}
+  {const lines = $derived(held?.lines ?? newest)}
+  <ol
+    dir="ltr"
+    class={{ simple: isSimple }}
+    onpointerleave={peek.letGo}
+    onwheel={scroll}
+    {@attach () => peek.letGo}
+  >
     {#each lines as line, index (index)}
+      {const shown = $derived(held?.line === index ? held.step : undefined)}
       <li>
         {#if settings.values.evalStyle === 'chances' && line.chances}
-          <span class="chances numbers" title="White wins, draw, Black wins">
+          <span class="chances numbers" title={t('White wins, draw, Black wins')}>
             {line.chances.map((share) => Math.round(share / 10)).join('/')}
           </span>
         {:else}
           <ScoreChip score={line.score} />
         {/if}
-        <span class="line">
-          {#each numbered(fen, line.san) as { label, san, color }, step (step)}
+        <span class="line" {@attach follow(shown)}>
+          {#each numbered(held?.fen ?? from, line.san) as { label, san, color }, step (step)}
             <button
               type="button"
+              class={{ now: step === shown }}
               tabindex={step === 0 ? 0 : -1}
               disabled={isThreat}
               onclick={() => onplay(line.moves.slice(0, step + 1))}
+              onpointerenter={(event) => point(event, list, lines, index, step)}
+              onmousedown={(event) => {
+                if (event.button !== 1) return;
+                // Windows would start to scroll.
+                event.preventDefault();
+                onadd(line.moves);
+              }}
             >
               {label}<San {san} {color} />
             </button>
@@ -219,10 +281,11 @@
     }
 
     header label {
-      margin-left: auto;
+      margin-inline-start: auto;
     }
 
     header {
+      flex-wrap: wrap;
       gap: 2px;
     }
 
@@ -282,6 +345,7 @@
     opacity: 1;
   }
 
+  .line .now,
   .line button:hover:not(:disabled) {
     color: var(--accent);
     background: var(--accent-soft);

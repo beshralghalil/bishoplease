@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Say from '../language/Say.svelte';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { formatTime } from '../play/clock';
   import Icon from '../ui/Icon.svelte';
   import { SPRINTS, type Sprint } from './sprint.svelte';
@@ -13,16 +15,16 @@
   const focus = (button: HTMLElement) => button.focus();
 </script>
 
-<section class={['panel', sprint.isOver ? 'over' : 'ask']} aria-label="Puzzle sprint">
+<section class={['panel', sprint.isOver ? 'over' : 'ask']} aria-label={t('Puzzle sprint')}>
   {#if sprint.isOver}
-    <h2>{sprint.score} solved</h2>
+    <h2>{t('{score} solved', { score: sprint.score })}</h2>
     <p aria-live="polite">
       {#if isRecord && sprint.best}
-        A new record. Your best was {sprint.best}.
+        {t('A new record. Your best was {best}.', { best: sprint.best })}
       {:else if isRecord}
-        Your first score here.
+        {t('Your first score here.')}
       {:else if sprint.best}
-        Your best is {sprint.best}.
+        {t('Your best is {best}.', { best: sprint.best })}
       {/if}
     </p>
     <div class="actions">
@@ -32,19 +34,17 @@
         onclick={() => desk.sprint(sprint.mode)}
         {@attach focus}
       >
-        Again
+        {t('Again')}
       </button>
       {#if sprint.missed.length}
         <button
           type="button"
-          onclick={() => desk.solve({ title: 'Missed puzzles', exercises: sprint.missed })}
+          onclick={() => desk.solve({ title: t('Missed puzzles'), exercises: sprint.missed })}
         >
-          Try the {sprint.missed.length === 1
-            ? 'missed one'
-            : `${sprint.missed.length} missed ones`}
+          {t('Try the {n} missed ones', { n: sprint.missed.length })}
         </button>
       {/if}
-      <button type="button" onclick={desk.leave}>Done</button>
+      <button type="button" onclick={desk.leave}>{t('Done')}</button>
     </div>
   {:else}
     {#if sprint.left !== undefined}
@@ -52,15 +52,23 @@
         {formatTime(sprint.left)}
       </p>
     {/if}
-    <p class="score numbers"><b>{sprint.score}</b> solved</p>
-    <p class="misses" role="img" aria-label="{sprint.misses} of {misses} misses">
+    <p class="score numbers">
+      <Say text={'{score} solved'}>{#snippet score()}<b>{sprint.score}</b>{/snippet}</Say>
+    </p>
+    <p
+      class="misses"
+      role="img"
+      aria-label={t('{at} of {n} misses', { at: sprint.misses, n: misses })}
+    >
       {#each { length: misses }, index}
         <span class={{ used: index < sprint.misses }}><Icon name="close" /></span>
       {/each}
     </p>
-    <h2>{trainer.exercise?.side === 'black' ? 'Black' : 'White'} to move</h2>
+    <h2>
+      {t(trainer.exercise?.side === 'black' ? 'Black to move' : 'White to move')}
+    </h2>
     <p class={['answer', trainer.state]} aria-live="polite">
-      {trainer.state === 'wrong' ? 'Wrong.' : trainer.state === 'solved' ? 'Right.' : ''}
+      {trainer.state === 'wrong' ? t('Wrong.') : trainer.state === 'solved' ? t('Right.') : ''}
     </p>
   {/if}
 </section>

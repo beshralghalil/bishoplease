@@ -293,6 +293,8 @@ export interface GameQuery {
   outcome?: 'white' | 'black' | 'draw' | 'won' | 'lost';
   /** Games that reached this position. */
   fen?: string;
+  /** Pieces to look for. `placement` is the first part of a FEN. */
+  shown?: { placement: string; by: 'squares' | 'material' };
   skip?: number;
 }
 
@@ -325,6 +327,8 @@ export interface FoundGame {
   you: Color | null;
   /** Yours, if the game was reviewed. */
   accuracy: number | null;
+  /** After how many moves it shows the pieces you looked for. */
+  at: number | null;
 }
 
 /** A move people played in a position, and how their games ended. */
@@ -584,6 +588,40 @@ export const copyText = (text: string) => invoke<void>('copy_text', { text });
 /** Returns whether it was saved. */
 export const savePicture = (name: string, bytes: Uint8Array) =>
   invoke<boolean>('save_picture', { name, bytes });
+/** The copied picture. */
+export async function pastePicture(): Promise<ImageBitmap> {
+  const bytes = await invoke<ArrayBuffer>('paste_picture');
+  const width = new DataView(bytes).getUint32(0, true);
+  return createImageBitmap(new ImageData(new Uint8ClampedArray(bytes, 4), width));
+}
+/** 64 grey squares of 32 by 32 pixels, from a1 to h8. Gives 13 chances for each. */
+export const readSquares = (squares: Uint8Array) => invoke<number[]>('read_squares', { squares });
+/** Where the pieces stand, and the squares to check, counted from a8. */
+export interface ReadBoard {
+  placement: string;
+  unsure: number[];
+}
+export const hasPhotos = () => invoke<boolean>('has_photos');
+export const installPhotos = (onProgress: (done: number) => void) =>
+  invoke<void>('install_photos', { onProgress: new Channel(onProgress) });
+/** From each square with what stands on it, 32 by 64 pixels in colour, and how light it is. */
+export const readPhoto = (pieces: Uint8Array, light: Uint8Array) =>
+  invoke<ReadBoard>('read_photo', { pieces, light });
+/** What a cell of a scoresheet most likely says. */
+export interface SheetMove {
+  uci: string;
+  sure: boolean;
+  /** Every legal move, the likeliest first. */
+  choices: { san: string; uci: string }[];
+}
+export const hasSheets = () => invoke<boolean>('has_sheets');
+export const installSheets = (onProgress: (done: number) => void) =>
+  invoke<void>('install_sheets', { onProgress: new Channel(onProgress) });
+/** From grey pictures of the cells, 256 by 64 pixels each. */
+export const readSheet = (cells: Uint8Array) => invoke<SheetMove[]>('read_sheet', { cells });
+/** The same sheet again, with the moves you know, by their place in the game. */
+export const correctSheet = (fixed: Record<number, string>) =>
+  invoke<SheetMove[]>('correct_sheet', { fixed });
 export const exportPgn = () => invoke<boolean>('export_pgn');
 export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');
@@ -818,3 +856,45 @@ export const syncComputer = () => invoke<Round>('sync_computer');
 /** A phone was here. */
 export const onSynced = (handler: (round: Round) => void) =>
   listen<Round>('synced', ({ payload }) => handler(payload));
+
+/** A game with a player who has another device. */
+export interface Invitation {
+  code: string;
+  /** Of this device, with the port. The likely one is first. */
+  addresses: string[];
+}
+
+/** The guest only says what it wants. The host answers with everything there is to know. */
+export type NearbyMessage =
+  | { kind: 'hello'; name: string }
+  /** `at`: how many moves came before. */
+  | { kind: 'move'; at: number; uci: string }
+  /** `draw` offers one, or accepts it. */
+  | { kind: 'resign' | 'draw' | 'decline' }
+  | {
+      kind: 'state';
+      /** Another number is another game. */
+      game: number;
+      /** Of the host. */
+      name: string;
+      /** The side of the guest. */
+      you: Color;
+      fen: string | null;
+      moves: string[];
+      /** Milliseconds. */
+      time: Record<Color, number> | null;
+      /** Who offers a draw. */
+      offer: Color | null;
+      end: { winner: Color | 'draw'; reason: 'by resignation' | 'on time' | null } | null;
+    };
+
+export const inviteNearby = () => invoke<Invitation>('invite_nearby');
+export const joinNearby = (code: string, address: string) =>
+  invoke<void>('join_nearby', { code, address });
+export const sendNearby = (message: NearbyMessage) => invoke<void>('send_nearby', { message });
+export const leaveNearby = () => invoke<void>('leave_nearby');
+export const onNearby = (hear: (message: NearbyMessage) => void, lose: () => void) =>
+  Promise.all([
+    listen<NearbyMessage>('nearby', ({ payload }) => hear(payload)),
+    listen('nearby-lost', lose),
+  ]);

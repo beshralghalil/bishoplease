@@ -1,4 +1,5 @@
 import type { Patterns, Rate } from '../api';
+import { t } from '../language/language.svelte';
 
 export const PHASES: Record<string, string> = {
   opening: 'Opening, to move 10',
@@ -63,17 +64,22 @@ export function weakSpots({ phases, reasons, openings }: Patterns): Spot[] {
     1,
   );
   if (reason) {
-    const about = `${Math.round(share(reason) * 100)}% of your mistakes`;
-    spots.push({ title: REASONS[reason.name]!, about, themes: CURES[reason.name] });
+    const about = t('{share} of your mistakes', { share: `${Math.round(share(reason) * 100)}%` });
+    spots.push({ title: t(REASONS[reason.name]!), about, themes: CURES[reason.name] });
   }
   const phase = worst(phases, ENOUGH.moves);
   if (phase && PHASES[phase.name]) {
-    const about = `Your weakest part: ${Math.round(share(phase) * 100)} mistakes in 100 moves`;
-    spots.push({ title: PHASES[phase.name]!, about, themes: [phase.name] });
+    const about = t('Your weakest part: {n} mistakes in 100 moves', {
+      n: Math.round(share(phase) * 100),
+    });
+    spots.push({ title: t(PHASES[phase.name]!), about, themes: [phase.name] });
   }
   const opening = worst(openings, ENOUGH.games);
   if (opening) {
-    const about = `As ${opening.you === 'black' ? 'Black' : 'White'}, ${share(opening).toFixed(1)} mistakes per game`;
+    const about = t('As {side}, {count} mistakes per game', {
+      side: t(opening.you === 'black' ? 'Black' : 'White'),
+      count: share(opening).toFixed(1),
+    });
     spots.push({ title: opening.name, about });
   }
   return spots;

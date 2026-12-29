@@ -9,6 +9,13 @@ it('reads what it wrote', () => {
   expect(readLink(writeLink(LINK.code, LINK.address))).toEqual(LINK);
 });
 
+it('keeps games and syncing apart', () => {
+  const text = writeLink('ABC-DEF', LINK.address, 'game');
+  expect(readLink(text, 'game')).toEqual({ code: 'ABC-DEF', address: LINK.address });
+  expect(readLink(text)).toBeUndefined();
+  expect(readLink(writeLink(LINK.code, LINK.address), 'game')).toBeUndefined();
+});
+
 it('ignores the QR codes of other things', () => {
   for (const text of [
     '',

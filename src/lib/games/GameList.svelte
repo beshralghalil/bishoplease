@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { t } from '../language/language.svelte';
   import type { Snippet } from 'svelte';
   import type { FoundGame } from '../api';
+  import { nameSpeed } from '../accounts/rules';
   import { outcomeOf, showDay, titleOf } from './found';
 
   interface Props {
@@ -18,16 +20,19 @@
     {const outcome = $derived(outcomeOf(game.result, game.you))}
     <li>
       <button type="button" onclick={() => onopen(game)}>
-        <span class={['outcome', outcome.toLowerCase()]}>{outcome}</span>
+        <span class={['outcome', outcome.toLowerCase()]}>{t(outcome)}</span>
         <span class="about">
-          <span class="title">{titleOf(game)}</span>
-          <span class="muted">
-            {[game.opening, game.event, game.speed].filter(Boolean).slice(0, 2).join(', ')}
+          <span class="title" dir="auto">{titleOf(game)}</span>
+          <span class="muted" dir="auto">
+            {[game.opening, game.event, game.speed && nameSpeed(game.speed).toLowerCase()]
+              .filter(Boolean)
+              .slice(0, 2)
+              .join(', ')}
           </span>
         </span>
         {#if game.accuracy !== null}
-          <span class="accuracy numbers" title="Your accuracy">
-            {Math.round(game.accuracy)}% <span class="visually-hidden">accuracy</span>
+          <span class="accuracy numbers" title={t('Your accuracy')}>
+            {Math.round(game.accuracy)}% <span class="visually-hidden">{t('accuracy')}</span>
           </span>
         {/if}
         <span class="muted day">{showDay(game.played)}</span>
@@ -54,7 +59,7 @@
     align-items: center;
     min-width: 0;
     padding: 8px 10px;
-    text-align: left;
+    text-align: start;
     background: none;
     border-color: transparent;
   }

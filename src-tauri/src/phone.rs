@@ -122,6 +122,8 @@ fn serve(app: &AppHandle, mut line: Line) -> Result<(), Error> {
             Ok(entry) => Ok(engine::lend(line, &engines::launch(&entry), &entry.available)?),
             Err(error) => Ok(line.refuse(&error)?),
         },
+        // Games have a port and a code of their own.
+        Request::Game => Ok(line.refuse(&Error::NoGame)?),
         Request::Sync => {
             let result = serve_round(app, &mut line);
             if let Err(error) = &result {

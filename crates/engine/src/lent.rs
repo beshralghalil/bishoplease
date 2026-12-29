@@ -31,7 +31,7 @@ pub fn lend(
     let options: Vec<_> = config.options.iter().filter(is_about_computer).collect();
     line.send(&Ok::<_, String>(options))?;
 
-    let (input, mut output) = line.split()?;
+    let (input, mut output) = line.split(None)?;
     // Hangs up when the engine is gone, because that drops `output`.
     let answers = thread::spawn(move || io::copy(&mut stdout, &mut output));
     let mut own = own_options(config, available);

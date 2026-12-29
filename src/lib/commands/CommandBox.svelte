@@ -2,6 +2,7 @@
   import * as api from '../api';
   import type { SavedGame } from '../api';
   import { getDesk } from '../desk.svelte';
+  import { t } from '../language/language.svelte';
   import { DEFINITIONS, matches } from '../settings/definitions';
   import { settings } from '../settings/settings.svelte';
   import { showKey, SHORTCUTS, type Command } from '../settings/shortcuts';
@@ -40,10 +41,10 @@
 
   const items = $derived.by((): Item[] => {
     const actions = SHORTCUTS.filter(
-      ({ key, label }) => key !== 'keySearch' && isAvailable(key) && matches(query, label),
+      ({ key, label }) => key !== 'keySearch' && isAvailable(key) && matches(query, t(label)),
     ).map(({ key, label }) => ({
       id: key,
-      label,
+      label: t(label),
       hint: isPhone ? '' : showKey(settings.values[key]),
       run: commands[key],
     }));
@@ -53,16 +54,16 @@
       .map(({ name }) => ({
         id: `game ${name}`,
         label: name,
-        hint: 'Saved game',
+        hint: t('Saved game'),
         run: () => desk.openSaved(name),
       }));
     const options = DEFINITIONS.filter(
-      ({ kind, area, label }) => kind !== 'shortcut' && matches(query, area, label),
+      ({ kind, area, label }) => kind !== 'shortcut' && matches(query, t(area), t(label)),
     ).map(({ key, area, label }) => ({
       id: key,
-      label,
-      hint: `${area} setting`,
-      run: () => (area === 'Engines' ? desk.go('engines') : desk.openSettings(label)),
+      label: t(label),
+      hint: t('{area} setting', { area: t(area) }),
+      run: () => (area === 'Engines' ? desk.go('engines') : desk.openSettings(t(label))),
     }));
     return [...actions, ...saved, ...options].slice(0, MOST);
   });
@@ -86,13 +87,13 @@
   };
 </script>
 
-<Dialog title="Search" width="560px" {onclose}>
+<Dialog title={t('Search')} width="560px" {onclose}>
   <!-- svelte-ignore a11y_autofocus -->
   <input
     type="search"
     role="combobox"
-    aria-label="Search commands, games and settings"
-    placeholder="Commands, saved games and settings"
+    aria-label={t('Search commands, games and settings')}
+    placeholder={t('Commands, saved games and settings')}
     aria-expanded="true"
     aria-controls={list}
     aria-activedescendant={items.length ? `${list}-${chosen}` : undefined}
@@ -101,7 +102,7 @@
     bind:value={query}
     {onkeydown}
   />
-  <ul id={list} role="listbox" aria-label="Results">
+  <ul id={list} role="listbox" aria-label={t('Results')}>
     {#each items as item, index (item.id)}
       <!-- The search field handles the keys. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -117,7 +118,7 @@
       </li>
     {/each}
   </ul>
-  {#if !items.length}<p class="muted">Nothing found.</p>{/if}
+  {#if !items.length}<p class="muted">{t('Nothing found.')}</p>{/if}
 </Dialog>
 
 <style>

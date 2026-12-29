@@ -1,16 +1,20 @@
 <script lang="ts">
+  import { locale, speak } from './lib/language/language.svelte';
   import { onMount, untrack } from 'svelte';
   import { runBench } from './bench/bench';
   import * as api from './lib/api';
   import AccountsPage from './lib/accounts/AccountsPage.svelte';
   import BoardPage from './lib/BoardPage.svelte';
   import { prepareSounds } from './lib/board/sound';
+  import ClockPage from './lib/clock/ClockPage.svelte';
   import CommandBox from './lib/commands/CommandBox.svelte';
-  import { commandsFor, isAvailable, runKeys } from './lib/commands/commands';
+  import { commandsFor, isAvailable, runKeys, runMouse } from './lib/commands/commands';
   import { Desk, setDesk } from './lib/desk.svelte';
   import { collection } from './lib/games/collection.svelte';
   import DownloadsPage from './lib/downloads/DownloadsPage.svelte';
   import EditorPage from './lib/editor/EditorPage.svelte';
+  import { photos, sheets } from './lib/picture/models.svelte';
+  import PicturePage from './lib/picture/PicturePage.svelte';
   import EnginesPage from './lib/engine/EnginesPage.svelte';
   import GamesPage from './lib/games/GamesPage.svelte';
   import HomePage from './lib/home/HomePage.svelte';
@@ -47,6 +51,8 @@
   let isReady = $state(false);
 
   $effect(() => applyTheme(settings.values));
+  // Before anything is drawn, so lists made once are in the right language.
+  $effect.pre(() => speak(settings.values.language));
 
   // Also when the app opens, to drop what got too old.
   $effect(() => {
@@ -80,6 +86,7 @@
   onMount(async () => {
     if (isPhone) void notices.attempt(() => api.onBack(() => goBack(desk)));
     else void notices.attempt(() => api.onSynced((round) => link.settle(round, study)));
+    void notices.attempt(() => api.onNearby(desk.nearby.hear, () => void desk.nearby.lose()));
     await settings.load();
     if (await api.benchEnabled()) {
       desk.go('board');
@@ -95,6 +102,8 @@
       collection.refresh(),
       people.refresh(),
       book.refresh(),
+      photos.refresh(),
+      sheets.refresh(),
       link.refresh(),
     ]);
     if (await api.isFirstStart()) desk.dialog = 'welcome';
@@ -109,7 +118,7 @@
   /** A board on a phone gets the room of the menu. Each has its own way back. */
   const isBusy = $derived(
     (isPhone || small.current) &&
-      (['course', 'editor', 'vision'].includes(desk.page) ||
+      (['course', 'editor', 'picture', 'vision', 'clock'].includes(desk.page) ||
         (desk.page === 'board' && (small.current || desk.game.isOpen || desk.replay.isOn)) ||
         (desk.page === 'train' && desk.trainer.state !== 'done')),
   );
@@ -117,38 +126,47 @@
   const close = () => (desk.dialog = undefined);
 </script>
 
-<svelte:window onkeydown={(event) => runKeys(event, desk, commands)} />
+<svelte:window
+  onkeydown={(event) => runKeys(event, desk, commands)}
+  onmouseup={(event) => runMouse(event, desk, commands)}
+/>
 
-<div class={['app', { busy: isBusy }]}>
-  {#if !isBusy}<Rail />{/if}
-  {#if desk.page === 'board'}
-    <BoardPage />
-  {:else if isReady}
-    {#if desk.page === 'home'}
-      <HomePage />
-    {:else if desk.page === 'editor'}
-      <EditorPage />
-    {:else if desk.page === 'learn'}
-      <LearnPage />
-    {:else if desk.page === 'course' && desk.course}
-      <CoursePage course={desk.course} />
-    {:else if desk.page === 'train'}
-      <TrainPage />
-    {:else if desk.page === 'vision'}
-      <VisionPage mode={desk.vision} />
-    {:else if desk.page === 'games'}
-      <GamesPage />
-    {:else if desk.page === 'accounts'}
-      <AccountsPage />
-    {:else if desk.page === 'prepare'}
-      <PreparePage />
-    {:else if desk.page === 'engines'}
-      <EnginesPage />
-    {:else}
-      <DownloadsPage />
+{#key locale()}
+  <div class={['app', { busy: isBusy }]}>
+    {#if !isBusy}<Rail />{/if}
+    {#if desk.page === 'board'}
+      <BoardPage />
+    {:else if isReady}
+      {#if desk.page === 'home'}
+        <HomePage />
+      {:else if desk.page === 'editor'}
+        <EditorPage />
+      {:else if desk.page === 'picture'}
+        <PicturePage />
+      {:else if desk.page === 'learn'}
+        <LearnPage />
+      {:else if desk.page === 'course' && desk.course}
+        <CoursePage course={desk.course} />
+      {:else if desk.page === 'train'}
+        <TrainPage />
+      {:else if desk.page === 'vision'}
+        <VisionPage mode={desk.vision} />
+      {:else if desk.page === 'clock'}
+        <ClockPage />
+      {:else if desk.page === 'games'}
+        <GamesPage />
+      {:else if desk.page === 'accounts'}
+        <AccountsPage />
+      {:else if desk.page === 'prepare'}
+        <PreparePage />
+      {:else if desk.page === 'engines'}
+        <EnginesPage />
+      {:else}
+        <DownloadsPage />
+      {/if}
     {/if}
-  {/if}
-</div>
+  </div>
+{/key}
 
 {#if desk.dialog === 'play'}
   <PlayDialog onstart={desk.startGame} onclose={close} />

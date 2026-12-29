@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Color, Score } from '../api';
   import { describeScore, formatScore, whiteShare } from '../engine/score';
+  import { t } from '../language/language.svelte';
 
   interface Props {
     score: Score | undefined;
@@ -17,9 +18,13 @@
   const percent = (value: number) => `${Math.round(value)}%`;
   const text = $derived.by(() => {
     if (chances) {
-      return `White wins ${percent(white)}, draw ${percent(draw)}, Black wins ${percent(100 - white - draw)}`;
+      return t('White wins {white}, draw {draw}, Black wins {black}', {
+        white: percent(white),
+        draw: percent(draw),
+        black: percent(100 - white - draw),
+      });
     }
-    return score ? describeScore(score) : 'No evaluation yet';
+    return score ? describeScore(score) : t('No evaluation yet');
   });
 </script>
 
