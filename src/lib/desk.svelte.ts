@@ -110,8 +110,12 @@ export class Desk {
   versus = $state<Versus['kind']>('bot');
   /** Where the next game starts, if not at the usual start. */
   #start: string | undefined;
-  /** The position from a picture that is set up now. */
+  /** What the editor starts with, if not with the open game. */
   drawn: string | undefined;
+  /** `drawn` is from a picture. */
+  #isRead = false;
+  /** What the editor had when a picture was opened from there. */
+  #edited: string | undefined;
   /** What to look for when settings or games open. */
   settingsQuery = $state('');
   gamesQuery = $state.raw<Partial<GameQuery>>();
@@ -185,8 +189,9 @@ export class Desk {
   leave = () => {
     if (this.page === 'train' && this.#isFromCourse) this.go('course');
     else if (this.page === 'course') this.learn('openings');
-    else if (this.page === 'editor' && this.drawn) this.go('picture');
+    else if (this.page === 'editor' && this.#isRead) this.go('picture');
     else if (this.page === 'editor') this.go(this.#isFromBoard ? 'board' : this.#from);
+    else if (this.page === 'picture' && this.#edited) this.#edit(this.#edited);
     else this.go(PAGES_WITHOUT_MENU.includes(this.page) ? this.#from : 'home');
   };
 
@@ -234,14 +239,25 @@ export class Desk {
   /** Sets up a position, from the one you are looking at. */
   setUp = () => {
     if (this.page !== 'editor') this.#isFromBoard = this.page === 'board';
-    this.drawn = undefined;
-    this.go('editor');
+    this.#edit();
+  };
+
+  /** Reads a picture into the editor. `fen`: what the editor has now, to come back to. */
+  readPicture = (fen?: string) => {
+    if (!fen) this.#isFromBoard = false;
+    this.#edited = fen;
+    this.go('picture');
   };
 
   /** Sets up what was read from a picture. */
   correct(placement: string) {
     // The editor drops the castling that the pieces do not allow.
-    this.drawn = `${placement} w KQkq`;
+    this.#edit(`${placement} w KQkq`, true);
+  }
+
+  #edit(drawn?: string, isRead = false) {
+    this.drawn = drawn;
+    this.#isRead = isRead;
     this.go('editor');
   }
 

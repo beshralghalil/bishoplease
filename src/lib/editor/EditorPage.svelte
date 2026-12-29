@@ -12,6 +12,7 @@
   import { getDesk } from '../desk.svelte';
   import { speakPosition } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
+  import { compact } from '../ui/device';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { Lookup } from '../ui/lookup.svelte';
@@ -148,6 +149,17 @@
       <span class="on-phone"><Icon name="back" /></span><span class="words">{t('Back')}</span>
     </button>
     <h1>{t('Set up a position')}</h1>
+    <!-- The bar at the bottom of a phone is full. -->
+    {#if compact.current}
+      <button
+        type="button"
+        class="picture"
+        aria-label={t('From a picture')}
+        onclick={() => desk.readPicture(fen)}
+      >
+        <Icon name="camera" />{t('Picture')}
+      </button>
+    {/if}
   </header>
   <main class="board-screen" style:--board-size={values.boardSize / 100}>
     <div class="board parts">
@@ -208,6 +220,9 @@
         <button type="button" onclick={() => load({ ...setup, placement: EMPTY })}>
           <span class="on-phone"><Icon name="trash" /></span>{t('Clear')}
         </button>
+        {#if !compact.current}
+          <button type="button" onclick={() => desk.readPicture(fen)}>{t('From a picture')}</button>
+        {/if}
       </div>
       <div class="actions">
         <button
@@ -215,7 +230,10 @@
           disabled={setup.placement === EMPTY}
           onclick={() => desk.findGames({ shown: { placement: setup.placement, by: 'squares' } })}
         >
-          <span class="on-phone"><Icon name="search" /></span>{t('Find games')}
+          <span class="on-phone"><Icon name="search" /></span><Words
+            long={t('Find games')}
+            short={t('Games')}
+          />
         </button>
         <button type="button" disabled={!isReady || isOver} onclick={() => desk.play(fen)}>
           <span class="on-phone"><Icon name="play" /></span><Words
@@ -357,6 +375,12 @@
       border: 0;
     }
 
+    .picture {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
     .palette {
       grid-area: bottom;
       grid-template-columns: repeat(7, minmax(0, 48px));
@@ -397,6 +421,12 @@
 
   /* To move and castling share a line. */
   @media (max-width: 720px) {
+    /* Leaves room for the word on the filled button. */
+    main .controls :global(button),
+    main .actions button:not(.primary) {
+      min-width: 48px;
+    }
+
     .options {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);

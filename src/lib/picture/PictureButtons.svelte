@@ -13,6 +13,7 @@
 
   let { isNext, onpicture }: Props = $props();
   let input: HTMLInputElement;
+  let camera = $state<HTMLInputElement>();
 
   function choose(event: Event & { currentTarget: HTMLInputElement }) {
     const [file] = event.currentTarget.files ?? [];
@@ -27,6 +28,21 @@
 <svelte:window onpaste={() => !isPhone && paste()} />
 
 <div>
+  {#if isPhone}
+    <input
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="visually-hidden"
+      tabindex="-1"
+      aria-label={t('Take a photo')}
+      bind:this={camera}
+      onchange={choose}
+    />
+    <button type="button" class={{ primary: isNext }} onclick={() => camera?.click()}>
+      {t('Take a photo')}
+    </button>
+  {/if}
   <input
     type="file"
     accept="image/*"
@@ -36,7 +52,7 @@
     bind:this={input}
     onchange={choose}
   />
-  <button type="button" class={{ primary: isNext }} onclick={() => input.click()}>
+  <button type="button" class={{ primary: isNext && !isPhone }} onclick={() => input.click()}>
     {t('Choose a picture')}
   </button>
   {#if !isPhone}

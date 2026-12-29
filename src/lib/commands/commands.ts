@@ -80,7 +80,7 @@ export function commandsFor(desk: Desk): Commands {
     keySettings: () => desk.openSettings(),
     keyNew: desk.openNew,
     keySetUp: desk.setUp,
-    keyRead: go('picture'),
+    keyRead: () => desk.readPicture(),
     keyPrepare: () => desk.prepare(),
     keyUndo: () => study.undo(),
     keyRedo: () => study.redo(),
