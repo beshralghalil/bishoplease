@@ -888,7 +888,19 @@ export type NearbyMessage =
       end: { winner: Color | 'draw'; reason: 'by resignation' | 'on time' | null } | null;
     };
 
-export const inviteNearby = () => invoke<Invitation>('invite_nearby');
+/** A game in the network that waits for a player. */
+export interface WaitingGame {
+  code: string;
+  /** Empty if the player has not said it. */
+  name: string;
+  address: string;
+}
+
+export const inviteNearby = (name: string) => invoke<Invitation>('invite_nearby', { name });
+/** Gets all of them again whenever that changes, until `stopLookingNearby`. */
+export const lookNearby = (onChange: (games: WaitingGame[]) => void) =>
+  invoke<void>('look_nearby', { onChange: new Channel(onChange) });
+export const stopLookingNearby = () => invoke<void>('stop_looking_nearby');
 export const joinNearby = (code: string, address: string) =>
   invoke<void>('join_nearby', { code, address });
 export const sendNearby = (message: NearbyMessage) => invoke<void>('send_nearby', { message });

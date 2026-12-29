@@ -1,6 +1,6 @@
 use std::{
     collections::HashSet,
-    io,
+    io, iter,
     net::{
         IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket,
     },
@@ -15,7 +15,7 @@ use std::{
 use if_addrs::IfAddr;
 use serde::{Deserialize, Serialize};
 
-use crate::{Code, Error, Line};
+use crate::{Code, Error, Line, sign};
 
 /// The usual one. Phones always ask here for computers, whatever port those use.
 pub const PORT: u16 = 17877;
@@ -39,24 +39,34 @@ const INSIDE: [&str; 7] = ["docker", "br-", "veth", "virbr", "rmnet", "ccmni", "
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Computer {
     pub code: Code,
-    /// Empty to look for it in the network.
+    /// Or several with commas between them. Empty to look for it in the network.
     pub address: String,
 }
 
 impl Computer {
     pub fn connect(&self) -> Result<Line, Error> {
-        self.connect_to(PORT)
+        self.connect_to(PORT, sign::computers())
     }
 
+    /// The signs of games are read before, by `Lookout`.
     pub fn connect_to_game(&self) -> Result<Line, Error> {
-        self.connect_to(GAME_PORT)
+        self.connect_to(GAME_PORT, iter::empty())
     }
 
-    fn connect_to(&self, usual: u16) -> Result<Line, Error> {
-        let known = Some(self.address.trim()).filter(|address| !address.is_empty());
+    fn connect_to(
+        &self,
+        usual: u16,
+        signs: impl Iterator<Item = SocketAddr>,
+    ) -> Result<Line, Error> {
         let mut problem = Error::NoAnswer;
-        let known = known.and_then(|address| read_address(address, usual));
-        for address in known.into_iter().chain(Search::new(usual)) {
+        let known = self.address.split(',').map(str::trim).filter(|address| !address.is_empty());
+        let known = known.filter_map(|address| read_address(address, usual));
+        let mut tried = HashSet::new();
+        // The last search is for networks that stop multicast, and for computers before version 1.1.
+        for address in known.chain(signs).chain(Search::new(usual)) {
+            if !tried.insert(address) {
+                continue;
+            }
             let Ok(stream) = TcpStream::connect_timeout(&address, CONNECT) else { continue };
             match Line::open(stream, &self.code, true) {
                 Ok(line) => return Ok(line),
@@ -76,12 +86,11 @@ fn read_address(text: &str, usual: u16) -> Option<SocketAddr> {
 struct Search {
     port: u16,
     asked: Option<(UdpSocket, Instant)>,
-    found: HashSet<SocketAddr>,
 }
 
 impl Search {
     fn new(port: u16) -> Self {
-        Self { port, asked: None, found: HashSet::new() }
+        Self { port, asked: None }
     }
 
     fn next_answer(&mut self) -> io::Result<SocketAddr> {
@@ -104,10 +113,7 @@ impl Search {
             let Some(port) = answer[..length].strip_prefix(ANSWER) else { continue };
             // Before version 0.3, computers did not say it and had only this one.
             let port = port.try_into().map_or(self.port, u16::from_be_bytes);
-            let address = SocketAddr::new(from.ip(), port);
-            if self.found.insert(address) {
-                return Ok(address);
-            }
+            return Ok(SocketAddr::new(from.ip(), port));
         }
     }
 }
@@ -211,6 +217,10 @@ impl Drop for Listener {
     }
 }
 
+pub(crate) fn is_inside(network: &str) -> bool {
+    INSIDE.iter().any(|name| network.starts_with(name))
+}
+
 /// Reaches everybody in each network of this device.
 fn broadcasts() -> impl Iterator<Item = Ipv4Addr> {
     let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
@@ -224,9 +234,7 @@ fn broadcasts() -> impl Iterator<Item = Ipv4Addr> {
 pub fn own_addresses() -> Vec<Ipv4Addr> {
     let networks = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
     let found = networks.filter_map(|network| match network.addr {
-        IfAddr::V4(at) if !INSIDE.iter().any(|name| network.name.starts_with(name)) => {
-            Some((at.ip, at.prefixlen))
-        }
+        IfAddr::V4(at) if !is_inside(&network.name) => Some((at.ip, at.prefixlen)),
         _ => None,
     });
     likely_first(found.collect(), way_out())
@@ -276,7 +284,9 @@ mod tests {
     fn carries_messages_and_text() {
         let (code, port) = (Code::random().unwrap(), free_port());
         let _listener = Listener::start(code.clone(), port, echo).unwrap();
-        let mut line = Computer { code, address: format!("127.0.0.1:{port}") }.connect().unwrap();
+        // The first one does not exist.
+        let address = format!("nobody.invalid, 127.0.0.1:{port}");
+        let mut line = Computer { code, address }.connect().unwrap();
         // Longer than one piece.
         let message = "Bishop, please\n".repeat(20_000);
         line.send(&message).unwrap();

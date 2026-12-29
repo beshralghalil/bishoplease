@@ -188,6 +188,8 @@ pub fn run() {
             pictures::read_sheet,
             pictures::correct_sheet,
             nearby::invite_nearby,
+            nearby::look_nearby,
+            nearby::stop_looking_nearby,
             nearby::join_nearby,
             nearby::send_nearby,
             nearby::leave_nearby,

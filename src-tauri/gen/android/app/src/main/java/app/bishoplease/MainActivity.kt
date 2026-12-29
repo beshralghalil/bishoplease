@@ -1,6 +1,8 @@
 package app.bishoplease
 
+import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.Environment.DIRECTORY_PICTURES
 import android.view.View
 import android.view.WindowManager.LayoutParams
 import android.webkit.JavascriptInterface
@@ -11,6 +13,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 
 class MainActivity : TauriActivity() {
+  /** Lets the app hear players and computers nearby. */
+  private val network by lazy {
+    (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).createMulticastLock("nearby")
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -20,6 +27,17 @@ class MainActivity : TauriActivity() {
       page.setPadding(taken.left, taken.top, taken.right, taken.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  // It needs more power, so only while the app is on the screen.
+  override fun onStart() {
+    super.onStart()
+    network.acquire()
+  }
+
+  override fun onStop() {
+    network.release()
+    super.onStop()
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -32,6 +50,12 @@ class MainActivity : TauriActivity() {
     fun keepOn(isOn: Boolean) = runOnUiThread {
       if (isOn) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
       else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Those the web view took for the app, not those of the person. */
+    @JavascriptInterface
+    fun deletePhotos() {
+      getExternalFilesDir(DIRECTORY_PICTURES)?.listFiles()?.forEach { it.delete() }
     }
   }
 }

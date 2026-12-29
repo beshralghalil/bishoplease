@@ -7,7 +7,7 @@ use std::{
 };
 
 use library::{Changes, Copies, Seen};
-use link::{Code, Computer, Line, Listener, Request};
+use link::{Code, Computer, Line, Listener, Request, Sign};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -22,7 +22,8 @@ use crate::{
 
 #[derive(Default)]
 pub struct Phones {
-    listener: Mutex<Option<Listener>>,
+    /// The sign is there if the network lets it.
+    listener: Mutex<Option<(Listener, Option<Sign>)>>,
     /// Two rounds at once would work on the same files.
     round: Mutex<()>,
 }
@@ -111,7 +112,7 @@ impl Knowledge {
 }
 
 impl Phones {
-    fn listener(&self) -> MutexGuard<'_, Option<Listener>> {
+    fn listener(&self) -> MutexGuard<'_, Option<(Listener, Option<Sign>)>> {
         self.listener.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -233,11 +234,16 @@ pub fn start_phones(app: AppHandle, config: State<'_, Configuration>) -> Result<
     // The old one goes first, because it holds the port.
     *listener = None;
     let served = app.clone();
-    *listener = Some(Listener::start(code, port(&config), move |line| {
+    let port = port(&config);
+    let phones = Listener::start(code, port, move |line| {
         if let Err(error) = serve(&served, line) {
             eprintln!("a phone was cut off: {error}");
         }
-    })?);
+    })?;
+    // Without it, the QR code and the address still work.
+    let sign =
+        Sign::for_computer(port).inspect_err(|error| eprintln!("no phone sees this: {error}"));
+    *listener = Some((phones, sign.ok()));
     Ok(())
 }
 
