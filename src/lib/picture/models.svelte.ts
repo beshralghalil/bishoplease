@@ -35,3 +35,11 @@ export const photos = new PictureModel(
   api.hasPhotos,
   api.installPhotos,
 );
+
+export const sheets = new PictureModel(
+  'sheets',
+  'Handwritten scoresheets',
+  'Reads most moves, and you check them. By Gerhard Trippen, MIT. 43 MB.',
+  api.hasSheets,
+  api.installSheets,
+);

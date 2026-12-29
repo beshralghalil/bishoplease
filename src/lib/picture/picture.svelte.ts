@@ -11,6 +11,7 @@ import {
 import * as api from '../api';
 import type { ReadBoard } from '../api';
 import { notices } from '../ui/notices.svelte';
+import { draw } from './load';
 import { flatten, fromBox, middle, overSquares, type Corners } from './shape';
 
 /** Boards are found in smaller pictures as well, and much faster. */
@@ -18,7 +19,7 @@ const LONGEST = 1600;
 /** Below this, a piece should be checked. */
 const SURE = 0.7;
 
-export type PictureKind = 'screen' | 'photo';
+export type PictureKind = 'screen' | 'photo' | 'sheet';
 
 /** The picture that is read. It stays when you leave the page. */
 class Picture {
@@ -43,27 +44,9 @@ class Picture {
     if (kind === 'screen') void this.#find();
   }
 
-  openFile = (file: Blob) =>
-    notices.attempt(async () => {
-      const bitmap = await createImageBitmap(file).catch(() => {
-        throw new Error('This file is not a picture the app can read.');
-      });
-      await this.#open(bitmap);
-    });
-
-  paste = () => notices.attempt(async () => this.#open(await api.pastePicture()));
-
-  async #open(bitmap: ImageBitmap) {
-    const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  open = async (bitmap: ImageBitmap) => {
+    const { canvas, pixels: data } = draw(bitmap, LONGEST);
     const { width, height } = canvas;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return;
-    context.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
-    const { data } = context.getImageData(0, 0, width, height);
     this.#grey = rgbaToGray(data, width, height);
     this.#colours = [0, 1, 2].map((colour) => ({
       data: Float32Array.from({ length: width * height }, (_, at) => data[at * 4 + colour]!),
@@ -74,7 +57,7 @@ class Picture {
     this.corners = middle(width, height);
     this.found = undefined;
     if (this.kind === 'screen') await this.#find();
-  }
+  };
 
   /** Only drawn boards are found. In a photo you show where the board is. */
   #find = () =>

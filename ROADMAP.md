@@ -87,6 +87,6 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [ ] Open and update Lichess studies
 - [x] Turn a screenshot or a drawn board into a position
 - [x] Turn a photo of a real board into a position
-- [ ] Turn a photo of a scoresheet into a game
+- [x] Turn a photo of a scoresheet into a game
 - [ ] First public release for Linux, Windows and macOS
 - [ ] More languages

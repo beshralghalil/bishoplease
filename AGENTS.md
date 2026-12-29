@@ -23,7 +23,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `crates/games` | Games in bulk (SQLite): accounts, databases, search, openings, profile, and what reviews found in your games | Engines, Tauri |
 | `crates/book` | The opening book: openings, their variations and lines, and the Wikibooks pages about them | Engines, your games, Tauri |
 | `crates/human` | The Maia-3 model: what people at a rating play | Engines, Tauri |
-| `crates/picture` | Models that read chess from pictures | Finding the board, engines, Tauri |
+| `crates/picture` | Models that read chess from pictures, and the game that fits a scoresheet best | Finding the board or the cells, engines, Tauri |
 | `crates/training` | Repertoires, puzzles, sprint scores, what to ask today and when to ask again | Engines, Tauri |
 | `crates/net` | Every download | Anything else |
 | `crates/link` | The encrypted line between a phone and a computer: code, search, messages | What is said on it |
@@ -37,7 +37,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 | `src/lib/train` | Asking an exercise, the daily session, reviewing your games in the background | Direct `invoke` calls |
 | `src/lib/vision` | Coordinates and questions without a board | Direct `invoke` calls |
 | `src/lib/editor` | Setting up a position | Chess rules |
-| `src/lib/picture` | Finding the board in a picture, and cutting it into squares | Direct `invoke` calls |
+| `src/lib/picture` | Finding the board in a picture, and cutting pictures up | Direct `invoke` calls |
 | `src/lib/prepare` | What an opponent plays and where they lose | Direct `invoke` calls |
 | `src/lib/updates` | Looking for a new version, as often as the settings say | Direct `invoke` calls |
 | `src/lib/link` | Connecting a phone and a computer | Direct `invoke` calls |
@@ -91,6 +91,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
 **A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. For a photo of a real board the person sets the corners, and ChessLens, an optional download, reads bigger pictures of the squares that also show the tops of the pieces (`overSquares`). What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
+
+**A scoresheet** is cut into cells between the corners a person sets (`cell.ts`). A model, an optional download, says how well each text fits a cell, and `find_game` in `crates/picture/src/sheet.rs` follows the 100 best games through all cells, so the rules correct what was misread. A corrected move changes those after it, without a new look at the picture.
 
 **A person** has any number of linked accounts (`crates/games`). Statistics, mistakes and training follow the person in use. Opponents are people who are not in use, and `Scope::Person` looks through their games.
 

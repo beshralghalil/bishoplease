@@ -8,11 +8,21 @@
     height: number;
     rows?: number;
     columns?: number;
+    /** Of these corners, when there are others. */
+    name?: string;
     /** After a corner was moved. */
-    onmoved: () => void;
+    onmoved?: () => void;
   }
 
-  let { corners = $bindable(), width, height, rows = 8, columns = 8, onmoved }: Props = $props();
+  let {
+    corners = $bindable(),
+    width,
+    height,
+    rows = 8,
+    columns = 8,
+    name,
+    onmoved,
+  }: Props = $props();
 
   const NAMES = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
   const STEPS: Record<string, [number, number]> = {
@@ -68,14 +78,14 @@
 {#each corners as { x, y }, index (index)}
   <button
     type="button"
-    aria-label="{NAMES[index]} corner. The arrow keys move it."
+    aria-label="{name ? `${name}, ` : ''}{NAMES[index]} corner. The arrow keys move it."
     style:left="{(x / width) * 100}%"
     style:top="{(y / height) * 100}%"
     onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
     onpointermove={(event) => drag(event, index)}
     onlostpointercapture={onmoved}
     onkeydown={(event) => press(event, index)}
-    onkeyup={(event) => event.key in STEPS && onmoved()}
+    onkeyup={(event) => event.key in STEPS && onmoved?.()}
   ></button>
 {/each}
 

@@ -603,6 +603,21 @@ export const installPhotos = (onProgress: (done: number) => void) =>
 /** From each square with what stands on it, 32 by 64 pixels in colour, and how light it is. */
 export const readPhoto = (pieces: Uint8Array, light: Uint8Array) =>
   invoke<ReadBoard>('read_photo', { pieces, light });
+/** What a cell of a scoresheet most likely says. */
+export interface SheetMove {
+  uci: string;
+  sure: boolean;
+  /** Every legal move, the likeliest first. */
+  choices: { san: string; uci: string }[];
+}
+export const hasSheets = () => invoke<boolean>('has_sheets');
+export const installSheets = (onProgress: (done: number) => void) =>
+  invoke<void>('install_sheets', { onProgress: new Channel(onProgress) });
+/** From grey pictures of the cells, 256 by 64 pixels each. */
+export const readSheet = (cells: Uint8Array) => invoke<SheetMove[]>('read_sheet', { cells });
+/** The same sheet again, with the moves you know, by their place in the game. */
+export const correctSheet = (fixed: Record<number, string>) =>
+  invoke<SheetMove[]>('correct_sheet', { fixed });
 export const exportPgn = () => invoke<boolean>('export_pgn');
 export const gamesFolder = () => invoke<string>('games_folder');
 export const chooseGamesFolder = () => invoke<string>('choose_games_folder');

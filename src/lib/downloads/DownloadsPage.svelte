@@ -3,7 +3,7 @@
   import { getDesk, type DownloadsTab } from '../desk.svelte';
   import { book, BOOK_ABOUT } from '../learn/book.svelte';
   import ModelRow from '../picture/ModelRow.svelte';
-  import { photos } from '../picture/models.svelte';
+  import { photos, sheets } from '../picture/models.svelte';
   import { puzzles } from '../train/puzzles.svelte';
   import { Lookup } from '../ui/lookup.svelte';
   import Row from '../ui/Row.svelte';
@@ -50,7 +50,10 @@
       </ul>
     {:else if desk.downloadsTab === 'pictures'}
       <p>Screenshots need no download.</p>
-      <ul><ModelRow model={photos} /></ul>
+      <ul>
+        <ModelRow model={photos} />
+        <ModelRow model={sheets} />
+      </ul>
     {:else}
       <ul>
         <Row

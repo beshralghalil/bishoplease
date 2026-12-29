@@ -1,8 +1,11 @@
 //! Reads chess from pictures. The interface cuts them up.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, PoisonError},
+};
 
-use picture::{Board, Photo, Screen};
+use picture::{Board, Cell, Photo, ReadMove, Screen, Sheet, find_game};
 use tauri::{
     AppHandle, State,
     ipc::{Channel, Response},
@@ -16,6 +19,9 @@ use crate::{error::Error, people::models, tasks::progress};
 pub struct Pictures {
     screen: Slot<Screen>,
     photo: Slot<Photo>,
+    sheet: Slot<Sheet>,
+    /// Of the scoresheet that was read last, so a correction needs no new look at it.
+    cells: Mutex<Vec<Cell>>,
 }
 
 type Slot<T> = Mutex<Option<Arc<T>>>;
@@ -66,4 +72,37 @@ pub fn read_photo(
 ) -> Result<Board, Error> {
     let photo = load_once(&pictures.photo, || Ok(Photo::load(&models(&app)?)?))?;
     Ok(photo.read(&pieces, &light)?)
+}
+
+#[tauri::command(async)]
+pub fn has_sheets(app: AppHandle) -> Result<bool, Error> {
+    Ok(Sheet::is_installed(&models(&app)?))
+}
+
+#[tauri::command(async)]
+pub fn install_sheets(app: AppHandle, on_progress: Channel<f64>) -> Result<(), Error> {
+    Ok(Sheet::install(&models(&app)?, progress(&app, "sheets", on_progress))?)
+}
+
+/// Reads the game from the cells of a scoresheet.
+#[tauri::command(async)]
+pub fn read_sheet(
+    app: AppHandle,
+    pictures: State<'_, Pictures>,
+    cells: Vec<u8>,
+) -> Result<Vec<ReadMove>, Error> {
+    let sheet = load_once(&pictures.sheet, || Ok(Sheet::load(&models(&app)?)?))?;
+    let cells = sheet.read(&cells)?;
+    let moves = find_game(&cells, &BTreeMap::new());
+    *pictures.cells.lock().unwrap_or_else(PoisonError::into_inner) = cells;
+    Ok(moves)
+}
+
+/// The same game again, with the moves that you corrected.
+#[tauri::command(async)]
+pub fn correct_sheet(
+    pictures: State<'_, Pictures>,
+    fixed: BTreeMap<usize, String>,
+) -> Vec<ReadMove> {
+    find_game(&pictures.cells.lock().unwrap_or_else(PoisonError::into_inner), &fixed)
 }
