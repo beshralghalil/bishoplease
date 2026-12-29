@@ -10,6 +10,7 @@ import { isSolved, sideOf, type Drill } from './learn/drills';
 import { grow } from './map/grow';
 import { people } from './people/people.svelte';
 import { chosenStrength, Game, sideName, type Match, type Versus } from './play/game.svelte';
+import { Nearby } from './play/nearby.svelte';
 import { Demo } from './review/demo.svelte';
 import { isBlunt, type Reviewed } from './review/judge';
 import { Replay } from './review/replay.svelte';
@@ -52,6 +53,20 @@ export class Desk {
   readonly study = new Study();
   readonly analysis = new Analysis((fen, found) => this.study.recordEval(fen, found));
   readonly game = new Game(this.study);
+  /** The line to a player with another device. */
+  readonly nearby: Nearby = new Nearby(() => collection.person?.name ?? '', {
+    welcome: async () => (this.#isNearby ? this.game.goOn() : this.startGame()),
+    hear: (wish) => this.game.hear(wish),
+    follow: async (state) => {
+      const versus = { kind: 'nearby' as const, line: this.nearby, name: state.name };
+      const match = { versus, you: state.you, fen: state.fen ?? undefined, id: state.game };
+      if (this.game.isSame(state) || (await this.#startMatch(match))) await this.game.follow(state);
+    },
+    pause: () => {
+      if (this.#isNearby) this.game.pause();
+      return this.#isNearby && this.game.isPlaying;
+    },
+  });
   readonly review = new Review(this.study);
   readonly replay = new Replay(this.study);
   readonly demo = new Demo();
@@ -228,14 +243,14 @@ export class Desk {
     this.dialog = 'play';
   };
 
-  startGame = () =>
-    this.#startMatch({
-      versus:
-        this.versus === 'bot'
-          ? { kind: 'bot', engine: this.opponent, strength: chosenStrength(settings.values) }
-          : { kind: 'friend' },
-      fen: this.#start,
-    });
+  startGame = () => {
+    const versus: Record<Versus['kind'], Versus> = {
+      bot: { kind: 'bot', engine: this.opponent, strength: chosenStrength(settings.values) },
+      friend: { kind: 'friend' },
+      nearby: { kind: 'nearby', line: this.nearby, name: this.nearby.guest },
+    };
+    return this.#startMatch({ versus: versus[this.versus], fen: this.#start });
+  };
 
   /** Goes on from the end of an opening. */
   playOn({ side, path }: Exercise) {
@@ -252,7 +267,7 @@ export class Desk {
 
   async #startMatch(match: Match): Promise<boolean> {
     this.dialog = undefined;
-    this.#clear();
+    this.#clear(match.versus.kind === 'nearby');
     this.isFlipped = false;
     if (!(await this.game.start(match))) return false;
     this.page = 'board';
@@ -379,6 +394,7 @@ export class Desk {
   /** Leaves the bot game but keeps its moves on the board. */
   analyseGame() {
     this.game.leave();
+    this.nearby.leave();
     this.go('board');
     if (!this.drill) return;
     this.drill = undefined;
@@ -507,13 +523,18 @@ export class Desk {
     if ((await this.report()) && session === this.study.session) this.replayMistakes(color);
   }
 
-  #clear() {
+  get #isNearby(): boolean {
+    return this.game.isOpen && this.game.kind === 'nearby';
+  }
+
+  #clear(keepsLine = false) {
     this.trainer.stop();
     this.demo.stop();
     this.replay.stop();
     if (this.review.progress) this.review.stop();
     tasks.stop('grow');
     this.game.leave();
+    if (!keepsLine) this.nearby.leave();
     this.drill = undefined;
   }
 }

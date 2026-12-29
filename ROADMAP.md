@@ -79,7 +79,7 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 - [x] Two players on one device
 - [x] A chess clock for a real board, on your phone or computer
-- [ ] Play with someone near you, each on their own device, without the internet
+- [x] Play with someone near you, each on their own device, without the internet
 
 ## Later
 

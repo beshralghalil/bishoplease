@@ -7,12 +7,17 @@
   import { settings } from '../settings/settings.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import NearbyPlay from './NearbyPlay.svelte';
 
   let { onstart, onclose }: { onstart: () => void; onclose: () => void } = $props();
 
   const desk = getDesk();
   const id = $props.id();
-  const FRIEND: Key[] = ['botClock', 'botMinutes', 'botIncrement', 'friendBoard'];
+  const CLOCK: Key[] = ['botClock', 'botMinutes', 'botIncrement'];
+  const KEYS: Record<'friend' | 'nearby', Key[]> = {
+    friend: [...CLOCK, 'friendBoard'],
+    nearby: ['botColor', ...CLOCK],
+  };
 
   const engine = $derived(desk.opponent);
   const hasBot = $derived(engine !== undefined || people.isInstalled);
@@ -25,10 +30,14 @@
   );
   const definitions = $derived(
     relevant(settings.values).filter(({ area, key }) =>
-      isBot ? area === 'Bot games' : FRIEND.includes(key),
+      desk.versus === 'bot' ? area === 'Bot games' : KEYS[desk.versus].includes(key),
     ),
   );
 </script>
+
+{#snippet fields()}
+  {#each definitions as definition (definition.key)}<SettingField {definition} />{/each}
+{/snippet}
 
 <Dialog title="Play" {onclose}>
   <Tabs
@@ -38,6 +47,7 @@
     tabs={[
       { id: 'bot', label: 'A bot' },
       { id: 'friend', label: 'Two players here' },
+      { id: 'nearby', label: 'Nearby' },
     ]}
   />
   <div {id} role="tabpanel" aria-labelledby="tab-{desk.versus}">
@@ -46,8 +56,10 @@
       <button type="button" class="primary" onclick={() => (desk.dialog = 'setup')}>
         Get an engine
       </button>
+    {:else if desk.versus === 'nearby'}
+      <NearbyPlay {onstart}>{@render fields()}</NearbyPlay>
     {:else}
-      {#each definitions as definition (definition.key)}<SettingField {definition} />{/each}
+      {@render fields()}
       {#if isBot && isElo && !hasRatings}
         <p role="alert">This engine cannot play at a chosen rating. Pick another strength.</p>
       {/if}

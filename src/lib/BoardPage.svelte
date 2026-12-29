@@ -270,6 +270,7 @@
             <GamePanel
               {game}
               onnew={() => desk.play()}
+              onleave={() => desk.analyseGame()}
               onanalyse={() => {
                 desk.analyseGame();
                 void desk.report();

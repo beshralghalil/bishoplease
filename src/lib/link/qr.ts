@@ -1,14 +1,19 @@
 import encodeQR from 'qr';
 
-const START = 'bishoplease:';
+const START = { sync: 'bishoplease:', game: 'bishoplease-game:' };
+export type What = keyof typeof START;
 
-/** What a phone needs to connect, as text for a QR code. */
-export const writeLink = (code: string, address: string) => `${START}${code}@${address}`;
+/** What another device needs to connect, as text for a QR code. */
+export const writeLink = (code: string, address: string, what: What = 'sync') =>
+  `${START[what]}${code}@${address}`;
 
 /** `undefined` for the QR code of something else. */
-export function readLink(text: string): { code: string; address: string } | undefined {
-  if (!text.startsWith(START)) return;
-  const [code, address] = text.slice(START.length).split('@');
+export function readLink(
+  text: string,
+  what: What = 'sync',
+): { code: string; address: string } | undefined {
+  if (!text.startsWith(START[what])) return;
+  const [code, address] = text.slice(START[what].length).split('@');
   return code && address ? { code, address } : undefined;
 }
 

@@ -9,6 +9,7 @@ import type { Study } from '../study.svelte';
 import { notices } from '../ui/notices.svelte';
 import { chosenClock, Clock, thinkingTime } from './clock';
 import { describeEnding, ENDINGS, RESULTS, type Winner } from './endings';
+import type { Nearby, State, Wish } from './nearby.svelte';
 
 const TICK = 100;
 /** An instant reply feels like a glitch. */
@@ -17,6 +18,8 @@ const SHORTEST_THINK = 400;
 const LOW = 10_000;
 /** Seconds, so the last move is heard first. */
 const AFTER_MOVE = 0.35;
+/** Of a name from another device. */
+const LONGEST_NAME = 40;
 
 const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 export const sideName = (color: Color) => (color === 'white' ? 'White' : 'Black');
@@ -32,7 +35,12 @@ export type Versus =
   /** The engine is not needed against a person. */
   | { kind: 'bot'; engine: InstalledEngine | undefined; strength: Strength }
   /** Somebody beside you, on the same board. */
-  | { kind: 'friend' };
+  | { kind: 'friend' }
+  /** Somebody with another device. */
+  | { kind: 'nearby'; line: Nearby; name: string };
+
+/** What the last position does not show. */
+type Reason = 'by resignation' | 'on time';
 
 export interface Match {
   versus: Versus;
@@ -41,6 +49,8 @@ export interface Match {
   fen?: string;
   /** Moves that are already played, as UCI. */
   opening?: string[];
+  /** What the host calls this game. */
+  id?: number;
   /** Has no clock, and is not saved. Hears who won. */
   ondrill?: (winner: Winner) => void;
 }
@@ -56,11 +66,20 @@ export class Game {
   outcome = $state<string>();
   winner = $state<Winner>();
   time = $state.raw<Record<Color, number>>();
+  /** Who offers a draw to the player with the other device. */
+  offer = $state<Color>();
   readonly #study: Study;
   #clock: Clock | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #isWarned = false;
   #ondrill: Match['ondrill'];
+  #line = $state.raw<Nearby>();
+  /** The same on both devices. */
+  #id = 0;
+  #fen: string | undefined;
+  /** Your move is on its way to the host. */
+  #isSent = false;
+  #end: State['end'] = null;
   /** Changes whenever an answer the bot is working on no longer matters. */
   #turn = 0;
   /** The last move. There are no side lines. */
@@ -75,11 +94,16 @@ export class Game {
     this.#study = study;
   }
 
+  /** The game itself is on the other device. */
+  readonly #isGuest = $derived(this.#line?.role === 'guest');
+  /** The other player has a device that cannot be reached now. */
+  readonly isCutOff = $derived(this.isPlaying && this.#line?.isConnected === false);
+
   /** You are looking at the last move, not an earlier one. */
   readonly #isAtTip = $derived.by(() => this.#study.currentId === this.#tip);
   readonly isYourTurn = $derived.by(() => {
     const { current } = this.#study;
-    const isReady = this.isPlaying && this.#isAtTip && !this.isThinking;
+    const isReady = this.isPlaying && this.#isAtTip && !this.isThinking && !this.isCutOff;
     return isReady && current !== undefined && (this.isShared || this.turn === this.you);
   });
 
@@ -91,7 +115,14 @@ export class Game {
   }
 
   /** Returns whether the game started. */
-  async start({ versus, you, fen, opening = [], ondrill }: Match): Promise<boolean> {
+  async start({
+    versus,
+    you,
+    fen,
+    opening = [],
+    id = Date.now(),
+    ondrill,
+  }: Match): Promise<boolean> {
     this.leave();
     const { values } = settings;
     const started = await notices.attempt(async () => {
@@ -109,6 +140,12 @@ export class Game {
     this.kind = versus.kind;
     this.you = you ?? (versus.kind === 'friend' ? 'white' : chosen);
     this.opponent = nameOf(versus);
+    this.#line = versus.kind === 'nearby' ? versus.line : undefined;
+    this.#id = id;
+    this.#fen = fen;
+    this.#isSent = false;
+    this.#end = null;
+    this.offer = undefined;
     this.outcome = undefined;
     this.winner = undefined;
     this.#ondrill = ondrill;
@@ -117,26 +154,121 @@ export class Game {
     this.#isWarned = false;
     this.isOpen = true;
     if (opening.length) await this.#move({ kind: 'play', node: 0, moves: opening });
-    const clock = ondrill ? undefined : chosenClock(values);
+    // The host says how much time there is.
+    const clock = ondrill || this.#isGuest ? undefined : chosenClock(values);
     this.#clock = clock && new Clock(...clock);
     if (this.#clock) {
       this.#clock.start(this.turn, performance.now());
       this.#timer = setInterval(() => this.#tick(), TICK);
       this.#tick();
     }
+    this.#tell();
     if (this.turn !== this.you) void this.#think();
     return true;
   }
 
+  /** For the host: the guest is back. */
+  goOn() {
+    if (this.isPlaying) this.#clock?.start(this.turn, performance.now());
+    this.#tell();
+  }
+
+  /** The other device is gone. Nobody loses time for that. */
+  pause() {
+    this.#clock?.stop(performance.now());
+    if (!this.#isSent) return;
+    this.#isSent = false;
+    this.#study.refresh();
+  }
+
+  /** For the host: what the guest wants. */
+  async hear(wish: Wish) {
+    const guest = other(this.you);
+    if (!this.isPlaying) return this.#tell();
+    if (wish.kind === 'resign') return this.#lose(guest, 'by resignation');
+    if (wish.kind === 'draw') return this.#offerDraw(guest);
+    if (wish.kind !== 'move') {
+      this.offer = undefined;
+    } else if (this.turn === guest && wish.at === this.#moves().length) {
+      // You may be looking at an earlier move.
+      await this.#study.select(this.#tip, false);
+      if (await this.#move({ kind: 'play', node: this.#tip, moves: [wish.uci] })) return;
+    }
+    this.#tell();
+  }
+
+  /** For the guest: whether this is the game that is open here. */
+  isSame = (state: State) => this.isOpen && this.#id === state.game;
+
+  /** For the guest: how things are. */
+  async follow(state: State) {
+    const moves = state.moves.slice(this.#moves().length);
+    if (moves.length) {
+      await this.#study.select(this.#tip, false);
+      const move: Edit = { kind: 'play', node: this.#tip, moves };
+      await this.#study.edit([...(this.#tip === 0 ? this.#headers() : []), move]);
+    } else if (this.#isSent) this.#study.refresh();
+    this.#isSent = false;
+    if (!this.isPlaying) return;
+    this.offer = state.offer ?? undefined;
+    this.#follow(state.time);
+    if (!state.end) return;
+    const { winner, reason } = state.end;
+    if (reason && winner !== 'draw') await this.#lose(other(winner), reason);
+    else await this.#finish(winner, this.#describe(winner));
+  }
+
+  /** The clock of the host. This one only shows it. */
+  #follow(time: State['time']) {
+    clearInterval(this.#timer);
+    if (!time) return;
+    const [minutes, blackMinutes] = [time.white / 60_000, time.black / 60_000];
+    this.#clock = new Clock(minutes, 0, { blackMinutes });
+    this.#clock.start(this.turn, performance.now());
+    this.#timer = setInterval(() => this.#tick(), TICK);
+    this.#tick();
+  }
+
+  readonly #moves = () => lineThrough(this.#study.nodes, 0).map(({ uci }) => uci);
+
+  /** Tells the guest how things are. */
+  #tell() {
+    if (this.#line?.role !== 'host') return;
+    const now = performance.now();
+    const clock = this.#clock;
+    this.#line.send({
+      kind: 'state',
+      game: this.#id,
+      name: this.#line.name,
+      you: other(this.you),
+      fen: this.#fen ?? null,
+      moves: this.#moves(),
+      time: clock ? { white: clock.left('white', now), black: clock.left('black', now) } : null,
+      offer: this.offer ?? null,
+      end: this.#end,
+    });
+  }
+
   async play(uci: string) {
-    if (!this.isYourTurn) return this.#study.refresh();
+    if (!this.isYourTurn || this.#isSent) return this.#study.refresh();
+    if (this.#isGuest) return this.#ask(uci);
     if (await this.#move({ kind: 'play', node: this.#tip, moves: [uci] })) await this.#think();
     else this.#study.refresh();
   }
 
   async type(text: string) {
-    if (!this.isYourTurn) return;
-    if (await this.#move({ kind: 'type', node: this.#tip, text })) await this.#think();
+    if (!this.isYourTurn || this.#isSent) return;
+    if (this.#isGuest) {
+      const fen = this.#study.current?.fen ?? '';
+      const move = await notices.attempt(() => api.tryMove(fen, text));
+      if (move) this.#ask(move.uci);
+    } else if (await this.#move({ kind: 'type', node: this.#tip, text })) await this.#think();
+  }
+
+  /** The board shows it only when the host has it. */
+  #ask(uci: string) {
+    this.#isSent = true;
+    this.#line?.send({ kind: 'move', at: this.#moves().length, uci });
   }
 
   /** Removes your last move and the reply to it. On a shared board, only the last move. */
@@ -158,20 +290,50 @@ export class Game {
   }
 
   resign = () => {
-    const loser = this.isShared ? this.turn : this.you;
-    const text = this.isShared ? `${sideName(loser)} resigned` : 'You resigned';
-    return this.#finish(other(loser), text, 'by resignation');
+    if (this.#isGuest) this.#line?.send({ kind: 'resign' });
+    else void this.#lose(this.isShared ? this.turn : this.you, 'by resignation');
   };
 
   agreeDraw = () => this.#finish('draw', 'Draw');
 
+  /** To the player with the other device. Accepts the offer of that one, if there is one. */
+  offerDraw = () =>
+    this.#isGuest ? this.#line?.send({ kind: 'draw' }) : this.#offerDraw(this.you);
+
+  declineDraw = () => {
+    if (this.#isGuest) return this.#line?.send({ kind: 'decline' });
+    this.offer = undefined;
+    this.#tell();
+  };
+
+  #offerDraw(side: Color) {
+    if (this.offer === other(side)) return this.agreeDraw();
+    this.offer = side;
+    this.#tell();
+  }
+
+  #lose(side: Color, reason: Reason) {
+    const isYours = !this.isShared && side === this.you;
+    if (reason === 'on time') void play(isYours ? 'lose' : 'win');
+    const rival = this.kind === 'bot' ? 'The bot' : this.opponent;
+    const loser = this.isShared ? sideName(side) : isYours ? 'You' : rival;
+    const what = reason === 'on time' ? 'ran out of time' : 'resigned';
+    return this.#finish(other(side), `${loser} ${what}`, reason);
+  }
+
   /** Ends the game if it is still going, and frees the board. */
   leave() {
+    // Somebody is waiting for your move.
+    if (this.isPlaying && this.#line?.isConnected) {
+      if (this.#isGuest) this.resign();
+      void this.#lose(this.you, 'by resignation');
+    }
     this.#turn += 1;
     clearInterval(this.#timer);
     if (this.isOpen && this.kind === 'bot') void notices.attempt(api.stopBot);
     this.isOpen = false;
     this.isThinking = false;
+    this.#line = undefined;
   }
 
   async #think() {
@@ -201,26 +363,40 @@ export class Game {
     const headers = this.#tip === 0 ? this.#headers() : [];
     if (!(await this.#study.edit([...headers, move]))) return false;
     this.#clock?.press(performance.now());
+    // Who moves on does not want the draw.
+    if (this.offer === this.turn) this.offer = undefined;
     const ending = this.#study.position?.ending;
-    if (!ending) return true;
-    const { winner, reason } = ENDINGS[ending];
-    const result = winner === 'draw' ? 'Draw' : winner === this.you ? 'You won' : 'You lost';
-    await this.#finish(winner, this.isShared ? describeEnding(ending) : `${result} ${reason}`);
-    return false;
+    if (ending) {
+      const { winner } = ENDINGS[ending];
+      await this.#finish(winner, this.#describe(winner));
+      return false;
+    }
+    this.#tell();
+    return true;
   }
+
+  /** How a game ended that nobody gave up. */
+  #describe(winner: Winner): string {
+    const { ending } = this.#study;
+    if (!ending) return 'Draw';
+    if (this.isShared) return describeEnding(ending);
+    const result = winner === 'draw' ? 'Draw' : winner === this.you ? 'You won' : 'You lost';
+    return `${result} ${ENDINGS[ending].reason}`;
+  }
+
+  readonly #yourName = () => this.#line?.name || 'You';
 
   #headers(): Edit[] {
     const names = this.isShared
       ? { white: 'White', black: 'Black' }
-      : { [this.you]: 'You', [other(this.you)]: this.opponent };
+      : { [this.you]: this.#yourName(), [other(this.you)]: this.opponent };
     const today = new Date().toLocaleDateString('sv').replaceAll('-', '.');
     const Event = this.kind === 'bot' ? 'Bot game' : 'Casual game';
     const headers = { Event, Date: today, White: names.white!, Black: names.black! };
     return Object.entries(headers).map(([name, value]) => ({ kind: 'header', name, value }));
   }
 
-  /** `reason`: what the last position does not show. */
-  async #finish(winner: Winner, outcome: string, reason?: string) {
+  async #finish(winner: Winner, outcome: string, reason?: Reason) {
     if (!this.isPlaying) return;
     this.#turn += 1;
     this.isThinking = false;
@@ -231,10 +407,13 @@ export class Game {
     if (winner === 'draw') void play('draw', AFTER_MOVE);
     this.#clock?.stop(performance.now());
     clearInterval(this.#timer);
+    this.offer = undefined;
+    this.#end = { winner, reason: reason ?? null };
+    this.#tell();
     if (this.#tip === 0) return;
     const headers: Edit[] = [{ kind: 'header', name: 'Result', value: RESULTS[winner] }];
     if (reason && winner !== 'draw') {
-      const yours = winner === this.you ? 'You' : this.opponent;
+      const yours = winner === this.you ? this.#yourName() : this.opponent;
       const name = this.isShared ? sideName(winner) : yours;
       headers.push({ kind: 'header', name: 'Termination', value: `${name} won ${reason}` });
     }
@@ -246,22 +425,19 @@ export class Game {
     if (!this.#clock) return;
     this.time = { white: this.#clock.left('white', now), black: this.#clock.left('black', now) };
     const flagged = this.#clock.flagged(now);
-    if (!flagged) {
+    if (!flagged || this.#isGuest) {
       const watched = this.isShared ? this.turn : this.you;
       if (this.time[watched] < LOW && !this.#isWarned) void play('low');
       this.#isWarned ||= this.time[watched] < LOW;
       return;
     }
-    const isYours = !this.isShared && flagged === this.you;
-    void play(isYours ? 'lose' : 'win');
-    const loser = this.isShared ? sideName(flagged) : 'The bot';
-    const text = isYours ? 'You ran out of time' : `${loser} ran out of time`;
-    void this.#finish(other(flagged), text, 'on time');
+    void this.#lose(flagged, 'on time');
   }
 }
 
 function nameOf(versus: Versus): string {
   if (versus.kind === 'friend') return 'a friend';
+  if (versus.kind === 'nearby') return versus.name.trim().slice(0, LONGEST_NAME) || 'Your opponent';
   const { engine, strength } = versus;
   const name = strength.kind === 'person' ? 'Maia' : (engine?.name ?? 'Bot');
   const hasRating = strength.kind === 'person' || strength.kind === 'elo';

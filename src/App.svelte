@@ -81,6 +81,7 @@
   onMount(async () => {
     if (isPhone) void notices.attempt(() => api.onBack(() => goBack(desk)));
     else void notices.attempt(() => api.onSynced((round) => link.settle(round, study)));
+    void notices.attempt(() => api.onNearby(desk.nearby.hear, () => void desk.nearby.lose()));
     await settings.load();
     if (await api.benchEnabled()) {
       desk.go('board');

@@ -5,7 +5,7 @@ use crate::{Error, Line};
 /// Goes up when the devices would no longer understand each other.
 const VERSION: u32 = 2;
 
-/// What a phone wants from the computer.
+/// What the device that connects wants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Request {
@@ -13,6 +13,8 @@ pub enum Request {
     Engine,
     /// To have the same games and training on both.
     Sync,
+    /// To play a game.
+    Game,
 }
 
 impl Line {
@@ -37,8 +39,7 @@ impl Line {
         if version == VERSION {
             return Ok(serde_json::from_value(request)?);
         }
-        let reason =
-            "Your phone and your computer have different versions. Update the app on both.";
+        let reason = "The two devices have different versions of the app. Update it on both.";
         self.refuse(&reason)?;
         Err(Error::Refused(reason.into()))
     }

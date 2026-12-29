@@ -1,14 +1,15 @@
 <script lang="ts">
   import { frameLoop, QRCanvas, rearCamera, type QRCamera } from 'qr/dom.js';
   import { notices } from '../ui/notices.svelte';
-  import { readLink } from './qr';
+  import { readLink, type What } from './qr';
 
   interface Props {
+    what?: What;
     onfound: (code: string, address: string) => void;
     onclose: () => void;
   }
 
-  let { onfound, onclose }: Props = $props();
+  let { what, onfound, onclose }: Props = $props();
 
   /** The camera is on only as long as its picture is here. */
   function scan(video: HTMLVideoElement) {
@@ -25,7 +26,7 @@
 
     async function look() {
       const text = await camera?.readFrame(canvas, true);
-      const found = typeof text === 'string' ? readLink(text) : undefined;
+      const found = typeof text === 'string' ? readLink(text, what) : undefined;
       if (!found || isOver) return;
       end();
       onfound(found.code, found.address);

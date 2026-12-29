@@ -66,7 +66,7 @@ mod tests {
         let _listener = Listener::start(code.clone(), port, |mut line| {
             line.request().unwrap();
             line.send(&Ok::<_, String>(Vec::<(String, String)>::new())).unwrap();
-            let (input, mut output) = line.split().unwrap();
+            let (input, mut output) = line.split(None).unwrap();
             for text in input.lines().map_while(Result::ok) {
                 match text.split(' ').next() {
                     Some("uci") => writeln!(output, "uciok").unwrap(),

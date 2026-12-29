@@ -7,6 +7,7 @@ mod collection;
 mod config;
 mod engines;
 mod error;
+mod nearby;
 mod openings;
 mod people;
 mod phone;
@@ -22,6 +23,7 @@ use bot::Opponent;
 use collection::Syncing;
 use config::Configuration;
 use engines::Engines;
+use nearby::Nearby;
 use people::People;
 use phone::Phones;
 use review::{Judges, Keeping};
@@ -46,6 +48,7 @@ pub fn run() {
         .manage(Keeping::default())
         .manage(People::default())
         .manage(Phones::default())
+        .manage(Nearby::default())
         .manage(Syncing::default())
         .manage(Stopping::default())
         .setup(|app| {
@@ -172,6 +175,10 @@ pub fn run() {
             phone::connect_computer,
             phone::forget_computer,
             phone::sync_computer,
+            nearby::invite_nearby,
+            nearby::join_nearby,
+            nearby::send_nearby,
+            nearby::leave_nearby,
             tasks::stop_task,
             config::load_settings,
             config::save_settings,
