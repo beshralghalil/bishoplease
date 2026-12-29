@@ -61,9 +61,9 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 
 ## Next: better syncing
 
-- [ ] Connect a phone by scanning a QR code
-- [ ] Nothing listens for a phone until you press Start, and you can stop it any time
-- [ ] See the address and the port, and choose the port yourself
+- [x] Connect a phone by scanning a QR code
+- [x] Nothing listens for a phone until you press Start, and you can stop it any time
+- [x] See the address and the port, and choose the port yourself
 - [ ] Sync over the internet, without an account or a server to pay for
 - [ ] Sync through a folder or file you already share between your devices
 
@@ -74,6 +74,12 @@ Plans can change. Ideas and bug reports are welcome in the issues.
 - [x] Prepare against an opponent
 - [x] Endgame drills
 - [x] Coordinate and visualisation training
+
+## Next: play together
+
+- [ ] Two players on one device
+- [ ] A chess clock for a real board, on your phone or computer
+- [ ] Play with someone near you, each on their own device, without the internet
 
 ## Later
 

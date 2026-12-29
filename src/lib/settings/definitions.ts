@@ -1,6 +1,7 @@
 /** Every setting the app has. The settings screen is built from this list. */
 
 import type { LayoutKey } from '../layout/layout';
+import { isPhone } from '../ui/device';
 import { SHORTCUTS } from './shortcuts';
 
 export type Preview = 'board' | 'pieces' | 'scheme';
@@ -716,6 +717,13 @@ export const DEFINITIONS = [
     unit: '%',
   },
   { key: 'sounds', area: 'General', label: 'Sounds', kind: 'toggle', value: true },
+  {
+    key: 'linkStart',
+    area: isPhone ? 'Computer' : 'Phone',
+    label: isPhone ? 'Sync when the app opens' : 'Start with the app',
+    kind: 'toggle',
+    value: false,
+  },
   {
     key: 'updates',
     area: 'General',

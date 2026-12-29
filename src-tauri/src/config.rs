@@ -27,6 +27,8 @@ pub struct Config {
     pub last_game: Option<String>,
     /// The first start is over.
     pub welcomed: bool,
+    /// Where phones connect, if not at the usual port.
+    pub phone_port: Option<u16>,
     /// In a file of its own with the data, because people share their configuration.
     #[serde(skip)]
     pub secrets: Secrets,

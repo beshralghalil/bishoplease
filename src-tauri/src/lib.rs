@@ -54,9 +54,6 @@ pub fn run() {
                 eprintln!("some data is still there: {error}");
             }
             app.state::<Configuration>().load(app.handle())?;
-            if let Err(error) = phone::listen(app.handle()) {
-                eprintln!("phones cannot connect: {error}");
-            }
             #[cfg(mobile)]
             if let Err(error) = engines::add_bundled(app.handle()) {
                 eprintln!("no engine: {error}");
@@ -168,7 +165,10 @@ pub fn run() {
             coach::keep_review,
             coach::mistake_patterns,
             phone::linked,
-            phone::allow_phones,
+            phone::start_phones,
+            phone::stop_phones,
+            phone::set_phone_port,
+            phone::forget_phones,
             phone::connect_computer,
             phone::forget_computer,
             phone::sync_computer,

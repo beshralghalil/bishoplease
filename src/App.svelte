@@ -99,7 +99,10 @@
     ]);
     if (await api.isFirstStart()) desk.dialog = 'welcome';
     else if (analysis.list?.engines.length === 0) desk.dialog = 'setup';
-    if (isPhone && link.state?.computer) await link.sync(study, undefined, true);
+    if (settings.values.linkStart) {
+      if (!isPhone) await link.change(api.startPhones);
+      else if (link.state?.computer) await link.sync(study, undefined, true);
+    }
     await collection.syncDue(true);
   });
 

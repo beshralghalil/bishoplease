@@ -3,7 +3,7 @@
 
 use std::{
     path::PathBuf,
-    sync::{Mutex, PoisonError},
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
 use library::{Changes, Copies, Seen};
@@ -72,11 +72,15 @@ pub struct Round {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Linked {
-    /// To type on the phone. `None` while phones are not let in.
+    /// To type on the phone. `None` before the first start.
     code: Option<Code>,
-    /// Of this computer.
-    address: Option<String>,
+    /// Of this computer, with the port. The likely one is first.
+    addresses: Vec<String>,
+    port: u16,
+    /// Whether phones can connect now.
+    is_listening: bool,
     /// Whether this phone has a computer.
     computer: bool,
     /// When they were last the same, in seconds since 1970.
@@ -106,21 +110,10 @@ impl Knowledge {
     }
 }
 
-/// Lets phones in if the person allowed it.
-pub fn listen(app: &AppHandle) -> Result<(), Error> {
-    let phones = app.state::<Phones>();
-    let mut listener = phones.listener.lock().unwrap_or_else(PoisonError::into_inner);
-    // The old one goes first, because it holds the port.
-    *listener = None;
-    if let Some(code) = app.state::<Configuration>().get().secrets.phone_code {
-        let app = app.clone();
-        *listener = Some(Listener::start(code, link::PORT, move |line| {
-            if let Err(error) = serve(&app, line) {
-                eprintln!("a phone was cut off: {error}");
-            }
-        })?);
+impl Phones {
+    fn listener(&self) -> MutexGuard<'_, Option<Listener>> {
+        self.listener.lock().unwrap_or_else(PoisonError::into_inner)
     }
-    Ok(())
 }
 
 fn serve(app: &AppHandle, mut line: Line) -> Result<(), Error> {
@@ -200,37 +193,86 @@ fn last_file(app: &AppHandle) -> Result<PathBuf, Error> {
 }
 
 #[tauri::command(async)]
-pub fn linked(app: AppHandle, config: State<'_, Configuration>) -> Result<Linked, Error> {
+pub fn linked(
+    app: AppHandle,
+    config: State<'_, Configuration>,
+    phones: State<'_, Phones>,
+) -> Result<Linked, Error> {
+    let port = port(&config);
     let config = config.get();
     let last: Last = config::read(&last_file(&app)?);
     Ok(Linked {
-        address: link::own_address().map(|address| address.to_string()),
+        addresses: link::own_addresses().iter().map(|ip| format!("{ip}:{port}")).collect(),
+        port,
+        is_listening: phones.listener().is_some(),
         code: config.secrets.phone_code,
         computer: config.secrets.computer.is_some(),
         synced: Some(last.at).filter(|at| *at > 0),
     })
 }
 
-/// A new code each time, so phones from before are out.
+/// Lets phones in until `stop_phones` or the end of the app. The code stays the same, so nobody has
+/// to connect again.
 #[tauri::command(async)]
-pub fn allow_phones(
+pub fn start_phones(app: AppHandle, config: State<'_, Configuration>) -> Result<(), Error> {
+    let code = match config.get().secrets.phone_code {
+        Some(code) => code,
+        None => {
+            let code = Code::random()?;
+            config.update(&app, |config| {
+                config.secrets.phone_code = Some(code.clone());
+                Ok(())
+            })?;
+            code
+        }
+    };
+    let phones = app.state::<Phones>();
+    let mut listener = phones.listener();
+    // The old one goes first, because it holds the port.
+    *listener = None;
+    let served = app.clone();
+    *listener = Some(Listener::start(code, port(&config), move |line| {
+        if let Err(error) = serve(&served, line) {
+            eprintln!("a phone was cut off: {error}");
+        }
+    })?);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn stop_phones(phones: State<'_, Phones>) {
+    *phones.listener() = None;
+}
+
+#[tauri::command(async)]
+pub fn set_phone_port(
     app: AppHandle,
     config: State<'_, Configuration>,
-    is_on: bool,
+    port: u16,
 ) -> Result<(), Error> {
-    let code = is_on.then(Code::random).transpose()?;
+    if port < 1024 {
+        return Err(Error::Port);
+    }
     config.update(&app, |config| {
-        config.secrets.phone_code = code;
+        config.phone_port = Some(port).filter(|port| *port != link::PORT);
         Ok(())
     })?;
-    let result = listen(&app);
-    if result.is_err() {
-        config.update(&app, |config| {
-            config.secrets.phone_code = None;
-            Ok(())
-        })?;
-    }
-    result
+    let is_on = app.state::<Phones>().listener().take().is_some();
+    if is_on { start_phones(app.clone(), config) } else { Ok(()) }
+}
+
+/// The next start has a new code, so phones from before are out.
+#[tauri::command(async)]
+pub fn forget_phones(app: AppHandle, config: State<'_, Configuration>) -> Result<(), Error> {
+    *app.state::<Phones>().listener() = None;
+    config.update(&app, |config| {
+        config.secrets.phone_code = None;
+        Ok(())
+    })
+}
+
+fn port(config: &Configuration) -> u16 {
+    config.get().phone_port.unwrap_or(link::PORT)
 }
 
 /// Remembers the computer only if a first round with it worked.

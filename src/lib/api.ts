@@ -786,10 +786,13 @@ export const leave = () => exit(0);
 
 /** The line between a phone and a computer. */
 export interface Linked {
-  /** To type on the phone. Nothing while phones are not let in. */
+  /** To type on the phone. Nothing before the first start. */
   code: string | null;
-  /** Of this computer, in its network. */
-  address: string | null;
+  /** Of this computer, with the port. The likely one is first. */
+  addresses: string[];
+  port: number;
+  /** Whether phones can connect now. */
+  isListening: boolean;
   /** Whether this phone has a computer. */
   computer: boolean;
   /** Seconds since 1970. */
@@ -804,7 +807,10 @@ export interface Round {
 }
 
 export const linked = () => invoke<Linked>('linked');
-export const allowPhones = (isOn: boolean) => invoke<void>('allow_phones', { isOn });
+export const startPhones = () => invoke<void>('start_phones');
+export const stopPhones = () => invoke<void>('stop_phones');
+export const setPhonePort = (port: number) => invoke<void>('set_phone_port', { port });
+export const forgetPhones = () => invoke<void>('forget_phones');
 export const connectComputer = (code: string, address: string) =>
   invoke<Round>('connect_computer', { code, address });
 export const forgetComputer = () => invoke<void>('forget_computer');

@@ -20,6 +20,8 @@ pub enum Error {
     Link(#[from] link::Error),
     #[error("No computer is connected.")]
     NoComputer,
+    #[error("Choose a port from 1024 to 65535.")]
+    Port,
     #[error(transparent)]
     Net(#[from] net::Error),
     #[error(transparent)]

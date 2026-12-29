@@ -71,7 +71,7 @@
   const measure = () => notices.attempt(api.cacheSize).then((size) => (cached = size));
   void measure();
   const isCacheShown = $derived(matches(query, 'your games', 'space used by reviews cache'));
-  const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer'));
+  const isLinkShown = $derived(matches(query, LINK, 'sync connect phone computer port qr code'));
   const isFolderShown = $derived(matches(query, 'general', 'where games are saved folder'));
   const isVersionShown = $derived(matches(query, 'general', 'version update new download'));
   const isDataShown = $derived(matches(query, 'general', 'app data folder storage clear delete'));
@@ -123,6 +123,9 @@
           {#if name === LINK && isLinkShown}
             {#if query}<h3>{name}</h3>{/if}
             {#if isPhone}<ComputerSettings {analysis} {study} />{:else}<PhoneSettings />{/if}
+            {#each definitions as definition (definition.key)}
+              <SettingField {definition} />
+            {/each}
           {:else if name === ABOUT && matches(query, ABOUT, 'licence license source code')}
             {#if query}<h3>{name}</h3>{/if}
             <About />
