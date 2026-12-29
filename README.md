@@ -10,19 +10,26 @@
 ## Features
 
 - Play bots at your level
+- Play a friend on one device, or on two devices near each other without the internet
+- Use your phone or computer as a chess clock for a real board
 - Analyse with Stockfish or any UCI engine
 - See your lines as a map
+- Set up any position, or read it from a screenshot or a photo of a board
+- Turn a photo of a scoresheet into a game
 - Review your games and replay your mistakes
 - Learn openings and build a repertoire
 - Solve puzzles offline
 - Practise endgames against the engine
+- Train coordinates and seeing the board in your head
 - Train a little every day
 - Link Lichess and Chess.com accounts
-- Search millions of games offline
+- Search millions of games offline, also by the pieces on the board
 - Prepare for an opponent from the games they played
 - Sync your computer and Android phone over your own network
+- Use your computer's engine from your phone
 - Share games as a picture, an animation or a link
 - Change the board, pieces, colours, panels and shortcuts
+- Use the app in English or Arabic
 - Keep your games as plain PGN files
 
 ## Download
