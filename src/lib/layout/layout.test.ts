@@ -8,7 +8,9 @@ import {
   readLayout,
   resize,
   writeLayout,
+  type Direction,
   type Layout,
+  type PanelId,
 } from './layout';
 
 const layout: Layout = [
@@ -64,8 +66,23 @@ describe('readLayout', () => {
     expect(read('[[1,[[1,"game"],[2,"board","moves"]]]]')).toBe('board | game / moves');
   });
 
+  it('keeps a side free', () => {
+    const { layoutPlay } = LAYOUTS;
+    expect(readLayout(writeLayout(layoutPlay), LAYOUTS.layoutPlayNarrow)).toEqual(layoutPlay);
+    const text = '[[1,[[1,"moves"]]],[1,[[1,"board"]]],[1,[]]]';
+    expect(show(readLayout(text, layoutPlay))).toBe('moves+game | board | ');
+  });
+
   it('falls back when nothing makes sense', () => {
-    for (const text of ['', '{', '{}', '[]', '[[1]]', '[[1,[[1,"gone"]]]]']) {
+    for (const text of [
+      '',
+      '{',
+      '{}',
+      '[]',
+      '[[1]]',
+      '[[1,[]],[1,[[1,"board"]]]]',
+      '[[1,[[1,"gone"]]]]',
+    ]) {
       expect(readLayout(text, layout)).toBe(layout);
     }
   });
@@ -94,15 +111,29 @@ it('moves a panel by keyboard', () => {
 
 it('moves the board by keyboard, and panels past it', () => {
   const { layoutPlay } = LAYOUTS;
-  const nudge = (...args: [Parameters<typeof nudgePanel>[1], Parameters<typeof nudgePanel>[2]]) =>
-    show(nudgePanel(layoutPlay, ...args));
-  expect(nudge('board', 'left')).toBe('board | game | moves');
-  expect(nudge('board', 'right')).toBe('game | moves | board');
-  expect(nudge('board', 'up')).toBe(show(layoutPlay));
-  expect(nudge('game', 'right')).toBe('board | game / moves');
+  const nudge = (layout: Layout, ...args: [PanelId, Direction]) =>
+    show(nudgePanel(layout, ...args));
+  expect(nudge(layoutPlay, 'board', 'left')).toBe('board | game / moves');
+  expect(nudge(layoutPlay, 'board', 'right')).toBe('game / moves | board');
+  expect(nudge(layoutPlay, 'board', 'up')).toBe(show(layoutPlay));
+  expect(nudge(layoutPlay, 'game', 'left')).toBe('game | board | moves');
   const atEdge = movePanel(layoutPlay, 'board', { kind: 'column', index: 0 });
-  expect(show(nudgePanel(atEdge, 'board', 'left'))).toBe(show(atEdge));
-  expect(show(nudgePanel(atEdge, 'game', 'left'))).toBe('game | board | moves');
+  expect(nudge(atEdge, 'board', 'left')).toBe(show(atEdge));
+  expect(nudge(atEdge, 'game', 'left')).toBe('game | board | moves');
+});
+
+it('leaves a board in the middle where it is when a side loses its last panel', () => {
+  const { layoutPro, layoutPlayNarrow } = LAYOUTS;
+  const right = nudgePanel(layoutPro, 'map', 'right');
+  expect(show(right).startsWith(' | board | map / engine')).toBe(true);
+  expect(show(nudgePanel(right, 'map', 'left'))).toBe(show(layoutPro));
+  const alone = nudgePanel(layoutPlayNarrow, 'game', 'left');
+  expect(show(nudgePanel(alone, 'moves', 'left'))).toBe('moves / game | board | ');
+  const narrow: Layout = [
+    layoutPlayNarrow[0]!,
+    { size: 1, groups: [{ size: 1, panels: ['moves'] }] },
+  ];
+  expect(show(nudgePanel(narrow, 'moves', 'left'))).toBe('moves | board');
 });
 
 it('resizes two neighbours and leaves both visible', () => {

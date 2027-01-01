@@ -18,6 +18,7 @@ export interface Group {
   panels: PanelId[];
   size: number;
 }
+/** One without groups keeps its place free. */
 export interface Column {
   groups: Group[];
   size: number;
@@ -69,9 +70,9 @@ export const LAYOUTS = {
     },
   ],
   layoutPlay: [
-    { size: 1, groups: [group(1, 'game')] },
+    { size: 1, groups: [] },
     BOARD,
-    { size: 1, groups: [group(1, 'moves')] },
+    { size: 1, groups: [group(1, 'game'), group(3, 'moves')] },
   ],
   layoutPlayNarrow: [BOARD, { size: 1, groups: [group(1, 'game'), group(3, 'moves')] }],
 } satisfies Record<string, Layout>;
@@ -112,13 +113,12 @@ export function readLayout(text: string, fallback: Layout): Layout {
       const panels = ids.filter((id): id is PanelId => left.delete(String(id)));
       return panels.length ? [{ size: size as number, panels }] : [];
     });
-    if (isSize(size) && read.length) layout.push({ size: size as number, groups: read });
+    const isKept = read.length || !list(groups).length;
+    if (isSize(size) && isKept) layout.push({ size: size as number, groups: read });
   }
-  if (!layout.length) return fallback;
-  layout
-    .at(-1)!
-    .groups.at(-1)!
-    .panels.push(...([...left] as PanelId[]));
+  const last = layout.findLast(({ groups }) => groups.length);
+  if (!last) return fallback;
+  last.groups.at(-1)!.panels.push(...([...left] as PanelId[]));
   return layout.toSpliced(board ?? Math.floor(layout.length / 2), 0, BOARD);
 }
 
@@ -132,6 +132,14 @@ function parse(text: string): unknown {
 
 export const boardColumn = (layout: Layout) =>
   layout.findIndex(({ groups }) => groups[0]?.panels[0] === 'board');
+
+/** A side of the board with nothing in it keeps one empty column, or the board would move. */
+export const dropEmpty = <T extends { groups: unknown[] }>(columns: T[], board: number): T[] =>
+  columns.filter(({ groups }, index) => {
+    if (index === board || groups.length) return true;
+    const side = columns.slice(...(index < board ? [0, board] : [board + 1]));
+    return side.every(({ groups }) => !groups.length) && side[0] === columns[index];
+  });
 
 function find(layout: Layout, panel: PanelId) {
   for (const [column, { groups }] of layout.entries()) {
@@ -157,13 +165,19 @@ export function movePanel(layout: Layout, panel: PanelId, to: Place): Layout {
     next.splice(to.index, 0, { size: average(next), groups: [group(1, panel)] });
   }
   if (!find(next, panel)) return layout;
-  return next
-    .map(({ size, groups }) => ({ size, groups: groups.filter(({ panels }) => panels.length) }))
-    .filter(({ groups }) => groups.length);
+  const moved = next.map(({ size, groups }) => ({
+    size,
+    groups: groups.filter(({ panels }) => panels.length),
+  }));
+  const board = boardColumn(layout);
+  const isBetween = board > 0 && board < layout.length - 1;
+  return isBetween
+    ? dropEmpty(moved, boardColumn(moved))
+    : moved.filter(({ groups }) => groups.length);
 }
 
 const average = (parts: { size: number }[]) =>
-  parts.reduce((sum, { size }) => sum + size, 0) / parts.length;
+  parts.reduce((sum, { size }) => sum + size, 0) / parts.length || 1;
 
 /** One step by keyboard: out of its group, into the next one, or into another column. */
 export function nudgePanel(layout: Layout, panel: PanelId, direction: Direction): Layout {
