@@ -2,7 +2,16 @@ import { t } from './language/language.svelte';
 import { createContext } from 'svelte';
 import { showName } from './games/found';
 import * as api from './api';
-import type { Color, Exercise, FoundGame, GameQuery, GameView, Opening, SprintMode } from './api';
+import type {
+  Color,
+  Exercise,
+  FoundGame,
+  GameQuery,
+  GameView,
+  Opening,
+  SprintMode,
+  Strength,
+} from './api';
 import { Analysis } from './engine/analysis.svelte';
 import { collection } from './games/collection.svelte';
 import type { PanelId } from './layout/layout';
@@ -99,8 +108,9 @@ export class Desk {
   isFlipped = $state(false);
   /** The opening you are learning. */
   course = $state.raw<Course>();
-  /** The endgame you play out now. */
+  /** The position you play out now, and the list it is from. */
   drill = $state.raw<Drill>();
+  drills: Drill[] = [];
   vision = $state<'coordinates' | 'vision'>('coordinates');
   /** The last page with a menu, to go back to from a board. */
   #from: Page = 'home';
@@ -304,14 +314,18 @@ export class Desk {
     return this.#startMatch({ versus: versus[this.versus], fen: this.#start });
   };
 
+  /** A person at your level, or the strength you chose. */
+  get #fairStrength(): Strength {
+    const { values } = settings;
+    return people.isInstalled
+      ? { kind: 'person', value: values.yourRating }
+      : chosenStrength(values);
+  }
+
   /** Goes on from the end of an opening. */
   playOn({ side, path }: Exercise) {
-    const { values } = settings;
-    const strength = people.isInstalled
-      ? ({ kind: 'person', value: values.yourRating } as const)
-      : chosenStrength(values);
     return this.#startMatch({
-      versus: { kind: 'bot', engine: this.analysis.active, strength },
+      versus: { kind: 'bot', engine: this.analysis.active, strength: this.#fairStrength },
       you: side,
       opening: path,
     });
@@ -326,8 +340,7 @@ export class Desk {
     return true;
   }
 
-  /** An endgame against the engine at its best. */
-  async startDrill(drill: Drill) {
+  async startDrill(drill: Drill, drills = this.drills) {
     const engine = this.analysis.active;
     if (!engine) return (this.dialog = 'setup');
     const you = sideOf(drill);
@@ -337,8 +350,11 @@ export class Desk {
       void notices.attempt(() => api.recordAnswer({ ...answer, retention }));
     };
     const { fen } = drill;
-    const versus: Versus = { kind: 'bot', engine, strength: { kind: 'full' } };
-    if (await this.#startMatch({ versus, you, fen, ondrill })) this.drill = drill;
+    const strength: Strength = drill.isYours ? this.#fairStrength : { kind: 'full' };
+    const versus: Versus = { kind: 'bot', engine, strength };
+    if (!(await this.#startMatch({ versus, you, fen, ondrill }))) return;
+    this.drill = drill;
+    this.drills = drills;
   }
 
   /** An engine never offers a draw, so the score decides. */

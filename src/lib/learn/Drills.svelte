@@ -5,7 +5,7 @@
   import { t } from '../language/language.svelte';
   import Icon from '../ui/Icon.svelte';
   import { Lookup } from '../ui/lookup.svelte';
-  import { DRILLS, sideOf } from './drills';
+  import { DRILLS, ENDGAMES, sideOf } from './drills';
 
   const desk = getDesk();
   const solved = new Lookup(() => true, api.solvedEndgames);
@@ -18,7 +18,7 @@
       {#each drills as drill (drill.id)}
         {const isDone = $derived(solved.answer?.includes(drill.id))}
         <li>
-          <button type="button" onclick={() => desk.startDrill(drill)}>
+          <button type="button" onclick={() => desk.startDrill(drill, ENDGAMES)}>
             <MiniBoard fen={drill.fen} orientation={sideOf(drill)} />
             <b>{t(drill.name)}</b>
             <small class="muted">

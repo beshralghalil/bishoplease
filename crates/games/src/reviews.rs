@@ -173,6 +173,8 @@ pub struct Repeated {
 
 /// Those of the active person, with their games.
 const SLIPS: &str = "slips JOIN own ON own.id = slips.game";
+/// `Ann vs Bob, 2026-12-24`.
+pub(crate) const TITLE: &str = "white || ' vs ' || black || ', ' || substr(played, 1, 10)";
 const WAITS: &str = "id NOT IN (SELECT game FROM reviews)";
 
 impl Games {
@@ -199,8 +201,7 @@ impl Games {
         loop {
             let connection = self.connect()?;
             let sql = format!(
-                "SELECT id, source, you, white || ' vs ' || black || ', ' || substr(played, 1, 10),
-                 count(*) OVER () FROM (
+                "SELECT id, source, you, {TITLE}, count(*) OVER () FROM (
                      SELECT * FROM own WHERE NOT (?2 AND source IN (
                          SELECT id FROM sources WHERE rules ->> 'skipReviews'))
                      ORDER BY played DESC, id DESC LIMIT ?1)

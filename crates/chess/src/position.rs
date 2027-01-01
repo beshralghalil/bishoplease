@@ -209,7 +209,7 @@ impl Position {
     }
 
     /// The position after a move people write as `san`.
-    pub(crate) fn after(&self, san: &str) -> Option<Self> {
+    pub fn after(&self, san: &str) -> Option<Self> {
         let san: SanPlus = san.parse().ok()?;
         Some(self.step(san.san.to_move(&self.0).ok()?).1)
     }
