@@ -5,6 +5,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import {
     boardColumn,
+    dropEmpty,
     movePanel,
     nudgePanel,
     PANELS,
@@ -53,20 +54,15 @@
   const board = $derived(boardColumn(layout));
   /** Only what can be shown now, with the numbers it has in the layout. */
   const columns = $derived.by(() => {
-    const all = layout.flatMap(({ groups, size }, column) => {
+    const all = layout.map(({ groups, size }, column) => {
       const shown = groups.flatMap(({ panels, size }, group) => {
         const visible = panels.filter(isAvailable);
         const front = recent.find((id) => visible.includes(id)) ?? visible[0];
         return front ? [{ group, size, visible, front }] : [];
       });
-      return column === board ? [] : [{ column, size, groups: shown }];
+      return { column, size, groups: shown };
     });
-    // A side with nothing to show stays empty, or the board would move.
-    return all.filter(
-      ({ column, groups }) =>
-        groups.length ||
-        !all.some((other) => other.groups.length && other.column < board === column < board),
-    );
+    return dropEmpty(all, board).filter(({ column }) => column !== board);
   });
 
   /** `x` and `y` are the pointer. `box` is where the panel would go. */
@@ -118,6 +114,9 @@
     const box = (x: number, y: number, w: number, h: number) =>
       `left:${left + x * width}px;top:${top + y * height}px;width:${w * width}px;height:${h * height}px`;
     const isBeside = id === 'board' || column === board;
+    const isEmpty = target.dataset.group === undefined;
+    if (isEmpty && !isBeside)
+      return { to: { kind: 'row', column, index: 0 }, box: box(0, 0, 1, 1) };
     if (isBeside || y - top > 32) {
       if (across < (isBeside ? 0.5 : 0.2)) {
         return { to: { kind: 'column', index: column }, box: box(0, 0, 0.3, 1) };
@@ -174,6 +173,7 @@
     {/if}
     <div
       class={['column', { far: column === far?.column }]}
+      data-column={groups.length ? undefined : column}
       style:flex-grow={size}
       style:order={column * 2}
     >
