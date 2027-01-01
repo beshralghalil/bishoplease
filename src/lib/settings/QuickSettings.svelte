@@ -18,7 +18,14 @@
 
   /** What to change while you look at a board. The rest is in the settings. */
   const BOARD: Key[] = ['coordinates', 'legalDots', 'lastMove'];
-  const ANALYSIS: Key[] = ['moveTimes', 'evalBar', 'engineArrows', 'feedback', 'boardLabels'];
+  const ANALYSIS: Key[] = [
+    'moveTimes',
+    'evalBar',
+    'engineArrows',
+    'feedback',
+    'boardLabels',
+    'lineLook',
+  ];
   const GAME: Key[] = ['premoves', 'autoQueen', 'takebacks', 'botEvalBar', 'sounds'];
 
   const desk = getDesk();

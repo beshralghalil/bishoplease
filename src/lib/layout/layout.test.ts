@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boardColumn,
   LAYOUTS,
   movePanel,
   nudgePanel,
@@ -24,10 +25,20 @@ const layout: Layout = [
 const show = (layout: Layout) =>
   layout.map(({ groups }) => groups.map(({ panels }) => panels.join('+')).join(' / ')).join(' | ');
 
-it('has every panel in every default layout', () => {
-  for (const layout of Object.values(LAYOUTS)) {
+it('has the board and every panel in every default layout', () => {
+  const played = ['board', 'game', 'moves'];
+  const analysed = Object.keys(PANELS).filter((id) => id !== 'game');
+  for (const [key, layout] of Object.entries(LAYOUTS)) {
     const ids = layout.flatMap(({ groups }) => groups.flatMap(({ panels }) => panels as string[]));
-    expect(ids.sort()).toEqual(Object.keys(PANELS).sort());
+    expect(ids.sort()).toEqual((key.startsWith('layoutPlay') ? played : analysed).sort());
+  }
+});
+
+it('has the board in the middle, except in a narrow window', () => {
+  for (const [key, layout] of Object.entries(LAYOUTS)) {
+    const sizes = layout.map(({ size }) => size);
+    if (key.endsWith('Narrow')) expect(boardColumn(layout)).toBe(0);
+    else expect([boardColumn(layout), ...sizes]).toEqual([1, 1, 1, 1]);
   }
 });
 
@@ -38,8 +49,19 @@ describe('readLayout', () => {
   });
 
   it('adds missing panels and drops doubled and unknown ones', () => {
-    const read = readLayout('[[1,[[1,"map","map","gone"],[0,"engine"]]],[2,[[1,"moves"]]]]', []);
-    expect(show(read)).toBe('map | moves+verdict+report+openings+repertoire+notes');
+    const text = '[[1,[[1,"map","map","gone"],[0,"engine"]]],[2,[[1,"moves","game"]]]]';
+    expect(show(readLayout(text, LAYOUTS.layoutNarrow))).toBe(
+      'map | board | moves+engine+notes+verdict+report+openings+repertoire',
+    );
+  });
+
+  it('gives the board a column of its own', () => {
+    const read = (text: string) => show(readLayout(text, LAYOUTS.layoutPlay));
+    expect(read('[[1,[[1,"moves"]]],[1,[[1,"game"]]],[1,[[1,"board"]]]]')).toBe(
+      'moves | game | board',
+    );
+    expect(read('[[1,[[1,"game","moves"]]],[1,[[1,"board"]]]]')).toBe('game+moves | board');
+    expect(read('[[1,[[1,"game"],[2,"board","moves"]]]]')).toBe('board | game / moves');
   });
 
   it('falls back when nothing makes sense', () => {
@@ -68,6 +90,19 @@ it('moves a panel by keyboard', () => {
   expect(nudge('engine', 'left')).toBe('engine / map | moves+report');
   expect(nudge('engine', 'right')).toBe('map | moves+report | engine');
   expect(nudge('map', 'left')).toBe(show(layout));
+});
+
+it('moves the board by keyboard, and panels past it', () => {
+  const { layoutPlay } = LAYOUTS;
+  const nudge = (...args: [Parameters<typeof nudgePanel>[1], Parameters<typeof nudgePanel>[2]]) =>
+    show(nudgePanel(layoutPlay, ...args));
+  expect(nudge('board', 'left')).toBe('board | game | moves');
+  expect(nudge('board', 'right')).toBe('game | moves | board');
+  expect(nudge('board', 'up')).toBe(show(layoutPlay));
+  expect(nudge('game', 'right')).toBe('board | game / moves');
+  const atEdge = movePanel(layoutPlay, 'board', { kind: 'column', index: 0 });
+  expect(show(nudgePanel(atEdge, 'board', 'left'))).toBe(show(atEdge));
+  expect(show(nudgePanel(atEdge, 'game', 'left'))).toBe('game | board | moves');
 });
 
 it('resizes two neighbours and leaves both visible', () => {

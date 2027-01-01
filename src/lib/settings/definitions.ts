@@ -173,6 +173,18 @@ export const DEFINITIONS = [
     kind: 'toggle',
     value: true,
   },
+  {
+    key: 'lineLook',
+    area: 'Board',
+    label: 'Mark lines with',
+    kind: 'choice',
+    value: 'border',
+    options: [
+      option('border', 'A dashed border'),
+      option('light', 'Lighter squares'),
+      option('color', 'Another colour'),
+    ],
+  },
 
   {
     key: 'pieceSet',
@@ -317,6 +329,20 @@ export const DEFINITIONS = [
     key: 'layoutSimple',
     area: 'Analysis',
     label: 'Panels in the simple view',
+    kind: 'layout',
+    value: '',
+  },
+  {
+    key: 'layoutPlay',
+    area: 'Analysis',
+    label: 'Panels while you play',
+    kind: 'layout',
+    value: '',
+  },
+  {
+    key: 'layoutPlayNarrow',
+    area: 'Analysis',
+    label: 'Panels while you play in a narrow window',
     kind: 'layout',
     value: '',
   },
