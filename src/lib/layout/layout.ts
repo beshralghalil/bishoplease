@@ -1,5 +1,7 @@
-/** Every panel next to the board. */
+/** Everything on the page of a game. The board always has a column of its own. */
 export const PANELS = {
+  board: 'Board',
+  game: 'Game',
   map: 'Map',
   engine: 'Engine',
   verdict: 'This move',
@@ -33,20 +35,18 @@ export type Direction = 'left' | 'right' | 'up' | 'down';
 const SMALLEST = 0.1;
 
 const group = (size: number, ...panels: PanelId[]): Group => ({ panels, size });
+const BOARD: Column = { size: 1, groups: [group(1, 'board')] };
 
+/** The same width on both sides, so the board is in the middle. A narrow window has one side. */
 export const LAYOUTS = {
   layoutSimple: [
-    {
-      size: 1,
-      groups: [
-        group(1.2, 'engine'),
-        group(2.1, 'verdict'),
-        group(5.7, 'report', 'moves', 'openings', 'repertoire', 'map', 'notes'),
-      ],
-    },
+    { size: 1, groups: [group(1, 'report', 'openings', 'repertoire', 'map', 'notes')] },
+    BOARD,
+    { size: 1, groups: [group(2.2, 'engine'), group(2.1, 'verdict'), group(4.7, 'moves')] },
   ],
   layoutPro: [
-    { size: 1.2, groups: [group(1, 'map')] },
+    { size: 1, groups: [group(1, 'map')] },
+    BOARD,
     {
       size: 1,
       groups: [
@@ -57,6 +57,7 @@ export const LAYOUTS = {
     },
   ],
   layoutNarrow: [
+    BOARD,
     {
       size: 1,
       groups: [
@@ -67,6 +68,12 @@ export const LAYOUTS = {
       ],
     },
   ],
+  layoutPlay: [
+    { size: 1, groups: [group(1, 'game')] },
+    BOARD,
+    { size: 1, groups: [group(1, 'moves')] },
+  ],
+  layoutPlayNarrow: [BOARD, { size: 1, groups: [group(1, 'game'), group(3, 'moves')] }],
 } satisfies Record<string, Layout>;
 
 /** All in one row of tabs. A phone has no room to arrange anything. */
@@ -87,24 +94,32 @@ export const writeLayout = (layout: Layout) =>
 
 /** Repairs what is wrong or missing, so a new panel shows up in old layouts too. */
 export function readLayout(text: string, fallback: Layout): Layout {
-  const left = new Set(Object.keys(PANELS));
+  const left = new Set<string>(
+    fallback.flatMap(({ groups }) => groups.flatMap(({ panels }) => panels)),
+  );
+  left.delete('board');
+  /** The columns before the board. */
+  let board: number | undefined;
+  const layout: Layout = [];
   const isSize = (size: unknown) => typeof size === 'number' && size > 0 && size < 1000;
   const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-  const layout = list(parse(text)).flatMap((column): Column[] => {
+  for (const column of list(parse(text))) {
     const [size, groups] = list(column);
     const read = list(groups).flatMap((saved): Group[] => {
       const [size, ...ids] = list(saved);
+      if (ids.includes('board')) board ??= layout.length;
+      if (!isSize(size)) return [];
       const panels = ids.filter((id): id is PanelId => left.delete(String(id)));
-      return isSize(size) && panels.length ? [{ size: size as number, panels }] : [];
+      return panels.length ? [{ size: size as number, panels }] : [];
     });
-    return isSize(size) && read.length ? [{ size: size as number, groups: read }] : [];
-  });
+    if (isSize(size) && read.length) layout.push({ size: size as number, groups: read });
+  }
   if (!layout.length) return fallback;
   layout
     .at(-1)!
     .groups.at(-1)!
     .panels.push(...([...left] as PanelId[]));
-  return layout;
+  return layout.toSpliced(board ?? Math.floor(layout.length / 2), 0, BOARD);
 }
 
 function parse(text: string): unknown {
@@ -114,6 +129,9 @@ function parse(text: string): unknown {
     return undefined;
   }
 }
+
+export const boardColumn = (layout: Layout) =>
+  layout.findIndex(({ groups }) => groups[0]?.panels[0] === 'board');
 
 function find(layout: Layout, panel: PanelId) {
   for (const [column, { groups }] of layout.entries()) {
@@ -154,17 +172,26 @@ export function nudgePanel(layout: Layout, panel: PanelId, direction: Direction)
   const { groups } = layout[at.column]!;
   const isAlone = groups[at.group]!.panels.length === 1;
   const step = direction === 'left' || direction === 'up' ? -1 : 1;
+  const beside = layout[at.column + step];
+  const past: Place = { kind: 'column', index: at.column + (step > 0 ? 2 : -1) };
+  if (panel === 'board') {
+    return beside && direction !== 'up' && direction !== 'down'
+      ? movePanel(layout, panel, past)
+      : layout;
+  }
   if (direction === 'up' || direction === 'down') {
     const index = at.group + (step > 0 ? 1 : 0);
     if (!isAlone) return movePanel(layout, panel, { kind: 'row', column: at.column, index });
     if (!groups[at.group + step]) return layout;
     return movePanel(layout, panel, { kind: 'tab', column: at.column, group: at.group + step });
   }
-  const beside = layout[at.column + step];
-  if (beside) {
-    const index = Math.min(at.group, beside.groups.length);
-    return movePanel(layout, panel, { kind: 'row', column: at.column + step, index });
+  const board = boardColumn(layout);
+  const next = at.column + step === board ? board + step : at.column + step;
+  if (layout[next]) {
+    const index = Math.min(at.group, layout[next].groups.length);
+    return movePanel(layout, panel, { kind: 'row', column: next, index });
   }
+  if (beside) return movePanel(layout, panel, past);
   if (isAlone && groups.length === 1) return layout;
   return movePanel(layout, panel, { kind: 'column', index: at.column + (step > 0 ? 1 : 0) });
 }

@@ -37,8 +37,10 @@
   const ROWS = { tight: 28, normal: 34, wide: 42 };
   const LANE = 86;
   const NAMED_LANE = 190;
-  /** With room for the arrow that folds a line. */
-  const FOLDABLE_LANE = 104;
+  /** A move without its text, one letter of it in bold, and the arrow that folds a line. */
+  const MOVE = 48;
+  const LETTER = 10;
+  const ARROW = 18;
   const GUTTER = 38;
   /** From the left of a lane to the middle of its line. */
   const MIDDLE = 14;
@@ -49,6 +51,7 @@
 
   let naming = $state(false);
   let comparing = $state(false);
+  let isPanning = $state(false);
   let preview = $state.raw<{ node: MoveNode; x: number; y: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scrolled = $state(0);
@@ -67,14 +70,19 @@
   const step = $derived(ROWS[values.mapSpacing] * scale);
   const { rows, lanes } = $derived(view.graph);
   const isFoldable = (id: number) => view.isOpen(id) && view.count(id) > 1;
-  /** Where each lane starts. Lanes with a named line need more room. */
+  function widthOf(node: MoveNode, hasArrow: boolean): number {
+    if (node.name) return NAMED_LANE;
+    const text = node.san + node.symbols.map(symbolText).join('');
+    const isNoted = values.mapComments && node.comment;
+    return MOVE + (text.length + (isNoted ? 2 : 0)) * LETTER + (hasArrow ? ARROW : 0);
+  }
+
+  /** Where each lane starts. Each is as wide as its longest move needs. */
   const lefts = $derived.by(() => {
     const widths = Array.from({ length: lanes }, () => LANE);
     for (const { node, lane, isBranch } of rows.flatMap(({ dots }) => dots)) {
-      if (node.name) widths[lane] = NAMED_LANE;
-      else if (isBranch && isFoldable(node.id)) {
-        widths[lane] = Math.max(widths[lane]!, FOLDABLE_LANE);
-      }
+      const width = widthOf(node, isBranch && isFoldable(node.id));
+      widths[lane] = Math.max(widths[lane]!, width);
     }
     const lefts = [GUTTER * scale];
     for (let lane = 0; lane < lanes; lane++) {
@@ -136,7 +144,7 @@
       const isHigh = top - margin < scrollTop;
       const isLow = top + margin > scrollTop + clientHeight;
       if (isHigh || isLow) list!.scrollTop = isHigh ? top - margin : top + margin - clientHeight;
-      const isOutside = left < scrollLeft + GUTTER || left + LANE > scrollLeft + clientWidth;
+      const isOutside = left < scrollLeft + GUTTER || lefts[lane + 1]! > scrollLeft + clientWidth;
       if (isOutside) list!.scrollLeft = left - clientWidth / 2;
     });
   });
@@ -160,6 +168,22 @@
   function hidePreview() {
     clearTimeout(timer);
     preview = undefined;
+  }
+
+  /** The middle button drags the map. */
+  function pan(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (event.button !== 1) return;
+    const { currentTarget: map, pointerId, clientX, clientY } = event;
+    const { scrollLeft, scrollTop } = map;
+    hidePreview();
+    isPanning = true;
+    map.setPointerCapture(pointerId);
+    map.onpointermove = ({ clientX: x, clientY: y }) =>
+      map.scrollTo(scrollLeft + clientX - x, scrollTop + clientY - y);
+    map.onlostpointercapture = () => {
+      map.onpointermove = null;
+      isPanning = false;
+    };
   }
 
   function rename(event: SubmitEvent) {
@@ -242,13 +266,18 @@
   <!-- Only shows a picture of what is already in the text. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="lines"
+    class={['lines', { panning: isPanning }]}
     dir={isEmpty ? undefined : 'ltr'}
     bind:this={list}
     bind:clientHeight={height}
     bind:clientWidth={width}
     onpointerover={point}
     onpointerleave={hidePreview}
+    onpointerdown={pan}
+    onmousedown={(event) => {
+      // Or Windows scrolls by itself.
+      if (event.button === 1) event.preventDefault();
+    }}
     onscroll={(event) => {
       hidePreview();
       scrolled = event.currentTarget.scrollTop;
@@ -454,6 +483,10 @@
     overflow: auto;
   }
 
+  .panning {
+    cursor: grabbing;
+  }
+
   .lines > p {
     padding: 8px 14px;
   }
@@ -506,6 +539,8 @@
     width: 34px;
     height: 100%;
     font-size: 0.8125rem;
+    /* Moves pass under it. */
+    background: var(--surface);
   }
 
   .dot,

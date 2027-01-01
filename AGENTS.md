@@ -106,7 +106,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Hidden labels** (`label-…` settings) are left out in `review.svelte.ts`. Reports and explanations still name them.
 
-**Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
+**Panels and the board** are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`, for analysing and for playing. The board always has a column of its own, and between two sides it is in the middle of the screen, not of the page. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
 **A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. For a photo of a real board the person sets the corners, and ChessLens, an optional download, reads bigger pictures of the squares that also show the tops of the pieces (`overSquares`). What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
 
