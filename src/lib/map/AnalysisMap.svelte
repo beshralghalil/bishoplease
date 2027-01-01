@@ -51,6 +51,7 @@
 
   let naming = $state(false);
   let comparing = $state(false);
+  let isPanning = $state(false);
   let preview = $state.raw<{ node: MoveNode; x: number; y: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scrolled = $state(0);
@@ -169,6 +170,22 @@
     preview = undefined;
   }
 
+  /** The middle button drags the map. */
+  function pan(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (event.button !== 1) return;
+    const { currentTarget: map, pointerId, clientX, clientY } = event;
+    const { scrollLeft, scrollTop } = map;
+    hidePreview();
+    isPanning = true;
+    map.setPointerCapture(pointerId);
+    map.onpointermove = ({ clientX: x, clientY: y }) =>
+      map.scrollTo(scrollLeft + clientX - x, scrollTop + clientY - y);
+    map.onlostpointercapture = () => {
+      map.onpointermove = null;
+      isPanning = false;
+    };
+  }
+
   function rename(event: SubmitEvent) {
     event.preventDefault();
     const text = new FormData(event.currentTarget as HTMLFormElement).get('name');
@@ -249,13 +266,18 @@
   <!-- Only shows a picture of what is already in the text. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="lines"
+    class={['lines', { panning: isPanning }]}
     dir={isEmpty ? undefined : 'ltr'}
     bind:this={list}
     bind:clientHeight={height}
     bind:clientWidth={width}
     onpointerover={point}
     onpointerleave={hidePreview}
+    onpointerdown={pan}
+    onmousedown={(event) => {
+      // Or Windows scrolls by itself.
+      if (event.button === 1) event.preventDefault();
+    }}
     onscroll={(event) => {
       hidePreview();
       scrolled = event.currentTarget.scrollTop;
@@ -459,6 +481,10 @@
     min-height: 0;
     padding-bottom: 16px;
     overflow: auto;
+  }
+
+  .panning {
+    cursor: grabbing;
   }
 
   .lines > p {
