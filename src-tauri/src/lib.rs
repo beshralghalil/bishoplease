@@ -170,6 +170,7 @@ pub fn run() {
             coach::next_review,
             coach::keep_review,
             coach::mistake_patterns,
+            coach::missed_wins,
             phone::linked,
             phone::start_phones,
             phone::stop_phones,

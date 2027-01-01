@@ -1,7 +1,7 @@
-import type { Color } from '../api';
+import type { Color, MissedWin } from '../api';
 import { turnOf } from '../moves/notation';
 
-/** An endgame to play out against the engine. You are the side to move. */
+/** A position to play out. You are the side to move. */
 export interface Drill {
   /** Kept with your results, so never change it. */
   id: string;
@@ -10,6 +10,8 @@ export interface Drill {
   fen: string;
   /** The idea, in one sentence. */
   tip: string;
+  /** From one of your games, so you play against somebody like you, not the engine at its best. */
+  isYours?: boolean;
 }
 
 /** The results were checked with the Lichess tablebase. */
@@ -162,17 +164,30 @@ export const DRILLS: { group: string; drills: Drill[] }[] = [
   },
 ];
 
-const ALL = DRILLS.flatMap(({ drills }) => drills);
+export const ENDGAMES = DRILLS.flatMap(({ drills }) => drills);
 
 export const sideOf = ({ fen }: Drill): Color => turnOf(fen);
+
+export const missedDrill = ({ fen }: MissedWin): Drill => ({
+  id: fen,
+  name: 'Win your won games',
+  goal: 'win',
+  fen,
+  tip: 'You were winning here. Before each move, ask what they want to do.',
+  isYours: true,
+});
 
 /** Winning also solves a drill that asks for a draw. */
 export const isSolved = (drill: Drill, winner: Color | 'draw') =>
   winner === sideOf(drill) || (winner === 'draw' && drill.goal === 'draw');
 
-/** The next one you have not solved, or simply the next. */
-export function nextDrill(drill: Drill, solved: ReadonlySet<string>): Drill {
-  const at = ALL.indexOf(drill);
-  const others = [...ALL.slice(at + 1), ...ALL.slice(0, at)];
-  return others.find(({ id }) => !solved.has(id)) ?? others[0]!;
+/** The next one you have not solved, or simply the next. Missing if there is only one. */
+export function nextDrill(
+  drill: Drill,
+  drills: Drill[],
+  solved: ReadonlySet<string>,
+): Drill | undefined {
+  const at = drills.indexOf(drill);
+  const others = [...drills.slice(at + 1), ...drills.slice(0, at)];
+  return others.find(({ id }) => !solved.has(id)) ?? others[0];
 }
