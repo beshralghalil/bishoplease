@@ -212,7 +212,7 @@ impl Training {
         })
     }
 
-    /// The endgames that went well at least once.
+    /// The endgames and missed wins that went well at least once.
     pub fn solved_endgames(&self) -> Result<Vec<String>, Error> {
         let connection = self.connect()?;
         let mut keys = connection

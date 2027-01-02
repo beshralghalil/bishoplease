@@ -190,6 +190,7 @@
 
 <style>
   .app {
+    --rail: 82px;
     display: flex;
     height: 100%;
     /* Phones draw under the clock and the camera. */
@@ -198,6 +199,7 @@
 
   /* The menu keeps clear of the bottom edge by itself. */
   .busy {
+    --rail: 0px;
     padding-bottom: env(safe-area-inset-bottom);
   }
 

@@ -43,7 +43,8 @@ pub enum Kind {
     Mistake,
     /// A game to follow, guessing the moves of the winner. Never graded.
     Master,
-    /// An endgame played out against an engine. It does not come back by itself.
+    /// An endgame, or a game you should have won, played out against an engine. It does not come
+    /// back by itself.
     Endgame,
 }
 

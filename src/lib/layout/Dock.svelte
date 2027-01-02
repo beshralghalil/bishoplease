@@ -4,6 +4,8 @@
   import type { IconName } from '../ui/Icon.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import {
+    boardColumn,
+    dropEmpty,
     movePanel,
     nudgePanel,
     PANELS,
@@ -35,6 +37,8 @@
     ArrowDown: 'down',
   };
   const ICONS: Record<PanelId, IconName> = {
+    board: 'move',
+    game: 'play',
     map: 'map',
     engine: 'engine',
     verdict: 'name',
@@ -47,23 +51,24 @@
   /** Pixels before a click becomes a drag. */
   const THRESHOLD = 6;
 
+  const board = $derived(boardColumn(layout));
   /** Only what can be shown now, with the numbers it has in the layout. */
-  const columns = $derived(
-    layout.flatMap(({ groups, size }, column) => {
+  const columns = $derived.by(() => {
+    const all = layout.map(({ groups, size }, column) => {
       const shown = groups.flatMap(({ panels, size }, group) => {
         const visible = panels.filter(isAvailable);
         const front = recent.find((id) => visible.includes(id)) ?? visible[0];
         return front ? [{ group, size, visible, front }] : [];
       });
-      return shown.length ? [{ column, size, groups: shown }] : [];
-    }),
-  );
+      return { column, size, groups: shown };
+    });
+    return dropEmpty(all, board).filter(({ column }) => column !== board);
+  });
 
   /** `x` and `y` are the pointer. `box` is where the panel would go. */
   let dragged = $state.raw<{ id: PanelId; x: number; y: number; to?: Place; box?: string }>();
-  let dock: HTMLElement;
 
-  function grab(event: PointerEvent, id: PanelId) {
+  export function grab(event: PointerEvent, id: PanelId) {
     if (event.button !== 0) return;
     const { clientX, clientY } = event;
     const stop = new AbortController();
@@ -76,7 +81,7 @@
       'pointermove',
       ({ clientX: x, clientY: y }) => {
         if (!dragged && Math.hypot(x - clientX, y - clientY) < THRESHOLD) return;
-        dragged = { id, x, y, ...aim(x, y) };
+        dragged = { id, x, y, ...aim(id, x, y) };
       },
       { signal },
     );
@@ -95,19 +100,28 @@
     addEventListener('keydown', ({ key }) => key === 'Escape' && end(), { signal });
   }
 
-  /** The edges of a group make a new place next to it. The middle joins it. */
-  function aim(x: number, y: number): { to?: Place; box?: string } {
-    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-group]');
-    if (!target || !dock.contains(target)) return {};
+  /**
+   * The edges of a group make a new place next to it. The middle joins it. Nothing shares a column
+   * with the board.
+   */
+  function aim(id: PanelId, x: number, y: number): { to?: Place; box?: string } {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-column]');
+    if (!target) return {};
     const column = Number(target.dataset.column);
     const group = Number(target.dataset.group);
     const { left, top, width, height } = target.getBoundingClientRect();
     const [across, down] = [(x - left) / width, (y - top) / height];
     const box = (x: number, y: number, w: number, h: number) =>
       `left:${left + x * width}px;top:${top + y * height}px;width:${w * width}px;height:${h * height}px`;
-    if (y - top > 32) {
-      if (across < 0.2) return { to: { kind: 'column', index: column }, box: box(0, 0, 0.3, 1) };
-      if (across > 0.8) {
+    const isBeside = id === 'board' || column === board;
+    const isEmpty = target.dataset.group === undefined;
+    if (isEmpty && !isBeside)
+      return { to: { kind: 'row', column, index: 0 }, box: box(0, 0, 1, 1) };
+    if (isBeside || y - top > 32) {
+      if (across < (isBeside ? 0.5 : 0.2)) {
+        return { to: { kind: 'column', index: column }, box: box(0, 0, 0.3, 1) };
+      }
+      if (isBeside || across > 0.8) {
         return { to: { kind: 'column', index: column + 1 }, box: box(0.7, 0, 0.3, 1) };
       }
       if (down > 0.7) {
@@ -118,7 +132,7 @@
     return { to: { kind: 'tab', column, group }, box: box(0, 0, 1, 1) };
   }
 
-  function nudge(event: KeyboardEvent, id: PanelId) {
+  export function nudge(event: KeyboardEvent, id: PanelId) {
     const direction = DIRECTIONS[event.key];
     if (!direction || !event.altKey) return;
     event.preventDefault();
@@ -128,25 +142,46 @@
     requestAnimationFrame(() => document.getElementById(`tab-${id}`)?.focus());
   }
 
+  /**
+   * Across from the menu, and wider by as much, so a board in the middle is in the middle of the
+   * screen and not only of the page.
+   */
+  const far = $derived.by(() => {
+    const [first, last] = [columns[0], columns.at(-1)];
+    if (!first || !last || first.column > board || last.column < board) return undefined;
+    return isRightToLeft() ? first : last;
+  });
+
   const share = (first: { size: number }, second: { size: number }) =>
     first.size / (first.size + second.size);
 </script>
 
 <!-- Where panels are and go is counted from the left, in every language. -->
-<div class="dock" dir="ltr" bind:this={dock}>
+<div class="dock" dir="ltr">
   {#each columns as { column, size, groups }, index (column)}
     {const before = $derived(columns[index - 1])}
     {#if before}
-      <Resizer
-        isBeside
-        share={share(before, { size })}
-        onchange={(share) => onchange?.(resize(layout, before.column, column, share))}
-      />
+      <!-- On both sides of the board, if it is between them. -->
+      {#each before.column < board && board < column ? [board, column] : [column] as place (place)}
+        <Resizer
+          isBeside
+          order={place * 2 - 1}
+          share={share(before, { size })}
+          onchange={(share) => onchange?.(resize(layout, before.column, column, share))}
+        />
+      {/each}
     {/if}
-    <div class="column" style:flex-grow={size}>
+    <div
+      class={['column', { far: column === far?.column }]}
+      data-column={groups.length ? undefined : column}
+      style:flex-grow={size}
+      style:order={column * 2}
+    >
       {#each groups as { group, size, visible, front }, index (group)}
         {const above = $derived(groups[index - 1])}
-        {#if above}
+        <!-- As high as what it says. -->
+        {const isLow = $derived(front === 'game')}
+        {#if above && !isLow && above.front !== 'game'}
           <Resizer
             isBeside={false}
             share={share(above, { size })}
@@ -161,11 +196,11 @@
           />
         {/if}
         <div
-          class="group panel"
+          class={['group', 'panel', { low: isLow }]}
           dir={isRightToLeft() ? 'rtl' : 'ltr'}
           data-column={column}
           data-group={group}
-          style:flex-grow={size}
+          style:flex-grow={isLow ? undefined : size}
         >
           <Tabs
             label={t('Panels')}
@@ -194,17 +229,21 @@
 {/if}
 
 <style>
-  .dock,
-  .column {
-    display: flex;
-    min-width: 0;
-    min-height: 0;
+  /* Its columns stand in the same row as the board. */
+  .dock {
+    display: contents;
   }
 
   .column {
-    flex: 1 1 0;
+    display: flex;
+    flex: 1 1 0px;
     flex-direction: column;
     min-width: 230px;
+    min-height: 0;
+  }
+
+  .far {
+    flex-basis: var(--rail);
   }
 
   .group {
@@ -213,6 +252,14 @@
     flex-direction: column;
     min-height: 84px;
     overflow: hidden;
+  }
+
+  .low {
+    flex: 0 1 auto;
+  }
+
+  .low + .group {
+    margin-top: 10px;
   }
 
   .content {
@@ -257,7 +304,10 @@
   @media (max-width: 720px) {
     /* Below the board, and scrolling with it on a very small phone. */
     .dock {
+      display: flex;
       flex: 1 0 240px;
+      min-width: 0;
+      min-height: 0;
     }
 
     .group {

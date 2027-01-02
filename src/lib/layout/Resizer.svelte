@@ -5,22 +5,37 @@
     /** Panels next to each other, not above each other. */
     isBeside: boolean;
     share: number;
+    /** Its place in the row. */
+    order?: number;
     onchange: (share: number) => void;
   }
 
-  let { isBeside, share, onchange }: Props = $props();
+  let { isBeside, share, order, onchange }: Props = $props();
 
   function drag(event: PointerEvent & { currentTarget: HTMLElement }) {
     const { currentTarget: handle, pointerId } = event;
-    const [before, after] = [handle.previousElementSibling, handle.nextElementSibling];
-    if (!before || !after) return;
+    // Without what a panel has in any case, which is not shared.
+    const sizes = [neighbour(handle, 'previous'), neighbour(handle, 'next')].map((panel) =>
+      panel
+        ? panel[isBeside ? 'clientWidth' : 'clientHeight'] -
+          parseFloat(getComputedStyle(panel).flexBasis)
+        : 0,
+    );
+    const both = sizes.reduce((sum, size) => sum + size, 0);
+    if (!both) return;
     event.preventDefault();
-    const [first, last] = [before.getBoundingClientRect(), after.getBoundingClientRect()];
-    const [start, end] = isBeside ? [first.left, last.right] : [first.top, last.bottom];
+    const at = ({ clientX, clientY }: PointerEvent) => (isBeside ? clientX : clientY);
+    // Not from the place of the pointer alone: the board can be between both.
+    const [from, start] = [share, at(event)];
     handle.setPointerCapture(pointerId);
-    handle.onpointermove = ({ clientX, clientY }) =>
-      onchange(((isBeside ? clientX : clientY) - start) / (end - start));
+    handle.onpointermove = (event) => onchange(from + (at(event) - start) / both);
     handle.onlostpointercapture = () => (handle.onpointermove = null);
+  }
+
+  /** There can be two borders between two panels. */
+  function neighbour(handle: Element, side: 'previous' | 'next'): Element | null {
+    const next = handle[`${side}ElementSibling`];
+    return next?.role === 'separator' ? neighbour(next, side) : next;
   }
 
   function step(event: KeyboardEvent) {
@@ -40,6 +55,7 @@
   aria-orientation={isBeside ? 'vertical' : 'horizontal'}
   aria-valuenow={Math.round(share * 100)}
   tabindex="0"
+  style:order
   onpointerdown={drag}
   onkeydown={step}
 ></div>
@@ -53,9 +69,12 @@
     border-radius: 5px;
   }
 
+  /* Lies in the gap of the row. */
   .beside {
+    z-index: 1;
     width: 12px;
     height: auto;
+    margin-inline: -14px;
     cursor: col-resize;
   }
 

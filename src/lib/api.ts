@@ -548,6 +548,17 @@ export interface Patterns {
   repeated: { fen: string; san: string; best: string; times: number; game: number }[];
 }
 
+/** A game you did not win, and the last time it was your move and you should have. */
+export interface MissedWin {
+  game: number;
+  title: string;
+  drawn: boolean;
+  /** How many moves of both sides were played. */
+  at: number;
+  fen: string;
+  score: Score;
+}
+
 export const resumeGame = () => invoke<GameView>('resume_game');
 /** From any position, with moves already played as UCI. */
 export const newGame = (fen?: string, line?: string[]) =>
@@ -798,6 +809,8 @@ export const keepReview = (
   mistakes: Mistake[],
 ) => invoke<void>('keep_review', { game: id, source, review, mistakes });
 export const mistakePatterns = () => invoke<Patterns>('mistake_patterns');
+/** Without those you have won since. */
+export const missedWins = () => invoke<MissedWin[]>('missed_wins');
 
 export const dataFolders = () => invoke<string[]>('data_folders');
 /** Closes the app, and on a computer starts it again. */

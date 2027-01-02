@@ -6,7 +6,7 @@ use std::{
 };
 
 use chess::Game;
-use games::{Patterns, Pending, Review, Scope};
+use games::{MissedWin, Patterns, Pending, Review, Scope};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use training::{
@@ -14,12 +14,15 @@ use training::{
     Session, Side, Totals, Training,
 };
 
-use crate::{collection, config::Configuration, error::Error, people::People, tasks::progress};
+use crate::{
+    collection, config::Configuration, error::Error, people::People, review, tasks::progress,
+};
 
 /// The PGN tag that makes a saved game a repertoire. Its value is the side.
 const TAG: &str = "Repertoire";
 /// Fewer games than this say little about what people play.
 const ENOUGH_GAMES: u64 = 20;
+const MISSED_WINS: usize = 12;
 
 pub fn store(app: &AppHandle) -> Result<Training, Error> {
     let games = collection::games(app)?;
@@ -221,4 +224,12 @@ pub fn keep_review(
 #[tauri::command(async)]
 pub fn mistake_patterns(app: AppHandle) -> Result<Patterns, Error> {
     Ok(collection::games(&app)?.patterns()?)
+}
+
+/// Without those you have won since.
+#[tauri::command(async)]
+pub fn missed_wins(app: AppHandle) -> Result<Vec<MissedWin>, Error> {
+    let Some(cache) = review::cache(&app)? else { return Ok(Vec::new()) };
+    let solved = store(&app)?.solved_endgames()?;
+    Ok(collection::games(&app)?.missed_wins(&cache, &solved, MISSED_WINS)?)
 }

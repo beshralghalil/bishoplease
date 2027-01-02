@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from './language/language.svelte';
+  import { isRightToLeft, t } from './language/language.svelte';
   import Words from './ui/Words.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Color, Shape } from './api';
@@ -15,7 +15,15 @@
   import RepertoirePanel from './explorer/RepertoirePanel.svelte';
   import DrillPanel from './learn/DrillPanel.svelte';
   import Dock from './layout/Dock.svelte';
-  import { LAYOUTS, PHONE, readLayout, writeLayout, type PanelId } from './layout/layout';
+  import {
+    boardColumn,
+    LAYOUTS,
+    PHONE,
+    readLayout,
+    writeLayout,
+    type Layout,
+    type PanelId,
+  } from './layout/layout';
   import AnalysisMap from './map/AnalysisMap.svelte';
   import MoveList from './moves/MoveList.svelte';
   import MoveStrip from './moves/MoveStrip.svelte';
@@ -47,6 +55,8 @@
   const top = $derived<Color>(orientation === 'white' ? 'black' : 'white');
   const isFree = $derived(!game.isOpen && !replay.isOn);
   const isSideLine = $derived(values.sideLineCue && isFree && study.branch !== undefined);
+  /** What the board shows is not in the game. */
+  const isLine = $derived(isSideLine || demo.isOn || peek.node !== undefined);
   const isSimple = $derived(values.view === 'simple');
 
   /** On the square the last move went to. */
@@ -57,14 +67,21 @@
   );
 
   const narrow = new MediaQuery('max-width: 1160px');
-  const layoutKey = $derived(
-    isSimple ? 'layoutSimple' : narrow.current ? 'layoutNarrow' : 'layoutPro',
-  );
-  const layout = $derived(
-    small.current ? PHONE : readLayout(values[layoutKey], LAYOUTS[layoutKey]),
-  );
+  const layoutKey = $derived.by(() => {
+    if (!isFree) return narrow.current ? 'layoutPlayNarrow' : 'layoutPlay';
+    if (narrow.current) return 'layoutNarrow';
+    return isSimple ? 'layoutSimple' : 'layoutPro';
+  });
+  const layout = $derived.by((): Layout => {
+    if (small.current) return PHONE;
+    const usual: Layout = LAYOUTS[layoutKey];
+    return readLayout(values[layoutKey], isRightToLeft() ? usual.toReversed() : usual);
+  });
+  let dock = $state<Dock>();
 
   function isAvailable(panel: PanelId): boolean {
+    // It would give the answer away.
+    if (panel === 'moves') return !replay.isOn;
     if (panel === 'map' || panel === 'notes') return !isSimple;
     if (panel === 'verdict') return values.feedback;
     // A repertoire has nothing to review.
@@ -142,6 +159,24 @@
   />
 {/snippet}
 
+{#snippet controls()}
+  {#if replay.isOn}
+    <ReplayPanel />
+  {:else if desk.drill}
+    <DrillPanel drill={desk.drill} />
+  {:else}
+    <GamePanel
+      {game}
+      onnew={() => desk.play()}
+      onleave={() => desk.analyseGame()}
+      onanalyse={() => {
+        desk.analyseGame();
+        void desk.report();
+      }}
+    />
+  {/if}
+{/snippet}
+
 <svelte:document onvisibilitychange={() => (isAway = isPhone && document.hidden)} />
 
 <div class="desk">
@@ -162,9 +197,13 @@
       style:--board-size={values.boardSize / 100}
       style:--bar={hasEvalBar && !small.current ? '30px' : '0px'}
     >
-      <div class="board parts">
+      <div
+        class="board parts"
+        data-column={boardColumn(layout)}
+        style:order={small.current ? undefined : boardColumn(layout) * 2}
+      >
         {@render player(top, shown.fen)}
-        <div class={['play', { side: isSideLine || demo.isOn || peek.node }]} dir="ltr">
+        <div class={['play', isLine && values.lineLook]} dir="ltr">
           {#if hasEvalBar}<EvalBar score={study.scoreOf(node)} {chances} {orientation} />{/if}
           <Board
             node={shown}
@@ -256,6 +295,16 @@
                 onclick={() => (desk.isFlipped = !desk.isFlipped)}
               />
             {/if}
+            {#if !compact.current}
+              <IconButton
+                icon="move"
+                label={t('Move the board')}
+                title={t('Drag to move the board, or press Alt and an arrow key')}
+                style="cursor: grab"
+                onpointerdown={(event) => dock?.grab(event, 'board')}
+                onkeydown={(event) => dock?.nudge(event, 'board')}
+              />
+            {/if}
             {#if game.isOpen && !compact.current}
               <IconButton icon="settings" label={t('Settings')} popovertarget={QUICK_SETTINGS} />
             {/if}
@@ -274,27 +323,16 @@
         </div>
       </div>
 
-      {#if replay.isOn}
-        <aside class="wide parts"><ReplayPanel /></aside>
-      {:else if game.isOpen}
+      {#if !isFree && compact.current}
         <aside class="wide parts">
-          {#if desk.drill}
-            <DrillPanel drill={desk.drill} />
-          {:else}
-            <GamePanel
-              {game}
-              onnew={() => desk.play()}
-              onleave={() => desk.analyseGame()}
-              onanalyse={() => {
-                desk.analyseGame();
-                void desk.report();
-              }}
-            />
+          {@render controls()}
+          {#if game.isOpen}
+            {#if small.current}<MoveStrip {study} />{:else}<MoveList {study} />{/if}
           {/if}
-          {#if small.current}<MoveStrip {study} />{:else}<MoveList {study} />{/if}
         </aside>
       {:else}
         <Dock
+          bind:this={dock}
           {layout}
           {isAvailable}
           recent={desk.recent}
@@ -304,7 +342,9 @@
             : (layout) => settings.set(layoutKey, writeLayout(layout))}
         >
           {#snippet panel(id)}
-            {#if id === 'map'}
+            {#if id === 'game'}
+              {@render controls()}
+            {:else if id === 'map'}
               <AnalysisMap {study} {review} {orientation} />
             {:else if id === 'engine'}
               <EnginePanel
@@ -352,38 +392,60 @@
     --board: round(down, min(100dvh - var(--rest), var(--share)) * var(--board-size), 8px);
     --rest: 190px;
     --share: 41vw;
-    display: grid;
+    display: flex;
     flex: 1;
-    grid-template-columns: auto minmax(0, 1fr);
     gap: 16px;
+    justify-content: center;
     min-height: 0;
     padding: 0 16px 16px;
   }
 
-  /* No map beside the board. */
-  .roomy {
-    --share: 56vw;
+  /* No map beside the board, so the panels need only their smallest width on both sides. */
+  .roomy,
+  .game {
+    --share: 100vw - 660px;
+  }
+
+  /* Columns are counted from the left in every language. */
+  @media (min-width: 720.1px) {
+    :global([dir='rtl']) main {
+      flex-direction: row-reverse;
+    }
   }
 
   /* Smaller screens use `.board-screen` of app.css. */
   @media (min-width: 720.1px) and (min-height: 500.1px) {
     .game {
       --rest: 160px;
-      --share: 56vw;
-      grid-template-columns: auto minmax(0, 640px);
-      justify-content: center;
       padding-top: 16px;
+    }
+
+    /* The buttons below a small board are wider than it. */
+    .play {
+      align-self: center;
+    }
+
+    /* A wide list of moves is only empty. */
+    .game :global(.column) {
+      max-width: 380px;
+    }
+
+    .game :global(.far) {
+      max-width: calc(380px + var(--rail));
     }
   }
 
   .board {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 6px;
     width: min-content;
   }
 
   .play {
+    --usual-light: var(--board-light);
+    --usual-dark: var(--board-dark);
     display: flex;
     gap: 8px;
     padding: 4px;
@@ -395,9 +457,21 @@
     width: var(--board);
   }
 
-  .side {
+  .border {
     border-color: var(--side-line);
     border-style: dashed;
+  }
+
+  .light > :global(.frame) {
+    --board-light: color-mix(in oklab, var(--usual-light) 55%, white);
+    --board-dark: color-mix(in oklab, var(--usual-dark) 55%, white);
+  }
+
+  /* The schemes choose a colour that is far from their squares. Mixed with white it is pale. */
+  .color > :global(.frame) {
+    --pale: color-mix(in oklab, var(--side-line) 55%, white);
+    --board-light: color-mix(in oklab, var(--usual-light) 80%, var(--pale));
+    --board-dark: color-mix(in oklab, var(--usual-dark) 45%, var(--pale));
   }
 
   .controls {
@@ -447,6 +521,11 @@
     main {
       --share: 52vw;
     }
+
+    .roomy,
+    .game {
+      --share: 56vw;
+    }
   }
 
   @media (max-width: 720px) {
@@ -481,7 +560,7 @@
     }
 
     /* A border would make the board smaller. */
-    .side::after {
+    .border::after {
       position: absolute;
       inset: 0;
       pointer-events: none;
@@ -549,6 +628,16 @@
     .game {
       --left: minmax(0, 1.5fr);
       --rest: 230px;
+    }
+
+    /* Or three, when a draw is possible. */
+    .game:has(:global(.actions > :nth-child(3))) {
+      --left: minmax(0, 1fr);
+    }
+
+    main.game .controls > :global(button),
+    main.game :global(.actions button:not(.primary)) {
+      min-width: 48px;
     }
 
     .game .wide > :global(ol) {

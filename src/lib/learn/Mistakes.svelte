@@ -3,13 +3,15 @@
   import * as api from '../api';
   import NoAccount from '../accounts/NoAccount.svelte';
   import { SPEEDS } from '../accounts/rules';
-  import type { Rate, Speed } from '../api';
+  import type { MissedWin, Rate, Speed } from '../api';
   import MiniBoard from '../board/MiniBoard.svelte';
   import { getDesk } from '../desk.svelte';
   import { t } from '../language/language.svelte';
+  import { missedDrill } from './drills';
   import { LEFT, PHASES, REASONS, SPENT } from './spots';
   import { collection } from '../games/collection.svelte';
   import GameList from '../games/GameList.svelte';
+  import { formatScore } from '../engine/score';
   import { showSan, turnOf } from '../moves/notation';
   import { settings } from '../settings/settings.svelte';
   import GameTitle from '../train/GameTitle.svelte';
@@ -22,6 +24,8 @@
   const version = () =>
     hasAccount ? { games: collection.version, reviews: reviewer.version } : undefined;
   const found = new Lookup(version, api.mistakePatterns);
+  const missed = new Lookup(version, api.missedWins);
+  const drills = $derived(missed.answer?.map(missedDrill) ?? []);
   const totals = new Lookup(version, api.trainingTotals);
   const lost = new Lookup(
     () => (hasAccount ? collection.version : undefined),
@@ -41,6 +45,8 @@
     found.answer?.paces.find((pace) => pace.speed === speed) ?? found.answer?.paces[0],
   );
 
+  const scoreOf = ({ fen, score }: MissedWin) =>
+    formatScore(turnOf(fen) === 'white' ? score : { ...score, value: -score.value });
   const san = (text: string) => showSan(text, settings.values.notation === 'symbols');
 </script>
 
@@ -118,6 +124,36 @@
     </div>
   </section>
 
+  {#if missed.answer?.length}
+    <section>
+      <h2>{t('Win your won games')}</h2>
+      <p>{t('You were winning here. Play on, and this time win.')}</p>
+      <ul class="boards">
+        {#each missed.answer as win, index (win.game)}
+          <li>
+            <MiniBoard fen={win.fen} orientation={turnOf(win.fen)} />
+            <span>
+              <GameTitle title={win.title} />
+              <small class="muted">
+                {win.drawn
+                  ? t('You had {score} and drew.', { score: scoreOf(win) })
+                  : t('You had {score} and lost.', { score: scoreOf(win) })}
+              </small>
+            </span>
+            <span class="row">
+              <button type="button" onclick={() => desk.startDrill(drills[index]!, drills)}>
+                {t('Play on')}
+              </button>
+              <button type="button" onclick={() => desk.openFound(win.game, win.at)}>
+                {t('Show the game')}
+              </button>
+            </span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if games}
     <section>
       <h2>{t('What they have in common')}</h2>
@@ -185,7 +221,7 @@
     {#if repeated.length}
       <section>
         <h2>{t('Mistakes you made more than once')}</h2>
-        <ul class="repeated">
+        <ul class="boards">
           {#each repeated as { fen, san: played, best, times, game } (`${fen} ${played}`)}
             <li>
               <MiniBoard {fen} orientation={turnOf(fen)} />
@@ -285,15 +321,20 @@
     border-end-end-radius: 3px;
   }
 
-  .repeated {
+  .boards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(190px, 50% - 10px), 1fr));
     gap: 20px;
   }
 
-  .repeated li {
+  .boards li {
     display: grid;
     gap: 8px;
+    align-content: start;
     justify-items: start;
+  }
+
+  .boards small {
+    display: block;
   }
 </style>

@@ -106,7 +106,7 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 
 **Hidden labels** (`label-…` settings) are left out in `review.svelte.ts`. Reports and explanations still name them.
 
-**Panels** beside the board are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
+**Panels and the board** are listed in `src/lib/layout/layout.ts` and arranged by `Dock.svelte`, for analysing and for playing. The board always has a column of its own, and between two sides it is in the middle of the screen, not of the page. A new panel needs an entry there and a snippet in `BoardPage.svelte`.
 
 **A picture** stays in the interface, which finds the board with `@scoriiu/fenshot` and cuts it up. Rust only gets small squares, and `crates/picture` says which piece is on each. For a photo of a real board the person sets the corners, and ChessLens, an optional download, reads bigger pictures of the squares that also show the tops of the pieces (`overSquares`). What was read always goes to the editor, because it can be wrong. Pasting goes through Rust, because web views do not agree on it.
 
@@ -121,6 +121,8 @@ Chess analysis app: Rust, Tauri 2, Svelte 5. Public plan: `ROADMAP.md`. Detailed
 **Puzzle sprint** (`src/lib/train/sprint.svelte.ts`) is not graded. Only the score is kept. Coordinates and the questions without a board are sprints without puzzles.
 
 **Endgame drills** are listed in `src/lib/learn/drills.ts` and played as a game against the engine. Check a new one with a tablebase. The game is not saved (`is_drill` in `workspace.rs`), only the result, as an exercise of `Kind::Endgame`.
+
+**Missed wins** (`crates/games/src/wins.rs`) are found in the kept evaluations of your reviewed games: the last time you were winning on your move. You play on from there as in a drill, against somebody at your level. The position is the key of the result, because the numbers of games differ between devices.
 
 **Files of the app** go where the system wants them: choices in `app_config_dir`, data in `app_data_dir`, what can be made again in `app_cache_dir`. Codes and keys go into `Secrets` (`src-tauri/src/config.rs`), never into the configuration, because people share it.
 

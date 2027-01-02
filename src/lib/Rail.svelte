@@ -158,7 +158,7 @@
 
   nav {
     flex: none;
-    width: 82px;
+    width: var(--rail);
     padding: 12px 6px;
     overflow-y: auto;
     background: var(--surface);

@@ -27,7 +27,9 @@
 
   async function next() {
     const solved = (await notices.attempt(api.solvedEndgames)) ?? [];
-    await desk.startDrill(nextDrill(drill, new Set(solved)));
+    const following = nextDrill(drill, desk.drills, new Set(solved));
+    if (following) await desk.startDrill(following);
+    else desk.learn('mistakes');
   }
 </script>
 
