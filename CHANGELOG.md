@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/beshralghalil/bishoplease/compare/v1.1.1...v1.2.0) (2027-01-02)
+
+
+### Features
+
+* drag the map with the middle mouse button ([c376d86](https://github.com/beshralghalil/bishoplease/commit/c376d86813dd321088a76f504bbce8aca04e26ba))
+* the board is in the middle of the screen, and you can move it and every panel, also while you play ([3766d82](https://github.com/beshralghalil/bishoplease/commit/3766d823c03b9481afc1854a69f25603c2d46cc2))
+* win your won games: play on from where you were winning but did not win ([abf51b5](https://github.com/beshralghalil/bishoplease/commit/abf51b5ea755c4035d381bc961c1e72318f6d328))
+
+
+### Bug Fixes
+
+* long moves fit into their frame on the map, and moves no longer show through the numbers ([fdabedf](https://github.com/beshralghalil/bishoplease/commit/fdabedfc7a3acbb8127c65fcdfdc091b5d0d4fe5))
+* the game box is on the right while you play, and the board stays in the middle ([72e6a00](https://github.com/beshralghalil/bishoplease/commit/72e6a00c6d50402d1c695d54c59858db210924b7))
+
 ## [1.1.1](https://github.com/beshralghalil/bishoplease/compare/v1.1.0...v1.1.1) (2026-12-29)
 
 
